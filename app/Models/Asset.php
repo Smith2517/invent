@@ -40,6 +40,7 @@ class Asset extends Model
         if ($userId !== null) {
             $params['user_id'] = $userId;
         }
+        $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
     }
