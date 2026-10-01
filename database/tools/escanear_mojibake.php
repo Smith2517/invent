@@ -63,6 +63,7 @@ $patterns = [
     '¥'        => '/¥/u',                     // cp850 Ñ (0xA5)
     '¤'        => '/¤/u',                     // cp850 ñ (0xA4)
     '¢'        => '/¢/u',                     // cp850 ó (0xA2)
+    '¡ entre letras' => '/\p{L}¡\p{L}/u',       // cp850 í (0xA1); ¡ legítimo sólo va al inicio de frase
     '£'        => '/£/u',                     // cp850 ú (0xA3)
     'cp850/437 (otros)' => '/[‚ƒ„…†‡ˆ‰Š‹Œ]/u',  // é, â, ä, à… de cp850 vistos como windows-1252
     'caja ┬├─│' => '/[\x{2500}-\x{257F}]/u',  // caracteres de dibujo de cajas (cp437/850)
