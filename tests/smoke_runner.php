@@ -106,6 +106,7 @@ register_shutdown_function(function () {
         'status' => http_response_code() ?: null,
         'fatal'  => $fatal ? ($err['message'] . ' @ ' . basename($err['file']) . ':' . $err['line']) : null,
         'length' => strlen($output),
+        'session_user_id' => $_SESSION['user_id'] ?? null,
         'output' => base64_encode(substr($output, 0, 20000000)),
     ]) . "\n");
 });

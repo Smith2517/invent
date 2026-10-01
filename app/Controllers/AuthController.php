@@ -58,6 +58,14 @@ class AuthController extends Controller
             return;
         }
 
+        // Cuenta desactivada (status = 0): rechazar antes de verificar la contraseña,
+        // con el mismo mensaje genérico que credenciales incorrectas
+        if ((int)$user['status'] === 0) {
+            Session::setFlash('error', 'Credenciales de acceso incorrectas.');
+            $this->response->redirect('/login');
+            return;
+        }
+
         // Validar si la cuenta está bloqueada temporalmente (status = 2)
         if ($user['status'] == 2) {
             $currentTime = time();
