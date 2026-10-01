@@ -200,8 +200,8 @@ class AssetAccountController extends Controller
 
         // Verificar si está en uso en bienes
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE (`asset_account` = :code OR `depreciation_account_39` = :code OR `depreciation_account_68` = :code) AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $account['code']]);
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE (`asset_account` = :code1 OR `depreciation_account_39` = :code2 OR `depreciation_account_68` = :code3) AND `deleted_at` IS NULL");
+        $stmt->execute(['code1' => $account['code'], 'code2' => $account['code'], 'code3' => $account['code']]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar la cuenta porque está enlazada a bienes en el inventario.");
             return;
