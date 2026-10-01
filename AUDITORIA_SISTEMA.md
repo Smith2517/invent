@@ -7,11 +7,12 @@
 | 1.0 | 01/10/2026 | `2907c45` (línea base) | Versión inicial de la auditoría |
 | 1.1 | 01/10/2026 | `38eec5e` | Corrección de conteos de bienes: hay 719 registrados y **713 activos** (6 eliminados, todos con autor). Los 713 activos tienen `created_by = NULL`, por lo que el rol *Inventariador* ve **0 de 713** bienes en Bienes/Dashboard/Reportes (antes decía "1 de 719"). Afecta al resumen ejecutivo (punto 5), §2.9, §3.1 y Anexo A. Verificado sobre `db_patrimonio_test`: `recordsTotal` de `/api/bienes/datatable` = 0 para el usuario 2 y 713 para el usuario 1. |
 | 1.2 | 01/10/2026 | (este commit) | Anexo A: las 2 "bajas" contadas por `discharge_date IS NOT NULL` tienen fecha `0000-00-00`. No hay ninguna fecha de baja válida. Ningún cálculo SQL las trata como baja (Dashboard, Reportes y campañas las cuentan como activas e inventariables), pero la presentación sí: el CSV muestra `30/11/-0001`, y el PDF y el modal de detalle las marcan como "activo retirado" porque tienen causal `OB`. Detalle en `docs/HALLAZGOS_ADICIONALES.md` (HA-03). |
+| 1.3 | 01/10/2026 | (este commit) | Anexo A reconstruido a partir de `docs/consultas_anexo_A.sql` (una consulta por cifra, ejecutadas sobre la copia). Correcciones: la versión de PHP es **8.2.12** (módulo de Apache), no 8.1.10, que era el `php` de Laragon en el PATH; los números de serie repetidos se precisan como 2 valores en 4 bienes; los movimientos se desglosan (Alta 2, Baja 6); se documenta que la app se sirve en `:8080`/`:443`. |
 
 ---
 
 **Fecha:** 01/10/2026
-**Alcance:** código fuente completo (`app/`, `public/`, scripts de importación), base de datos `db_patrimonio` (MariaDB 10.4.32), configuración (PHP 8.1.10 / XAMPP) y estado del repositorio Git.
+**Alcance:** código fuente completo (`app/`, `public/`, scripts de importación), base de datos `db_patrimonio` (MariaDB 10.4.32), configuración (PHP 8.2.12 / Apache 2.4.58 de XAMPP; corregido en v1.3) y estado del repositorio Git.
 **Complementa a:** `DOCUMENTACION_SISTEMA_INVENTARIO.md` (que describe *qué hace* el sistema). Este documento indica **qué está mal, qué riesgo implica y cómo arreglarlo**.
 
 > Todos los hallazgos marcados como **[VERIFICADO]** se reprodujeron contra el código o la base de datos real durante la auditoría (consultas SQL / ejecución PHP). El resto se basa en la lectura del código.
@@ -332,21 +333,28 @@ Sólo existen dos helpers de escape (`escapeHtml()` en `inventories/index.php:15
 
 ---
 
-## Anexo A — Datos observados en la base de datos (01/10/2026)
+## Anexo A — Datos observados en la base de datos (v1.3, 01/10/2026)
 
-| Métrica | Valor |
-|---|---|
-| Bienes registrados / activos (`deleted_at IS NULL`) | 719 / 713 (6 eliminados) |
-| Bienes activos con `created_by = NULL` | 713 (todos) |
-| Bienes activos sin QR registrado | 698 |
-| Bienes con `discharge_date` **válida** | **0**. Los 2 registros con valor tienen `0000-00-00` (bienes 153 `030010114` y 366 `060050079`, activos, causal `OB` Obsolescencia): fecha inválida, posiblemente perdida en la importación; pendiente de cotejo con el Excel |
-| Denominaciones truncadas a 50 caracteres | 26 |
-| Números de serie duplicados | 2 |
-| Campañas | 1 (2026, OPEN) — 0 verificaciones registradas |
-| Movimientos registrados | 8 |
-| Usuarios / Roles | 2 / 3 |
-| `sql_mode` | `NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION` (no estricto) |
-| Versiones | PHP 8.1.10 · MariaDB 10.4.32 |
+Cada cifra sale de una consulta de `docs/consultas_anexo_A.sql` (columna **Consulta**), ejecutada sobre `db_patrimonio_test`, copia completa de la BD real tomada en la línea base. "Activo" = `deleted_at IS NULL`.
+
+| Consulta | Métrica | Valor |
+|---|---|---|
+| A1 | Bienes registrados / activos / eliminados | 719 / 713 / 6 |
+| A2 | Activos con `created_by = NULL` / eliminados con autor | 713 de 713 / 6 |
+| A3 | Activos sin QR registrado en BD (`qr_code` vacío) | 698 |
+| A4 | `discharge_date` válida / `0000-00-00` / con causal de baja | **0** / 2 / 2 |
+| A4b | Detalle de los registros con fecha de baja | 153 `030010114` y 366 `060050079`: fecha `0000-00-00`, causal `OB`, ambos activos (ver HA-03) |
+| A5 | Activos con denominación (`type`) de exactamente 50 caracteres | 26 |
+| A6 | Números de serie repetidos entre activos (sin vacíos ni `S/N`, `SN`, `S/S`, `N/A`, `-`, `0`) | 2 valores en 4 bienes |
+| A7 | Campañas / verificaciones | 1 (2026, OPEN) / 0 |
+| A8 | Movimientos registrados | 8 (Alta = 2, Baja = 6) |
+| A9 | Usuarios no eliminados (con `status = 0`) / roles | 2 (0) / 3 |
+| A10 | `sql_mode` global | `NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION` (no estricto) |
+| A11 | Versiones | **PHP 8.2.12** (módulo de Apache 2.4.58 de XAMPP; `X-Powered-By` en `http://localhost:8080`) · MariaDB 10.4.32. El `php` del PATH es otro (Laragon 8.1.10) y **no** es el que ejecuta la app |
+
+Notas de método:
+- **A3** se obtuvo después de revertir un efecto secundario de la auditoría: una consulta manual a `/api/bienes/detalle/153` generó un QR en la copia mediante `api.qrserver.com`. Se revirtió el 01/10/2026; la BD real nunca cambió.
+- La app se sirve en **Apache `:8080` y `https://:443`**. El puerto 80 es IIS (otro servicio) y responde 404 en `/invent`. Como `BASE_URL` se autodetecta del `Host`, los QR codifican el host y puerto con que se accedió (§2.10).
 
 ## Anexo B — Matriz de permisos actual
 

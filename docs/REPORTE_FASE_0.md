@@ -13,7 +13,7 @@
 | `.env` | Presente en disco, ignorado y no versionado [VERIFICADO con `git ls-files`] |
 | Versionados sensibles | Sólo 5 QR en `public/assets/uploads/qrs/` (`qr_1` … `qr_5`) |
 | BD | MariaDB 10.4.32 · `db_patrimonio` · `sql_mode` no estricto |
-| PHP | 8.1.10 (CLI XAMPP) |
+| PHP | 8.1.10 según `php -v` del PATH (Laragon). **Corrección posterior:** la app corre en PHP 8.2.12 (módulo de Apache de XAMPP); ver auditoría v1.3 |
 
 ### Revisión de credenciales previa al commit [VERIFICADO]
 
