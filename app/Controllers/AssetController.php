@@ -10,6 +10,7 @@ use App\Models\Responsible;
 use App\Models\Office;
 use App\Models\Location;
 use App\Models\FundingSource;
+use App\Services\QrService;
 
 class AssetController extends Controller
 {
@@ -38,21 +39,142 @@ class AssetController extends Controller
     {
         $this->authorize('ASSET_VIEW');
         
-        $assets = $this->assetModel->allWithRelations();
+        $userId = Session::get('user_role_id') !== 1 ? (int)Session::get('user_id') : null;
         $groups = $this->groupModel->all();
         $responsibles = $this->responsibleModel->all();
         $offices = $this->officeModel->all();
         $locations = $this->locationModel->all();
         $fundings = $this->fundingModel->all();
+        $dischargeReasons = (new \App\Models\DischargeReason())->all();
+
+        $db = \App\Core\Database::getConnection();
+        
+        // Total assets (filtered by user if not admin)
+        if ($userId !== null) {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `created_by` = :user_id");
+            $stmt->execute(['user_id' => $userId]);
+        } else {
+            $stmt = $db->query("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL");
+        }
+        $totalAssets = $stmt->fetchColumn();
+
+        // Good condition assets (filtered by user if not admin)
+        if ($userId !== null) {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` = 'Bueno' AND `created_by` = :user_id");
+            $stmt->execute(['user_id' => $userId]);
+        } else {
+            $stmt = $db->query("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` = 'Bueno'");
+        }
+        $goodAssets = $stmt->fetchColumn();
+
+        // Regular/Malo condition assets
+        if ($userId !== null) {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` IN ('Regular', 'Malo', 'Chatarra') AND `created_by` = :user_id");
+            $stmt->execute(['user_id' => $userId]);
+        } else {
+            $stmt = $db->query("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` IN ('Regular', 'Malo', 'Chatarra')");
+        }
+        $otherAssets = $stmt->fetchColumn();
         
         $this->render('assets/index', [
             'title' => 'Inventario de Bienes',
-            'assets' => $assets,
+            'assets' => [],
             'groups' => $groups,
             'responsibles' => $responsibles,
             'offices' => $offices,
             'locations' => $locations,
-            'fundings' => $fundings
+            'fundings' => $fundings,
+            'dischargeReasons' => $dischargeReasons,
+            'totalAssets' => $totalAssets,
+            'goodAssets' => $goodAssets,
+            'otherAssets' => $otherAssets
+        ]);
+    }
+
+    /**
+     * API AJAX: Endpoint para DataTables Server-Side Processing en Bienes Patrimoniales
+     */
+    public function ajaxDatatable()
+    {
+        $this->authorize('ASSET_VIEW');
+
+        $draw = (int)$this->request->input('draw', 1);
+        $start = (int)$this->request->input('start', 0);
+        $length = (int)$this->request->input('length', 25);
+        if ($length > 100) $length = 100;
+        if ($length < 1) $length = 10;
+
+        $searchArray = $this->request->input('search', []);
+        $searchValue = is_array($searchArray) ? trim($searchArray['value'] ?? '') : '';
+
+        $orderArray = $this->request->input('order', []);
+        $colIndex = isset($orderArray[0]['column']) ? (int)$orderArray[0]['column'] : 0;
+        $orderDir = isset($orderArray[0]['dir']) ? (string)$orderArray[0]['dir'] : 'desc';
+
+        $columnMap = [
+            0 => 'custom_code',
+            1 => 'type',
+            2 => 'group_name',
+            3 => 'responsible_name',
+            4 => 'office_name',
+            5 => 'asset_status'
+        ];
+        $orderCol = $columnMap[$colIndex] ?? 'custom_code';
+
+        $userId = Session::get('user_role_id') !== 1 ? (int)Session::get('user_id') : null;
+        $result = $this->assetModel->getDatatable($userId, $start, $length, $searchValue, $orderCol, $orderDir);
+
+        $userPermissions = Session::get('user_permissions') ?? [];
+        $canEdit = in_array('ASSET_EDIT', $userPermissions);
+        $canDelete = in_array('ASSET_DELETE', $userPermissions);
+
+        $formattedData = [];
+        foreach ($result['data'] as $asset) {
+            $brandModel = htmlspecialchars($asset['brand'] ?? 'S/M') . ' - ' . htmlspecialchars($asset['model'] ?? 'S/M');
+            $descCol = '<div class="fw-semibold text-dark">' . htmlspecialchars($asset['type']) . '</div>'
+                     . '<span class="text-muted small fs-7">' . $brandModel . '</span>';
+
+            $statusBadgeClass = 'bg-secondary text-secondary';
+            if ($asset['asset_status'] === 'Bueno') {
+                $statusBadgeClass = 'bg-success text-success';
+            } elseif ($asset['asset_status'] === 'Regular') {
+                $statusBadgeClass = 'bg-primary text-primary';
+            } elseif ($asset['asset_status'] === 'Malo') {
+                $statusBadgeClass = 'bg-warning text-warning';
+            } elseif ($asset['asset_status'] === 'Chatarra') {
+                $statusBadgeClass = 'bg-danger text-danger';
+            }
+            $statusBadge = '<span class="badge ' . $statusBadgeClass . ' bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8">'
+                         . htmlspecialchars($asset['asset_status'])
+                         . '</span>';
+
+            $actions = '<div class="d-flex justify-content-center gap-1">';
+            $actions .= '<button type="button" class="btn btn-sm btn-light text-secondary rounded-3 btn-detail-asset" data-id="' . $asset['id'] . '" title="Ver Detalle y QR"><i class="fa-solid fa-eye"></i></button>';
+            if ($canEdit) {
+                $actions .= '<button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-asset" data-id="' . $asset['id'] . '" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>';
+            }
+            if ($canDelete) {
+                $actions .= '<button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-asset" data-id="' . $asset['id'] . '" data-code="' . htmlspecialchars($asset['custom_code']) . '" title="Dar de Baja / Eliminar"><i class="fa-solid fa-trash-can"></i></button>';
+            }
+            $actions .= '</div>';
+
+            $formattedData[] = [
+                'id' => $asset['id'],
+                'custom_code' => htmlspecialchars($asset['custom_code']),
+                'type_info' => $descCol,
+                'group_name' => htmlspecialchars($asset['group_name']),
+                'responsible_name' => htmlspecialchars($asset['responsible_name']),
+                'office_name' => htmlspecialchars($asset['office_name']),
+                'status_badge' => $statusBadge,
+                'actions' => $actions
+            ];
+        }
+
+        $this->response->json([
+            'draw' => $draw,
+            'recordsTotal' => $result['recordsTotal'],
+            'recordsFiltered' => $result['recordsFiltered'],
+            'data' => $formattedData
         ]);
     }
 
@@ -68,6 +190,11 @@ class AssetController extends Controller
 
         if (!$asset) {
             $this->response->error("El bien solicitado no existe.", 404);
+            return;
+        }
+
+        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+            $this->response->error("No cuenta con permisos para eliminar este bien patrimonial.", 403);
             return;
         }
 
@@ -107,290 +234,19 @@ class AssetController extends Controller
             return;
         }
 
+        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+            Session::setFlash('error', 'No cuenta con permisos para ver este bien patrimonial.');
+            $this->response->redirect('/bienes');
+            return;
+        }
+
         // Asegurar la existencia física del código QR
-        if (empty($asset['qr_code']) || !file_exists(ROOT_DIR . $asset['qr_code'])) {
-            $qrCodePath = $this->generateAndSaveQr($id, $asset['custom_code']);
-            if (!empty($qrCodePath)) {
-                $this->assetModel->update($id, ['qr_code' => $qrCodePath]);
-                $asset['qr_code'] = $qrCodePath;
-            }
-        }
+        QrService::ensureQr($asset);
 
-        // Importar FPDF
-        require_once ROOT_DIR . '/app/ThirdParty/fpdf/fpdf.php';
+        $additionalPhotos = $this->assetModel->getAdditionalPhotos($id);
 
-        // Crear instancia de PDF
-        $pdf = new \FPDF('P', 'mm', 'A4');
-        $pdf->SetMargins(15, 15, 15);
-        $pdf->SetAutoPageBreak(false); // Mantener en una sola página fija
-        $pdf->AddPage();
-
-        // Color primario (Azul Flexy: #0d6efd)
-        $rPrimary = 13; $gPrimary = 110; $bPrimary = 253;
-
-        // -----------------------------------------------------
-        // CABECERA
-        // -----------------------------------------------------
-        $pdf->SetFont('Arial', 'B', 14);
-        $pdf->SetTextColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->Cell(130, 8, $this->cleanString("FICHA DE CONTROL PATRIMONIAL"), 0, 1);
-        
-        $pdf->SetFont('Arial', '', 10);
-        $pdf->SetTextColor(85, 85, 85);
-        $pdf->Cell(130, 5, $this->cleanString("Acta de Asignación y Responsabilidad de Custodia"), 0, 1);
-        
-        $pdf->SetFont('Arial', 'I', 8);
-        $pdf->SetTextColor(120, 120, 120);
-        $pdf->Cell(130, 5, $this->cleanString("Generado el: " . date('d/m/Y H:i:s')), 0, 1);
-
-        // Dibujar Código QR (Top derecha)
-        $qrPath = ROOT_DIR . $asset['qr_code'];
-        if (file_exists($qrPath)) {
-            $pdf->Image($qrPath, 165, 15, 30, 30);
-        } else {
-            $pdf->Rect(165, 15, 30, 30);
-            $pdf->SetXY(165, 28);
-            $pdf->SetFont('Arial', '', 7);
-            $pdf->Cell(30, 4, $this->cleanString("Sin QR"), 0, 0, 'C');
-        }
-
-        // Línea divisoria decorativa
-        $pdf->SetDrawColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->SetLineWidth(0.8);
-        $pdf->Line(15, 48, 195, 48);
-
-        // -----------------------------------------------------
-        // SECCIÓN 1: DATOS CLAVE E IMAGEN PRINCIPAL
-        // -----------------------------------------------------
-        $yStart = 53;
-        
-        // Tabla de datos clave (a la izquierda)
-        $pdf->SetXY(15, $yStart);
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(40, 7, $this->cleanString("Código Patrimonial:"), 0, 0);
-        $pdf->SetFont('Arial', 'B', 12);
-        $pdf->SetTextColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->Cell(80, 7, $this->cleanString($asset['custom_code']), 0, 1);
-
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(40, 7, $this->cleanString("Tipo de Activo:"), 0, 0);
-        $pdf->SetFont('Arial', '', 9);
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->Cell(80, 7, $this->cleanString($asset['type']), 0, 1);
-
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(40, 7, $this->cleanString("Marca / Modelo:"), 0, 0);
-        $pdf->SetFont('Arial', '', 9);
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->Cell(80, 7, $this->cleanString(($asset['brand'] ?? 'S/M') . ' / ' . ($asset['model'] ?? 'S/M')), 0, 1);
-
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(40, 7, $this->cleanString("Número de Serie:"), 0, 0);
-        $pdf->SetFont('Arial', '', 9);
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->Cell(80, 7, $this->cleanString($asset['serial_number'] ?? 'S/N'), 0, 1);
-
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(40, 7, $this->cleanString("Estado Físico:"), 0, 0);
-        $pdf->SetFont('Arial', 'B', 9);
-        
-        $status = $asset['asset_status'];
-        if ($status === 'Bueno') {
-            $pdf->SetTextColor(40, 167, 69); // verde
-        } elseif ($status === 'Regular') {
-            $pdf->SetTextColor($rPrimary, $gPrimary, $bPrimary); // azul
-        } else {
-            $pdf->SetTextColor(220, 53, 69); // rojo
-        }
-        $pdf->Cell(80, 7, $this->cleanString($status), 0, 1);
-
-        // Fotografía Principal (a la derecha)
-        $photoWidth = 55;
-        $photoHeight = 35;
-        $photoX = 140;
-        $photoY = $yStart;
-        
-        $photoPath = !empty($asset['main_photo']) ? ROOT_DIR . $asset['main_photo'] : '';
-        if (!empty($photoPath) && file_exists($photoPath)) {
-            // Dibujar borde y foto
-            $pdf->SetDrawColor(200, 200, 200);
-            $pdf->Rect($photoX, $photoY, $photoWidth, $photoHeight);
-            $pdf->Image($photoPath, $photoX + 1, $photoY + 1, $photoWidth - 2, $photoHeight - 2);
-        } else {
-            $pdf->SetDrawColor(200, 200, 200);
-            $pdf->Rect($photoX, $photoY, $photoWidth, $photoHeight);
-            $pdf->SetXY($photoX, $photoY + ($photoHeight / 2) - 3);
-            $pdf->SetFont('Arial', 'I', 8);
-            $pdf->SetTextColor(150, 150, 150);
-            $pdf->Cell($photoWidth, 6, $this->cleanString("Sin fotografía principal"), 0, 0, 'C');
-        }
-
-        // -----------------------------------------------------
-        // SECCIÓN 2: DATOS TÉCNICOS Y CLASIFICACIÓN
-        // -----------------------------------------------------
-        $ySec2 = 93;
-        $pdf->SetXY(15, $ySec2);
-        $pdf->SetFillColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->Cell(180, 6, $this->cleanString(" 1. DATOS TÉCNICOS Y CLASIFICACIÓN"), 0, 1, 'L', true);
-        
-        $pdf->SetDrawColor(220, 220, 220);
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->SetFont('Arial', '', 9);
-        
-        $pdf->SetXY(15, $ySec2 + 8);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Grupo:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(65, 6, $this->cleanString($asset['group_name']), 0, 0);
-        
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Subgrupo:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(65, 6, $this->cleanString($asset['subgroup_name']), 0, 1);
-
-        $pdf->SetX(15);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("F. Ingreso:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(65, 6, date('d/m/Y', strtotime($asset['entry_date'])), 0, 0);
-        
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Vida Útil:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(65, 6, $this->cleanString($asset['useful_life'] . " meses"), 0, 1);
-
-        // -----------------------------------------------------
-        // SECCIÓN 3: UBICACIÓN Y ASIGNACIÓN PRESUPUESTAL
-        // -----------------------------------------------------
-        $ySec3 = 119;
-        $pdf->SetXY(15, $ySec3);
-        $pdf->SetFillColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->Cell(180, 6, $this->cleanString(" 2. UBICACIÓN Y ASIGNACIÓN PRESUPUESTAL"), 0, 1, 'L', true);
-        
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->SetXY(15, $ySec3 + 8);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Sede:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(65, 6, $this->cleanString($asset['location_name']), 0, 0);
-        
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Oficina / Área:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(65, 6, $this->cleanString($asset['office_name']), 0, 1);
-
-        $pdf->SetX(15);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Financiamiento:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(155, 6, $this->cleanString($asset['funding_name']), 0, 1);
-
-        // -----------------------------------------------------
-        // SECCIÓN 4: PERSONAL DE CUSTODIA RESPONSABLE
-        // -----------------------------------------------------
-        $ySec4 = 145;
-        $pdf->SetXY(15, $ySec4);
-        $pdf->SetFillColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->Cell(180, 6, $this->cleanString(" 3. PERSONAL DE CUSTODIA RESPONSABLE"), 0, 1, 'L', true);
-        
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->SetXY(15, $ySec4 + 8);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Responsable:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(155, 6, $this->cleanString($asset['responsible_names'] . ' ' . $asset['responsible_surnames']), 0, 1);
-        
-        $pdf->SetX(15);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(25, 6, $this->cleanString("Cargo:"), 0, 0);
-        $pdf->SetFont('Arial', '', 8.5);
-        $pdf->Cell(155, 6, $this->cleanString($asset['responsible_position'] ?? 'No especificado'), 0, 1);
-
-        // -----------------------------------------------------
-        // SECCIÓN 5: CARACTERÍSTICAS Y OBSERVACIONES
-        // -----------------------------------------------------
-        $ySec5 = 171;
-        $pdf->SetXY(15, $ySec5);
-        $pdf->SetFillColor($rPrimary, $gPrimary, $bPrimary);
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('Arial', 'B', 9);
-        $pdf->Cell(180, 6, $this->cleanString(" 4. DETALLES PARTICULARES Y OBSERVACIONES"), 0, 1, 'L', true);
-        
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->SetDrawColor(220, 220, 220);
-        $pdf->SetFillColor(248, 249, 250);
-        
-        // Caja de texto
-        $boxY = $ySec5 + 8;
-        $pdf->Rect(15, $boxY, 180, 48, 'DF');
-        
-        $pdf->SetXY(18, $boxY + 3);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(174, 4, $this->cleanString("Características Particulares:"), 0, 1);
-        
-        $pdf->SetX(18);
-        $pdf->SetFont('Arial', '', 8);
-        $pdf->SetTextColor(85, 85, 85);
-        $charText = !empty($asset['characteristics']) ? $asset['characteristics'] : 'Ninguna característica particular.';
-        $pdf->MultiCell(174, 4.5, $this->cleanString($charText), 0, 'L');
-        
-        $pdf->Ln(2);
-        
-        $pdf->SetX(18);
-        $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->Cell(174, 4, $this->cleanString("Observaciones Generales:"), 0, 1);
-        
-        $pdf->SetX(18);
-        $pdf->SetFont('Arial', '', 8);
-        $pdf->SetTextColor(85, 85, 85);
-        $obsText = !empty($asset['observations']) ? $asset['observations'] : 'Ninguna observación.';
-        $pdf->MultiCell(174, 4.5, $this->cleanString($obsText), 0, 'L');
-
-        // -----------------------------------------------------
-        // SECCIÓN 6: BLOQUE DE FIRMAS
-        // -----------------------------------------------------
-        $yFirmas = 245;
-        $pdf->SetXY(15, $yFirmas);
-        $pdf->SetDrawColor(100, 100, 100);
-        $pdf->SetLineWidth(0.3);
-        
-        // Firma izquierda
-        $pdf->Line(25, $yFirmas + 15, 95, $yFirmas + 15);
-        $pdf->SetXY(25, $yFirmas + 17);
-        $pdf->SetFont('Arial', 'B', 8);
-        $pdf->SetTextColor(50, 50, 50);
-        $pdf->Cell(70, 4, $this->cleanString("Firma del Custodio Responsable"), 0, 1, 'C');
-        $pdf->SetX(25);
-        $pdf->SetFont('Arial', '', 7.5);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(70, 4, $this->cleanString("DNI / Nombre del Servidor"), 0, 1, 'C');
-
-        // Firma derecha
-        $pdf->Line(115, $yFirmas + 15, 185, $yFirmas + 15);
-        $pdf->SetXY(115, $yFirmas + 17);
-        $pdf->SetFont('Arial', 'B', 8);
-        $pdf->SetTextColor(50, 50, 50);
-        $pdf->Cell(70, 4, $this->cleanString("Firma de Control Patrimonial"), 0, 1, 'C');
-        $pdf->SetX(115);
-        $pdf->SetFont('Arial', '', 7.5);
-        $pdf->SetTextColor(100, 100, 100);
-        $pdf->Cell(70, 4, $this->cleanString("Auditor / Supervisor"), 0, 1, 'C');
-
-        // Output
-        $pdf->Output('I', 'ficha_patrimonial_' . $asset['custom_code'] . '.pdf');
-        exit;
+        $pdfService = new \App\Services\AssetPdfService();
+        $pdfService->generateFicha($asset, $additionalPhotos);
     }
 
     /**
@@ -408,6 +264,15 @@ class AssetController extends Controller
             return;
         }
 
+        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+            Session::setFlash('error', 'No cuenta con permisos para ver esta etiqueta.');
+            $this->response->redirect('/bienes');
+            return;
+        }
+
+        // Asegurar la existencia física del código QR antes de imprimir etiqueta
+        QrService::ensureQr($asset);
+
         $this->render('assets/label', [
             'title' => 'Etiqueta: ' . htmlspecialchars($asset['custom_code']),
             'asset' => $asset
@@ -421,7 +286,8 @@ class AssetController extends Controller
     {
         $this->authorize('ASSET_EXPORT');
 
-        $assets = $this->assetModel->allWithRelations();
+        $userId = Session::get('user_role_id') !== 1 ? (int)Session::get('user_id') : null;
+        $assets = $this->assetModel->allWithRelations($userId);
 
         $fileName = 'inventario_bienes_' . date('Ymd_His') . '.csv';
 
@@ -435,24 +301,28 @@ class AssetController extends Controller
 
         // Cabeceras de las columnas
         fputcsv($output, [
-            'Código Patrimonial',
-            'Tipo de Activo',
-            'Marca',
-            'Modelo',
-            'Número de Serie',
-            'Estado de Conservación',
-            'Responsable Custodio',
-            'Área / Oficina',
-            'Localidad / Sede',
-            'Fuente de Financiamiento',
-            'Fecha de Ingreso'
+            'Código Patrimonial', 'Código Anterior', 'Correlativo', 'Tipo de Activo', 
+            'Grupo', 'Subgrupo', 'Marca', 'Modelo', 'Número de Serie', 
+            'Estado de Conservación', 'Responsable Custodio', 'Área / Oficina', 
+            'Localidad / Sede', 'Fuente de Financiamiento', 'Fecha de Ingreso',
+            'Centro Costo Código', 'Centro Costo Desc', 'Cuenta Activo', 'Cuenta Desc',
+            'Clase Contable', 'Costo Histórico', 'Mejoras/Ajustes', 'Valor Libros', 'Valor Residual',
+            'Cta Dep. 39', 'Cta Dep. 68', '% Depreciación', 'Dep. Acumulada Previa', 'Última Fecha Dep.',
+            'Dep. Ejercicio', 'Valor Neto', 'C.C. Depreciación', 'Clase SUNASS', 'Desc. SUNASS',
+            'Tipo Servicio', 'Modalidad Origen', 'Tipo Regulatorio', 'SNT', 'Tipo Ingreso',
+            'Doc Ingreso', 'Nro Doc Ingreso', 'Fecha Baja', 'Motivo Baja', 'Doc Baja', 'Asegurado',
+            'Revaluado', 'En Curso', 'Excluido ABC'
         ], ';');
 
         // Filas de datos
         foreach ($assets as $asset) {
             fputcsv($output, [
                 $asset['custom_code'],
+                $asset['previous_code'] ?? '',
+                $asset['correlative'] ?? '',
                 $asset['type'],
+                $asset['group_name'] ?? '',
+                $asset['subgroup_name'] ?? '',
                 $asset['brand'] ?? 'S/M',
                 $asset['model'] ?? 'S/M',
                 $asset['serial_number'] ?? 'S/N',
@@ -461,7 +331,40 @@ class AssetController extends Controller
                 $asset['office_name'],
                 $asset['location_name'],
                 $asset['funding_name'],
-                date('d/m/Y', strtotime($asset['entry_date']))
+                !empty($asset['entry_date']) ? date('d/m/Y', strtotime($asset['entry_date'])) : '',
+                $asset['cost_center_code'] ?? '',
+                $asset['cost_center_desc'] ?? '',
+                $asset['asset_account'] ?? '',
+                $asset['asset_account_desc'] ?? '',
+                $asset['accounting_class'] ?? '',
+                $asset['historical_cost'] ?? '0.00',
+                $asset['improvements'] ?? '0.00',
+                $asset['book_value'] ?? '0.00',
+                $asset['residual_value'] ?? '0.00',
+                $asset['depreciation_account_39'] ?? '',
+                $asset['depreciation_account_68'] ?? '',
+                $asset['depreciation_percentage'] ?? '0.00',
+                $asset['accumulated_depreciation_prior'] ?? '0.00',
+                !empty($asset['last_depreciation_date']) ? date('d/m/Y', strtotime($asset['last_depreciation_date'])) : '',
+                $asset['current_depreciation'] ?? '0.00',
+                $asset['net_value'] ?? '0.00',
+                $asset['depreciation_cost_center'] ?? '',
+                $asset['sunass_class'] ?? '',
+                $asset['sunass_class_desc'] ?? '',
+                $asset['service_type'] ?? '',
+                $asset['origin_modality'] ?? '',
+                $asset['regulatory_type'] ?? '',
+                $asset['snt_type_code'] ?? '',
+                $asset['entry_type'] ?? '',
+                $asset['entry_document'] ?? '',
+                $asset['entry_document_number'] ?? '',
+                !empty($asset['discharge_date']) ? date('d/m/Y', strtotime($asset['discharge_date'])) : '',
+                $asset['discharge_reason'] ?? '',
+                $asset['discharge_document'] ?? '',
+                $asset['is_insured'] ? 'Sí' : 'No',
+                $asset['is_revalued'] ? 'Sí' : 'No',
+                $asset['is_in_progress'] ? 'Sí' : 'No',
+                $asset['is_excluded_abc'] ? 'Sí' : 'No'
             ], ';');
         }
 
@@ -474,26 +377,67 @@ class AssetController extends Controller
      */
     public function ajaxDetail(array $params)
     {
+        // Limpiar cualquier output previo (warnings PHP) que podría corromper el JSON
+        ob_start();
+
         $this->authorize('ASSET_VIEW');
         $id = (int)$params['id'];
         
         $asset = $this->assetModel->findWithRelations($id);
 
         if (!$asset) {
+            ob_end_clean();
             $this->response->error("El bien patrimonial solicitado no existe.", 404);
             return;
         }
 
-        // Asegurar la existencia física del código QR
-        if (empty($asset['qr_code']) || !file_exists(ROOT_DIR . $asset['qr_code'])) {
-            $qrCodePath = $this->generateAndSaveQr($id, $asset['custom_code']);
-            if (!empty($qrCodePath)) {
-                $this->assetModel->update($id, ['qr_code' => $qrCodePath]);
-                $asset['qr_code'] = $qrCodePath;
-            }
+        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+            ob_end_clean();
+            $this->response->error("No cuenta con permisos para acceder a este bien patrimonial.", 403);
+            return;
         }
 
+        // Obtener fotografías adicionales de soporte
+        $asset['additional_photos'] = $this->assetModel->getAdditionalPhotos($id);
+
+        // Asegurar la existencia física del código QR
+        QrService::ensureQr($asset);
+
+        // Limpiar output buffer antes de enviar JSON
+        ob_end_clean();
         $this->response->success("Detalle obtenido", $asset);
+    }
+
+    /**
+     * API AJAX: Obtener el ID de un bien patrimonial buscando por su código de barras / QR
+     */
+    public function ajaxGetIdByCode()
+    {
+        $this->authorize('ASSET_VIEW');
+        $code = trim($this->request->input('code', ''));
+        
+        if (empty($code)) {
+            $this->response->error("Código de bien no proporcionado.");
+            return;
+        }
+        
+        $db = \App\Core\Database::getConnection();
+        $stmt = $db->prepare("SELECT `id`, `created_by` FROM `assets` WHERE `custom_code` = :code AND `deleted_at` IS NULL");
+        $stmt->execute(['code' => $code]);
+        $row = $stmt->fetch();
+        
+        if (!$row) {
+            $this->response->error("No se encontró ningún bien con el código escaneado: " . htmlspecialchars($code));
+            return;
+        }
+
+        // Verificar aislamiento de registros si no es administrador
+        if (Session::get('user_role_id') !== 1 && (int)$row['created_by'] !== (int)Session::get('user_id')) {
+            $this->response->error("No cuenta con permisos para acceder a este bien patrimonial.", 403);
+            return;
+        }
+        
+        $this->response->success("Bien encontrado", ['id' => $row['id']]);
     }
 
     /**
@@ -543,7 +487,18 @@ class AssetController extends Controller
         }
 
         // Insertar el bien
-        $assetId = $this->assetModel->create([
+        $extraFields = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
+        $extraData = [];
+        foreach ($extraFields as $field) {
+            $val = $this->request->input($field, null);
+            if ($val === '') $val = null;
+            if (in_array($field, ['is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'])) {
+                $val = $this->request->input($field, 0) ? 1 : 0;
+            }
+            $extraData[$field] = $val;
+        }
+
+        $assetData = array_merge([
             'custom_code'       => $customCode,
             'subgroup_id'       => $subgroupId,
             'type'              => $type,
@@ -562,8 +517,11 @@ class AssetController extends Controller
             'funding_source_id' => $fundingSourceId,
             'observations'      => !empty($observations) ? $observations : null,
             'main_photo'        => $mainPhotoPath,
+            'created_by'        => Session::get('user_id'),
             'status'            => 1
-        ]);
+        ], $extraData);
+
+        $assetId = $this->assetModel->create($assetData);
 
         if ($assetId > 0) {
             // Generar y descargar el código QR
@@ -593,6 +551,7 @@ class AssetController extends Controller
                 'user_id'    => Session::get('user_id')
             ]);
 
+
             $this->response->success("Bien patrimonial registrado exitosamente.");
         } else {
             $this->response->error("Ocurrió un error al registrar el bien patrimonial.");
@@ -611,6 +570,11 @@ class AssetController extends Controller
 
         if (!$asset) {
             $this->response->error("El bien patrimonial solicitado no existe.", 404);
+            return;
+        }
+
+        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+            $this->response->error("No cuenta con permisos para modificar este bien patrimonial.", 403);
             return;
         }
 
@@ -683,7 +647,18 @@ class AssetController extends Controller
         }
 
         // Actualizar datos del bien
-        $this->assetModel->update($id, [
+        $extraFields = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
+        $extraData = [];
+        foreach ($extraFields as $field) {
+            $val = $this->request->input($field, null);
+            if ($val === '') $val = null;
+            if (in_array($field, ['is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'])) {
+                $val = $this->request->input($field, 0) ? 1 : 0;
+            }
+            $extraData[$field] = $val;
+        }
+
+        $assetData = array_merge([
             'custom_code'       => $customCode,
             'subgroup_id'       => $subgroupId,
             'type'              => $type,
@@ -702,7 +677,9 @@ class AssetController extends Controller
             'funding_source_id' => $fundingSourceId,
             'observations'      => !empty($observations) ? $observations : null,
             'main_photo'        => $mainPhotoPath
-        ]);
+        ], $extraData);
+
+        $this->assetModel->update($id, $assetData);
 
         // Fotos adicionales (opcional en edición)
         if (isset($_FILES['photos'])) {
@@ -724,7 +701,7 @@ class AssetController extends Controller
         $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" . urlencode($qrData);
 
         // Crear directorios si no existen
-        $uploadDir = ROOT_DIR . '/public/assets/uploads/qrs';
+        $uploadDir = PUBLIC_DIR . '/assets/uploads/qrs';
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
@@ -736,7 +713,7 @@ class AssetController extends Controller
         $imgContent = @file_get_contents($qrUrl);
         if ($imgContent !== false) {
             file_put_contents($savePath, $imgContent);
-            return '/public/assets/uploads/qrs/' . $fileName;
+            return ASSET_URL_PREFIX . '/assets/uploads/qrs/' . $fileName;
         }
 
         return '';
@@ -747,7 +724,7 @@ class AssetController extends Controller
      */
     private function uploadPhoto(array $file): ?string
     {
-        $uploadDir = ROOT_DIR . '/public/assets/uploads';
+        $uploadDir = PUBLIC_DIR . '/assets/uploads';
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
@@ -763,7 +740,7 @@ class AssetController extends Controller
         $target = $uploadDir . '/' . $fileName;
 
         if (move_uploaded_file($file['tmp_name'], $target)) {
-            return '/public/assets/uploads/' . $fileName;
+            return ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
         }
 
         return null;
@@ -775,7 +752,7 @@ class AssetController extends Controller
     private function uploadMultiplePhotos(array $files): array
     {
         $uploadedPaths = [];
-        $uploadDir = ROOT_DIR . '/public/assets/uploads';
+        $uploadDir = PUBLIC_DIR . '/assets/uploads';
         
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
@@ -791,7 +768,7 @@ class AssetController extends Controller
                     $target = $uploadDir . '/' . $fileName;
 
                     if (move_uploaded_file($files['tmp_name'][$i], $target)) {
-                        $uploadedPaths[] = '/public/assets/uploads/' . $fileName;
+                        $uploadedPaths[] = ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
                     }
                 }
             }
@@ -803,10 +780,15 @@ class AssetController extends Controller
     /**
      * Convertir cadenas de UTF-8 a ISO-8859-1 para compatibilidad con FPDF
      */
-    private function cleanString(string $str): string
+    private function cleanString(?string $str): string
     {
-        if (function_exists('iconv')) {
-            return iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $str);
+        if ($str === null || $str === '') {
+            return '';
+        }
+        if (function_exists('mb_convert_encoding')) {
+            return mb_convert_encoding($str, 'ISO-8859-1', 'UTF-8');
+        } elseif (function_exists('iconv')) {
+            return @iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $str) ?: '';
         }
         return utf8_decode($str);
     }

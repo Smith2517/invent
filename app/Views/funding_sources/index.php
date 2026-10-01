@@ -23,17 +23,21 @@
                     <table class="table table-hover align-middle" id="sourcesTable" style="width:100%">
                         <thead class="table-light">
                             <tr>
-                                <th style="width: 150px;">Código</th>
+                                <th style="width: 120px;">Código</th>
                                 <th>Nombre de la Fuente de Financiamiento</th>
-                                <th style="width: 150px;">Estado</th>
+                                <th style="width: 120px;">Tipo</th>
+                                <th style="width: 120px;">Estado</th>
                                 <th class="text-center" style="width: 120px;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($sources as $source): ?>
                                 <tr id="source_row_<?= $source['id'] ?>">
-                                    <td class="fw-bold text-primary"><?= htmlspecialchars($source['code']) ?></td>
+                                    <td class="fw-bold text-primary font-monospace"><?= htmlspecialchars($source['code']) ?></td>
                                     <td class="fw-semibold text-dark"><?= htmlspecialchars($source['name']) ?></td>
+                                    <td>
+                                        <span class="badge bg-light text-secondary border font-monospace">Tipo <?= htmlspecialchars($source['source_type'] ?: '1') ?></span>
+                                    </td>
                                     <td>
                                         <span class="badge bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8 <?= $source['status'] == 1 ? 'bg-success text-success' : 'bg-danger text-danger' ?>">
                                             <?= $source['status'] == 1 ? 'Activo' : 'Inactivo' ?>
@@ -76,13 +80,19 @@
             <form id="sourceForm" autocomplete="off">
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                 <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label for="source_code" class="form-label small fw-semibold text-secondary">Código <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-3" id="source_code" name="code" placeholder="Ej. RO (Recursos Ordinarios)" required>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="source_code" class="form-label small fw-semibold text-secondary">Código <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control rounded-3 font-monospace text-uppercase" id="source_code" name="code" placeholder="Ej. 01, 02" required maxlength="10">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="source_type" class="form-label small fw-semibold text-secondary">Tipo Origen</label>
+                            <input type="text" class="form-control rounded-3 font-monospace" id="source_type" name="source_type" placeholder="Ej. 1, 2, 5">
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label for="source_name" class="form-label small fw-semibold text-secondary">Nombre de la Fuente <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-3" id="source_name" name="name" placeholder="Ej. RECURSOS ORDINARIOS" required>
+                        <input type="text" class="form-control rounded-3 text-uppercase" id="source_name" name="name" placeholder="Ej. RDR, FONDO DE INVERSION" required>
                     </div>
                     <div>
                         <label for="source_status" class="form-label small fw-semibold text-secondary">Estado</label>
@@ -123,6 +133,7 @@
             document.getElementById('sourceModalLabel').innerHTML = '<i class="fa-solid fa-coins text-primary me-2"></i> Registrar Fuente de Financiamiento';
             sourceForm.reset();
             document.getElementById('source_status').value = "1";
+            document.getElementById('source_type').value = "1";
             actionUrl = `<?= BASE_URL ?>/api/funding-sources/guardar`;
             sourceModal.show();
         });
@@ -145,6 +156,7 @@
                         const source = response.data;
                         document.getElementById('source_code').value = source.code;
                         document.getElementById('source_name').value = source.name;
+                        document.getElementById('source_type').value = source.source_type || '';
                         document.getElementById('source_status').value = source.status;
 
                         actionUrl = `<?= BASE_URL ?>/api/funding-sources/actualizar/${id}`;

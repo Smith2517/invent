@@ -38,13 +38,29 @@ $router->get('/bienes/ficha/{id}', 'AssetController@print', ['ASSET_PRINT'], $au
 $router->get('/bienes/etiqueta/{id}', 'AssetController@label', ['ASSET_PRINT'], $auth);
 $router->get('/bienes/exportar', 'AssetController@export', ['ASSET_EXPORT'], $auth);
 
+// -----------------------------------------------------
+// Rutas de Toma de Inventario Físico Anual (Escáner y Campañas)
+// -----------------------------------------------------
+$router->get('/inventario', 'InventoryController@index', ['INVENTORY_VIEW'], $auth);
+$router->post('/api/inventario/campana/crear', 'InventoryController@ajaxCreateCampaign', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/campana/seleccionar/{id}', 'InventoryController@ajaxSetCampaign', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/buscar-bien', 'InventoryController@ajaxScanSearch', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/buscar-catalogo', 'InventoryController@ajaxSearchCatalog', ['INVENTORY_VIEW'], $auth);
+$router->post('/api/inventario/verificar', 'InventoryController@ajaxVerify', ['INVENTORY_EDIT'], $auth);
+$router->post('/api/inventario/revertir', 'InventoryController@ajaxRevert', ['INVENTORY_EDIT'], $auth);
+$router->post('/api/inventario/datatable', 'InventoryController@ajaxDatatable', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/datatable', 'InventoryController@ajaxDatatable', ['INVENTORY_VIEW'], $auth);
+
 // Endpoints AJAX para CRUD en Modales
 $router->get('/api/bienes/detalle/{id}', 'AssetController@ajaxDetail', ['ASSET_VIEW'], $auth);
 $router->post('/api/bienes/guardar', 'AssetController@ajaxSave', ['ASSET_CREATE'], $auth);
 $router->post('/api/bienes/actualizar/{id}', 'AssetController@ajaxUpdate', ['ASSET_EDIT'], $auth);
+$router->post('/api/bienes/datatable', 'AssetController@ajaxDatatable', ['ASSET_VIEW'], $auth);
+$router->get('/api/bienes/datatable', 'AssetController@ajaxDatatable', ['ASSET_VIEW'], $auth);
 
 // APIs AJAX Auxiliares para Bienes
 $router->get('/api/subgroups/by-group/{group_id}', 'SubgroupController@byGroup', ['ASSET_VIEW'], $auth);
+$router->get('/api/bienes/buscar-por-codigo', 'AssetController@ajaxGetIdByCode', ['ASSET_VIEW'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Gestión de Parámetros de Bienes (Grupos y Subgrupos)
@@ -70,6 +86,7 @@ $router->get('/api/responsibles/detalle/{id}', 'ResponsibleController@ajaxDetail
 $router->post('/api/responsibles/guardar', 'ResponsibleController@ajaxSave', ['ROLE_EDIT'], $auth);
 $router->post('/api/responsibles/actualizar/{id}', 'ResponsibleController@ajaxUpdate', ['ROLE_EDIT'], $auth);
 $router->post('/api/responsibles/eliminar/{id}', 'ResponsibleController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/api/responsibles/lookup', 'ResponsibleController@ajaxLookup', ['ASSET_VIEW'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Oficinas / Áreas
@@ -98,14 +115,45 @@ $router->post('/api/locations/guardar', 'LocationController@ajaxSave', ['ROLE_ED
 $router->post('/api/locations/actualizar/{id}', 'LocationController@ajaxUpdate', ['ROLE_EDIT'], $auth);
 $router->post('/api/locations/eliminar/{id}', 'LocationController@ajaxDelete', ['ROLE_EDIT'], $auth);
 
+// -----------------------------------------------------
+// Rutas de Catálogos Contables y Regulatorios
+// -----------------------------------------------------
+// Centros de Costo
+$router->get('/cost-centers', 'CostCenterController@index', ['ROLE_VIEW'], $auth);
+$router->get('/api/cost-centers/detalle/{id}', 'CostCenterController@ajaxDetail', ['ROLE_VIEW'], $auth);
+$router->post('/api/cost-centers/guardar', 'CostCenterController@ajaxSave', ['ROLE_EDIT'], $auth);
+$router->post('/api/cost-centers/actualizar/{id}', 'CostCenterController@ajaxUpdate', ['ROLE_EDIT'], $auth);
+$router->post('/api/cost-centers/eliminar/{id}', 'CostCenterController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/api/cost-centers/lookup', 'CostCenterController@ajaxLookup', ['ASSET_VIEW'], $auth);
 
-// -----------------------------------------------------
-// Rutas de Inventario Físico Directo (DataTables, Modales y AJAX)
-// -----------------------------------------------------
-$router->get('/inventories', 'InventoryController@index', ['INVENTORY_VIEW'], $auth);
-$router->get('/api/inventories/detail/{id}', 'InventoryController@jsonDetail', ['INVENTORY_VIEW'], $auth);
-$router->post('/api/inventories/verify/{id}', 'InventoryController@ajaxSave', ['INVENTORY_EDIT'], $auth);
-$router->post('/api/inventories/reset/{id}', 'InventoryController@ajaxReset', ['INVENTORY_EDIT'], $auth);
+// Cuentas Contables del Activo
+$router->get('/asset-accounts', 'AssetAccountController@index', ['ROLE_VIEW'], $auth);
+$router->get('/api/asset-accounts/detalle/{id}', 'AssetAccountController@ajaxDetail', ['ROLE_VIEW'], $auth);
+$router->post('/api/asset-accounts/guardar', 'AssetAccountController@ajaxSave', ['ROLE_EDIT'], $auth);
+$router->post('/api/asset-accounts/actualizar/{id}', 'AssetAccountController@ajaxUpdate', ['ROLE_EDIT'], $auth);
+$router->post('/api/asset-accounts/eliminar/{id}', 'AssetAccountController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/api/asset-accounts/lookup', 'AssetAccountController@ajaxLookup', ['ASSET_VIEW'], $auth);
+$router->post('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['ROLE_VIEW'], $auth);
+$router->get('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['ROLE_VIEW'], $auth);
+$router->post('/api/asset-accounts/lookup-datatable', 'AssetAccountController@ajaxLookupDatatable', ['ASSET_VIEW'], $auth);
+$router->get('/api/asset-accounts/lookup-datatable', 'AssetAccountController@ajaxLookupDatatable', ['ASSET_VIEW'], $auth);
+
+// Clases SUNASS
+$router->get('/sunass-classes', 'SunassClassController@index', ['ROLE_VIEW'], $auth);
+$router->get('/api/sunass-classes/detalle/{id}', 'SunassClassController@ajaxDetail', ['ROLE_VIEW'], $auth);
+$router->post('/api/sunass-classes/guardar', 'SunassClassController@ajaxSave', ['ROLE_EDIT'], $auth);
+$router->post('/api/sunass-classes/actualizar/{id}', 'SunassClassController@ajaxUpdate', ['ROLE_EDIT'], $auth);
+$router->post('/api/sunass-classes/eliminar/{id}', 'SunassClassController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/api/sunass-classes/lookup', 'SunassClassController@ajaxLookup', ['ASSET_VIEW'], $auth);
+
+// Causales de Baja
+$router->get('/discharge-reasons', 'DischargeReasonController@index', ['ROLE_VIEW'], $auth);
+$router->get('/api/discharge-reasons/detalle/{id}', 'DischargeReasonController@ajaxDetail', ['ROLE_VIEW'], $auth);
+$router->post('/api/discharge-reasons/guardar', 'DischargeReasonController@ajaxSave', ['ROLE_EDIT'], $auth);
+$router->post('/api/discharge-reasons/actualizar/{id}', 'DischargeReasonController@ajaxUpdate', ['ROLE_EDIT'], $auth);
+$router->post('/api/discharge-reasons/eliminar/{id}', 'DischargeReasonController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/api/discharge-reasons/lookup', 'DischargeReasonController@ajaxLookup', ['ASSET_VIEW'], $auth);
+
 
 // -----------------------------------------------------
 // Rutas de Usuarios y Roles (Modal/AJAX)

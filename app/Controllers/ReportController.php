@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Session;
 use App\Models\Office;
 use App\Models\Location;
 use App\Models\Responsible;
@@ -40,9 +41,17 @@ class ReportController extends Controller
         $groups = $this->groupModel->all();
         $fundingSources = $this->fundingSourceModel->all();
 
+        $isAdmin = Session::get('user_role_id') === 1;
+        $userId = (int)Session::get('user_id');
+
         // Obtener todos los años únicos en los que se ingresaron bienes
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->query("SELECT DISTINCT YEAR(entry_date) as year FROM `assets` WHERE `deleted_at` IS NULL ORDER BY year DESC");
+        if (!$isAdmin) {
+            $stmt = $db->prepare("SELECT DISTINCT YEAR(entry_date) as year FROM `assets` WHERE `deleted_at` IS NULL AND `created_by` = :user_id ORDER BY year DESC");
+            $stmt->execute(['user_id' => $userId]);
+        } else {
+            $stmt = $db->query("SELECT DISTINCT YEAR(entry_date) as year FROM `assets` WHERE `deleted_at` IS NULL ORDER BY year DESC");
+        }
         $years = $stmt->fetchAll(\PDO::FETCH_COLUMN);
 
         $this->render('reports/index', [
@@ -74,6 +83,9 @@ class ReportController extends Controller
         $fundingSourceId = $this->request->input('funding_source_id', '');
         $assetStatus = $this->request->input('asset_status', '');
 
+        $isAdmin = Session::get('user_role_id') === 1;
+        $userId = (int)Session::get('user_id');
+
         $db = \App\Core\Database::getConnection();
 
         $sql = "SELECT a.*, 
@@ -93,6 +105,11 @@ class ReportController extends Controller
                 WHERE a.deleted_at IS NULL";
 
         $params = [];
+
+        if (!$isAdmin) {
+            $sql .= " AND a.created_by = :user_id";
+            $params['user_id'] = $userId;
+        }
 
         if (!empty($searchText)) {
             $sql .= " AND (a.type LIKE :search OR a.brand LIKE :search OR a.model LIKE :search OR a.serial_number LIKE :search OR a.custom_code LIKE :search OR a.characteristics LIKE :search)";

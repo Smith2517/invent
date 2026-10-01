@@ -38,7 +38,7 @@
                                     <td class="fw-bold text-primary"><?= htmlspecialchars($resp['dni']) ?></td>
                                     <td class="fw-semibold text-dark"><?= htmlspecialchars($resp['surnames'] . ', ' . $resp['names']) ?></td>
                                     <td><?= htmlspecialchars($resp['position'] ?? 'No especificado') ?></td>
-                                    <td><?= htmlspecialchars($resp['office_name']) ?></td>
+                                    <td><?= htmlspecialchars($resp['office_name'] ?? 'Sin Oficina') ?></td>
                                     <td>
                                         <div class="small">
                                             <?php if (!empty($resp['email'])): ?>
@@ -99,9 +99,9 @@
                         <input type="text" class="form-control rounded-3" id="resp_dni" name="dni" maxlength="20" placeholder="Ingrese DNI" required>
                     </div>
                     <div class="col-md-6 mb-3">
-                        <label for="resp_office" class="form-label small fw-semibold text-secondary">Oficina / Área <span class="text-danger">*</span></label>
-                        <select class="form-select rounded-3" id="resp_office" name="office_id" required>
-                            <option value="" disabled selected>Seleccione oficina...</option>
+                        <label for="resp_office" class="form-label small fw-semibold text-secondary">Oficina / Área</label>
+                        <select class="form-select rounded-3" id="resp_office" name="office_id">
+                            <option value="" selected>Sin Oficina (Opcional)</option>
                             <?php foreach ($offices as $office): ?>
                                 <option value="<?= $office['id'] ?>"><?= htmlspecialchars($office['name']) ?></option>
                             <?php endforeach; ?>
@@ -199,7 +199,7 @@
                         document.getElementById('resp_names').value = resp.names;
                         document.getElementById('resp_surnames').value = resp.surnames;
                         document.getElementById('resp_position').value = resp.position || '';
-                        document.getElementById('resp_office').value = resp.office_id;
+                        document.getElementById('resp_office').value = resp.office_id || '';
                         document.getElementById('resp_email').value = resp.email || '';
                         document.getElementById('resp_phone').value = resp.phone || '';
                         document.getElementById('resp_status').value = resp.status;

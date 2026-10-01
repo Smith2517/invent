@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Models\DischargeReason;
+use App\Core\Database;
+
+class DischargeReasonController extends Controller
+{
+    private DischargeReason $reasonModel;
+
+    public function __construct($request, $response)
+    {
+        parent::__construct($request, $response);
+        $this->reasonModel = new DischargeReason();
+    }
+
+    /**
+     * Vista principal del CRUD de Causales de Baja
+     */
+    public function index()
+    {
+        $this->authorize('ROLE_VIEW');
+
+        $reasons = $this->reasonModel->all();
+
+        $this->render('discharge_reasons/index', [
+            'title' => 'Causales de Baja',
+            'reasons' => $reasons
+        ]);
+    }
+
+    /**
+     * API AJAX: Detalle de una causal de baja
+     */
+    public function ajaxDetail(array $params)
+    {
+        $this->authorize('ROLE_VIEW');
+        $id = (int)$params['id'];
+
+        $item = $this->reasonModel->find($id);
+
+        if (!$item) {
+            $this->response->error("La causal de baja no existe.", 404);
+            return;
+        }
+
+        $this->response->success("Detalle obtenido", $item);
+    }
+
+    /**
+     * API AJAX: Guardar nueva causal de baja
+     */
+    public function ajaxSave()
+    {
+        $this->authorize('ROLE_EDIT');
+
+        $code = strtoupper(trim($this->request->input('code', '')));
+        $name = strtoupper(trim($this->request->input('name', '')));
+        $correlative = trim($this->request->input('correlative', ''));
+        $status = (int)$this->request->input('status', 1);
+
+        if (empty($code) || empty($name)) {
+            $this->response->error("Complete los campos obligatorios: Código y Descripción del motivo.");
+            return;
+        }
+
+        // Validar duplicado
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `discharge_reasons` WHERE `code` = :code AND `deleted_at` IS NULL");
+        $stmt->execute(['code' => $code]);
+        if ($stmt->fetchColumn() > 0) {
+            $this->response->error("El código de causal de baja ya se encuentra registrado.");
+            return;
+        }
+
+        $id = $this->reasonModel->create([
+            'code' => $code,
+            'name' => $name,
+            'correlative' => $correlative ?: null,
+            'status' => $status
+        ]);
+
+        if ($id > 0) {
+            $this->response->success("Causal de baja registrada correctamente.");
+        } else {
+            $this->response->error("No se pudo registrar la causal de baja.");
+        }
+    }
+
+    /**
+     * API AJAX: Actualizar causal de baja existente
+     */
+    public function ajaxUpdate(array $params)
+    {
+        $this->authorize('ROLE_EDIT');
+        $id = (int)$params['id'];
+
+        $item = $this->reasonModel->find($id);
+        if (!$item) {
+            $this->response->error("La causal de baja no existe.", 404);
+            return;
+        }
+
+        $code = strtoupper(trim($this->request->input('code', '')));
+        $name = strtoupper(trim($this->request->input('name', '')));
+        $correlative = trim($this->request->input('correlative', ''));
+        $status = (int)$this->request->input('status', 1);
+
+        if (empty($code) || empty($name)) {
+            $this->response->error("Complete los campos obligatorios: Código y Descripción del motivo.");
+            return;
+        }
+
+        // Validar duplicado
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `discharge_reasons` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
+        $stmt->execute(['code' => $code, 'id' => $id]);
+        if ($stmt->fetchColumn() > 0) {
+            $this->response->error("El código ya está asignado a otra causal de baja.");
+            return;
+        }
+
+        $updated = $this->reasonModel->update($id, [
+            'code' => $code,
+            'name' => $name,
+            'correlative' => $correlative ?: null,
+            'status' => $status
+        ]);
+
+        if ($updated) {
+            $this->response->success("Causal de baja actualizada correctamente.");
+        } else {
+            $this->response->error("No se realizaron modificaciones o hubo un error.");
+        }
+    }
+
+    /**
+     * API AJAX: Eliminar lógicamente una causal de baja
+     */
+    public function ajaxDelete(array $params)
+    {
+        $this->authorize('ROLE_DELETE');
+        $id = (int)$params['id'];
+
+        $item = $this->reasonModel->find($id);
+        if (!$item) {
+            $this->response->error("La causal de baja no existe.", 404);
+            return;
+        }
+
+        // Verificar si está en uso en bienes
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `discharge_reason` = :code AND `deleted_at` IS NULL");
+        $stmt->execute(['code' => $item['code']]);
+        if ($stmt->fetchColumn() > 0) {
+            $this->response->error("No se puede eliminar la causal porque se encuentra asignada a bienes dados de baja en el inventario.");
+            return;
+        }
+
+        if ($this->reasonModel->delete($id)) {
+            $this->response->success("Causal de baja eliminada correctamente.");
+        } else {
+            $this->response->error("No se pudo eliminar el registro.");
+        }
+    }
+
+    /**
+     * API AJAX: Búsqueda rápida para el selector modal de Bienes
+     */
+    public function ajaxLookup()
+    {
+        $this->authorize('ASSET_VIEW');
+        $term = trim($this->request->input('term', ''));
+        $data = $this->reasonModel->search($term, 50);
+        $this->response->json(['success' => true, 'data' => $data]);
+    }
+}

@@ -2,6 +2,8 @@
 $currentUri = $_SERVER['REQUEST_URI'];
 $permissions = $userPermissions ?? [];
 
+// Sistema de Inventario Patrimonial
+
 function isActive($path, $currentUri) {
     // Si la ruta del enlace coincide o está contenida, marcar como activa
     $basePath = parse_url($currentUri, PHP_URL_PATH);
@@ -21,11 +23,11 @@ function hasPerm($code, $permissions) {
 }
 ?>
 <aside class="sidebar">
-    <div class="sidebar-logo d-flex align-items-center" style="padding: 15px 20px; border-bottom: 1px solid var(--border-color); height: 70px;">
-        <i class="fa-solid fa-boxes-stacked fa-lg logo-icon" style="color: var(--primary-color); min-width: 24px;"></i>
+    <div class="sidebar-logo d-flex align-items-center" style="padding: 15px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); height: 70px;">
+        <i class="fa-solid fa-boxes-stacked fa-lg logo-icon" style="color: var(--accent-color); min-width: 24px;"></i>
         <div class="d-flex flex-column align-items-start logo-text ms-2" style="flex-grow: 1;">
-            <span style="font-size: 1.1rem; font-weight: 700; color: #111; letter-spacing: 0.5px; line-height: 1.2;">EPS RIOJA</span>
-            <span class="text-muted fw-semibold text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.8px; margin-top: 2px;">Inventario</span>
+            <span style="font-size: 1.1rem; font-weight: 700; color: #ffffff; letter-spacing: 0.5px; line-height: 1.2;">EPS RIOJA</span>
+            <span class="text-white-50 fw-semibold text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.8px; margin-top: 2px;">Inventario</span>
         </div>
     </div>
     
@@ -39,20 +41,18 @@ function hasPerm($code, $permissions) {
         <?php endif; ?>
         
         <!-- Sección de Operaciones de Bienes -->
-        <?php if (hasPerm('ASSET_VIEW', $permissions) || hasPerm('INVENTORY_VIEW', $permissions)): ?>
+        <?php if (hasPerm('ASSET_VIEW', $permissions)): ?>
             <div class="sidebar-menu-title">Operaciones</div>
             
-            <?php if (hasPerm('ASSET_VIEW', $permissions)): ?>
-                <a href="<?= BASE_URL ?>/bienes" class="sidebar-link <?= isActive('/bienes', $currentUri) ?>">
-                    <i class="fa-solid fa-laptop"></i>
-                    <span>Bienes Patrimoniales</span>
-                </a>
-            <?php endif; ?>
-            
+            <a href="<?= BASE_URL ?>/bienes" class="sidebar-link <?= isActive('/bienes', $currentUri) ?>">
+                <i class="fa-solid fa-laptop"></i>
+                <span>Bienes Patrimoniales</span>
+            </a>
+
             <?php if (hasPerm('INVENTORY_VIEW', $permissions)): ?>
-                <a href="<?= BASE_URL ?>/inventories" class="sidebar-link <?= isActive('/inventories', $currentUri) ?>">
-                    <i class="fa-solid fa-clipboard-check"></i>
-                    <span>Inventario Físico</span>
+                <a href="<?= BASE_URL ?>/inventario" class="sidebar-link <?= isActive('/inventario', $currentUri) ?>">
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span>Toma de Inventario</span>
                 </a>
             <?php endif; ?>
             
@@ -92,6 +92,27 @@ function hasPerm($code, $permissions) {
                 <a href="<?= BASE_URL ?>/locations" class="sidebar-link <?= isActive('/locations', $currentUri) ?>">
                     <i class="fa-solid fa-map-location-dot"></i>
                     <span>Locales / Sedes</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- Catálogos y Parámetros Contables -->
+            <?php if (hasPerm('ROLE_VIEW', $permissions)): ?>
+                <div class="sidebar-menu-title">Catálogos Contables</div>
+                <a href="<?= BASE_URL ?>/cost-centers" class="sidebar-link <?= isActive('/cost-centers', $currentUri) ?>">
+                    <i class="fa-solid fa-sitemap"></i>
+                    <span>Centros de Costo</span>
+                </a>
+                <a href="<?= BASE_URL ?>/asset-accounts" class="sidebar-link <?= isActive('/asset-accounts', $currentUri) ?>">
+                    <i class="fa-solid fa-calculator"></i>
+                    <span>Cuentas Contables</span>
+                </a>
+                <a href="<?= BASE_URL ?>/sunass-classes" class="sidebar-link <?= isActive('/sunass-classes', $currentUri) ?>">
+                    <i class="fa-solid fa-water"></i>
+                    <span>Clases SUNASS</span>
+                </a>
+                <a href="<?= BASE_URL ?>/discharge-reasons" class="sidebar-link <?= isActive('/discharge-reasons', $currentUri) ?>">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Causales de Baja</span>
                 </a>
             <?php endif; ?>
             

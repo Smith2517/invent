@@ -11,7 +11,7 @@
     <!-- FontAwesome Icons -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <!-- Custom Style -->
-    <link href="<?= BASE_URL ?>/public/assets/css/style.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/css/style.css" rel="stylesheet">
 </head>
 <body class="bg-light d-flex align-items-center justify-content-center vh-100">
 

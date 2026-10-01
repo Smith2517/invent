@@ -65,13 +65,14 @@ class ResponsibleController extends Controller
         $names = trim($this->request->input('names', ''));
         $surnames = trim($this->request->input('surnames', ''));
         $position = trim($this->request->input('position', ''));
-        $office_id = (int)$this->request->input('office_id', 0);
+        $office_id_input = (int)$this->request->input('office_id', 0);
+        $office_id = $office_id_input > 0 ? $office_id_input : null;
         $email = trim($this->request->input('email', ''));
         $phone = trim($this->request->input('phone', ''));
         $status = (int)$this->request->input('status', 1);
 
-        if (empty($dni) || empty($names) || empty($surnames) || empty($office_id)) {
-            $this->response->error("Complete todos los campos obligatorios (DNI, Nombres, Apellidos y Oficina).");
+        if (empty($dni) || empty($names) || empty($surnames)) {
+            $this->response->error("Complete todos los campos obligatorios (DNI, Nombres y Apellidos).");
             return;
         }
 
@@ -120,13 +121,14 @@ class ResponsibleController extends Controller
         $names = trim($this->request->input('names', ''));
         $surnames = trim($this->request->input('surnames', ''));
         $position = trim($this->request->input('position', ''));
-        $office_id = (int)$this->request->input('office_id', 0);
+        $office_id_input = (int)$this->request->input('office_id', 0);
+        $office_id = $office_id_input > 0 ? $office_id_input : null;
         $email = trim($this->request->input('email', ''));
         $phone = trim($this->request->input('phone', ''));
         $status = (int)$this->request->input('status', 1);
 
-        if (empty($dni) || empty($names) || empty($surnames) || empty($office_id)) {
-            $this->response->error("Complete todos los campos obligatorios (DNI, Nombres, Apellidos y Oficina).");
+        if (empty($dni) || empty($names) || empty($surnames)) {
+            $this->response->error("Complete todos los campos obligatorios (DNI, Nombres y Apellidos).");
             return;
         }
 
@@ -185,5 +187,16 @@ class ResponsibleController extends Controller
         } else {
             $this->response->error("No se pudo eliminar el responsable.");
         }
+    }
+
+    /**
+     * API AJAX: Búsqueda rápida para el selector modal de Bienes
+     */
+    public function ajaxLookup()
+    {
+        $this->authorize('ASSET_VIEW');
+        $term = trim($this->request->input('term', ''));
+        $data = $this->responsibleModel->search($term, 200);
+        $this->response->json(['success' => true, 'data' => $data]);
     }
 }

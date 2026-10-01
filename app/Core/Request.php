@@ -54,14 +54,21 @@ class Request
     }
 
     /**
-     * Obtener un valor de $_POST sanitizado
+     * Obtener un valor de entrada (POST o GET) sanitizado
      */
     public function input(string $key = null, $default = null)
     {
         if ($key === null) {
-            return $this->sanitize($_POST);
+            $data = array_merge($_GET, $_POST);
+            return $this->sanitize($data);
         }
-        return isset($_POST[$key]) ? $this->sanitize($_POST[$key]) : $default;
+        if (isset($_POST[$key])) {
+            return $this->sanitize($_POST[$key]);
+        }
+        if (isset($_GET[$key])) {
+            return $this->sanitize($_GET[$key]);
+        }
+        return $default;
     }
 
     /**

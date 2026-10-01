@@ -71,13 +71,13 @@
         </div>
     </div>
 
-    <!-- Bienes Verificados -->
+    <!-- Bienes en Estado Bueno -->
     <div class="col-sm-6 col-lg-3">
         <div class="card border-0 shadow-sm">
             <div class="card-body kpi-card">
                 <div>
-                    <span class="text-muted small fw-medium">Bienes Verificados</span>
-                    <h3 class="fw-bold text-dark mt-1 mb-0"><?= $stats['verified_assets'] ?></h3>
+                    <span class="text-muted small fw-medium">Estado Bueno</span>
+                    <h3 class="fw-bold text-dark mt-1 mb-0"><?= $stats['good_assets'] ?></h3>
                 </div>
                 <div class="kpi-icon bg-success bg-opacity-10 text-success">
                     <i class="fa-solid fa-circle-check"></i>

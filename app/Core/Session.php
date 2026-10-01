@@ -117,4 +117,12 @@ class Session
         }
         return self::get('csrf_token');
     }
+
+    /**
+     * Alias para compatibilidad: getCsrfToken
+     */
+    public static function getCsrfToken(): string
+    {
+        return self::csrfToken();
+    }
 }

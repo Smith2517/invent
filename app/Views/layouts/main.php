@@ -15,7 +15,7 @@
     <!-- DataTables CSS -->
     <link href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <!-- Custom Style -->
-    <link href="<?= BASE_URL ?>/public/assets/css/style.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/css/style.css" rel="stylesheet">
 </head>
 <body>
     <script>
@@ -49,7 +49,11 @@
             <!-- Selector Perfil de Usuario -->
             <div class="dropdown">
                 <a href="#" class="user-profile dropdown-toggle" id="profileDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                    <img src="https://ui-avatars.com/api/?name=<?= urlencode($currentUserFullName ?? 'Admin') ?>&background=0d6efd&color=fff" class="user-avatar" alt="Avatar">
+                    <?php
+                        $userInitial = !empty($currentUserFullName) ? mb_strtoupper(mb_substr(trim($currentUserFullName), 0, 1, 'UTF-8'), 'UTF-8') : 'U';
+                        $avatarSvg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 38 38'><circle cx='19' cy='19' r='19' fill='%230d6efd'/><text x='50%25' y='53%25' dy='.35em' fill='%23ffffff' font-family='Arial, sans-serif' font-size='16' font-weight='bold' text-anchor='middle'>{$userInitial}</text></svg>";
+                    ?>
+                    <img src="<?= $avatarSvg ?>" class="user-avatar" alt="Avatar" width="36" height="36">
                     <div class="d-none d-md-block text-start">
                         <div class="fw-semibold small text-dark lh-1"><?= htmlspecialchars($currentUserFullName ?? '') ?></div>
                         <span class="text-muted small fs-7"><?= htmlspecialchars($currentUserRole ?? '') ?></span>
@@ -77,7 +81,7 @@
     <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
 
     <!-- Global AJAX Loader Overlay -->
-    <div id="loading-overlay" class="loading-overlay d-none">
+    <div id="loading-overlay" class="loading-overlay loader-hidden">
         <div class="spinner-container">
             <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
                 <span class="visually-hidden">Procesando...</span>
@@ -98,14 +102,14 @@
                 } else if (msgEl) {
                     msgEl.textContent = "Procesando solicitud...";
                 }
-                overlay.classList.remove('d-none');
+                overlay.classList.remove('loader-hidden');
             }
         };
 
         window.hideLoader = function() {
             const overlay = document.getElementById('loading-overlay');
             if (overlay) {
-                overlay.classList.add('d-none');
+                overlay.classList.add('loader-hidden');
             }
         };
 

@@ -58,6 +58,7 @@ class FundingSourceController extends Controller
 
         $code = trim($this->request->input('code', ''));
         $name = trim($this->request->input('name', ''));
+        $sourceType = trim($this->request->input('source_type', ''));
         $status = (int)$this->request->input('status', 1);
 
         if (empty($code) || empty($name)) {
@@ -77,6 +78,7 @@ class FundingSourceController extends Controller
         $sourceId = $this->fundingSourceModel->create([
             'code' => $code,
             'name' => $name,
+            'source_type' => $sourceType,
             'status' => $status
         ]);
 
@@ -103,6 +105,7 @@ class FundingSourceController extends Controller
 
         $code = trim($this->request->input('code', ''));
         $name = trim($this->request->input('name', ''));
+        $sourceType = trim($this->request->input('source_type', ''));
         $status = (int)$this->request->input('status', 1);
 
         if (empty($code) || empty($name)) {
@@ -122,6 +125,7 @@ class FundingSourceController extends Controller
         $updated = $this->fundingSourceModel->update($id, [
             'code' => $code,
             'name' => $name,
+            'source_type' => $sourceType,
             'status' => $status
         ]);
 

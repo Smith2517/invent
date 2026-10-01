@@ -3,206 +3,642 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
-use App\Core\Session;
 use App\Core\Database;
+use App\Core\Session;
 use App\Models\Asset;
+use App\Models\InventoryCampaign;
+use App\Models\InventoryVerification;
+use App\Models\Office;
+use App\Models\Responsible;
+use App\Models\Location;
+use App\Services\QrService;
 use PDO;
 
 class InventoryController extends Controller
 {
+    private InventoryCampaign $campaignModel;
+    private InventoryVerification $verificationModel;
     private Asset $assetModel;
 
     public function __construct($request, $response)
     {
         parent::__construct($request, $response);
+        $this->campaignModel = new InventoryCampaign();
+        $this->verificationModel = new InventoryVerification();
         $this->assetModel = new Asset();
     }
 
     /**
-     * Mostrar el listado general de bienes y su estado de verificación física
+     * Vista Principal: Módulo de Toma de Inventario Físico
      */
     public function index()
     {
         $this->authorize('INVENTORY_VIEW');
 
-        $db = Database::getConnection();
-        
-        // Consulta uniendo todos los bienes con sus detalles de verificación física si existen
-        $sql = "
-            SELECT a.id, a.custom_code, a.type, a.brand, a.model, a.asset_status as original_status,
-                   CONCAT(r.names, ' ', r.surnames) as responsible_name,
-                   o.name as office_name,
-                   l.name as location_name,
-                   v.id as verification_id,
-                   v.found,
-                   v.asset_status as verified_status,
-                   v.observations,
-                   v.verified_at,
-                   v.gps_lat,
-                   v.gps_lng,
-                   u.full_name as verified_by_name
-            FROM `assets` a
-            JOIN `responsibles` r ON a.responsible_id = r.id
-            JOIN `offices` o ON a.office_id = o.id
-            JOIN `locations` l ON a.location_id = l.id
-            LEFT JOIN `inventory_verifications` v ON a.id = v.asset_id
-            LEFT JOIN `users` u ON v.verified_by = u.id
-            WHERE a.deleted_at IS NULL
-            ORDER BY a.custom_code ASC
-        ";
-        
-        $stmt = $db->query($sql);
-        $inventoryList = $stmt->fetchAll();
+        // Campañas existentes
+        $campaigns = $this->campaignModel->getAllOrdered();
+
+        // Determinar campaña activa (de sesión o la más reciente abierta)
+        $activeCampaignId = Session::get('active_inventory_campaign_id');
+        $activeCampaign = null;
+
+        if ($activeCampaignId) {
+            $activeCampaign = $this->campaignModel->find($activeCampaignId);
+        }
+
+        if (!$activeCampaign) {
+            $activeCampaign = $this->campaignModel->getActiveCampaign();
+            if (!$activeCampaign && !empty($campaigns)) {
+                $activeCampaign = $campaigns[0];
+            }
+            if ($activeCampaign) {
+                Session::set('active_inventory_campaign_id', (int)$activeCampaign['id']);
+            }
+        }
+
+        // Estadísticas de la campaña activa
+        $stats = $activeCampaign ? $this->campaignModel->getCampaignStats((int)$activeCampaign['id']) : [
+            'total_assets'   => 0,
+            'verified_count' => 0,
+            'found_count'    => 0,
+            'missing_count'  => 0,
+            'pending_count'  => 0,
+            'progress_pct'   => 0,
+            'status_bueno'   => 0,
+            'status_regular' => 0,
+            'status_malo'    => 0
+        ];
+
+        // Catálogos para filtros rápidos y reasignación en campo
+        $officeModel = new Office();
+        $responsibleModel = new Responsible();
+        $locationModel = new Location();
+
+        $offices      = $officeModel->all();
+        $responsibles = $responsibleModel->all();
+        $locations    = $locationModel->all();
+
+        $csrfToken = Session::csrfToken();
 
         $this->render('inventories/index', [
-            'title' => 'Inventario Físico de Bienes',
-            'inventoryList' => $inventoryList
+            'title'          => 'Toma de Inventario Físico Anual',
+            'campaigns'      => $campaigns,
+            'activeCampaign' => $activeCampaign,
+            'stats'          => $stats,
+            'offices'        => $offices,
+            'responsibles'   => $responsibles,
+            'locations'      => $locations,
+            'csrf_token'     => $csrfToken
         ]);
     }
 
     /**
-     * API AJAX: Obtener el detalle de verificación de un bien patrimonial
+     * API AJAX: Cambiar campaña activa en sesión
      */
-    public function jsonDetail(array $params)
+    public function ajaxSetCampaign(array $params)
     {
         $this->authorize('INVENTORY_VIEW');
-        
-        $assetId = (int)$params['id'];
-        
-        $db = Database::getConnection();
-        $stmt = $db->prepare("
-            SELECT v.*, a.custom_code, a.type, a.brand, a.model 
-            FROM `assets` a 
-            LEFT JOIN `inventory_verifications` v ON a.id = v.asset_id 
-            WHERE a.id = :asset_id AND a.deleted_at IS NULL
-        ");
-        $stmt->execute(['asset_id' => $assetId]);
-        $detail = $stmt->fetch();
+        $id = (int)$params['id'];
+        $campaign = $this->campaignModel->find($id);
 
-        if (!$detail) {
-            $this->response->error("El bien patrimonial no existe.", 404);
+        if (!$campaign) {
+            $this->response->error('Campaña no encontrada', 404);
             return;
         }
 
-        $this->response->success("Detalle obtenido", $detail);
+        Session::set('active_inventory_campaign_id', $id);
+        $this->response->success('Campaña seleccionada con éxito', [
+            'campaign' => $campaign,
+            'stats'    => $this->campaignModel->getCampaignStats($id)
+        ]);
     }
 
     /**
-     * API AJAX: Guardar o actualizar la verificación física del bien
+     * API AJAX: Crear nueva campaña anual de inventario
      */
-    public function ajaxSave(array $params)
+    public function ajaxCreateCampaign()
+    {
+        $this->authorize('INVENTORY_CREATE');
+
+        $year        = (int)$this->request->input('year');
+        $title       = trim($this->request->input('title', ''));
+        $description = trim($this->request->input('description', ''));
+        $startDate   = $this->request->input('start_date', date('Y-m-d'));
+
+        if ($year < 2000 || $year > 2100) {
+            $this->response->error('Por favor especifique un año válido (ej. 2026).');
+            return;
+        }
+
+        if (empty($title)) {
+            $title = "Inventario Físico Anual {$year}";
+        }
+
+        // Verificar si el año ya existe
+        $existing = $this->campaignModel->query("SELECT id FROM inventory_campaigns WHERE year = ?", [$year])->fetch();
+        if ($existing) {
+            $this->response->error("Ya existe una campaña registrada para el año fiscal {$year}.");
+            return;
+        }
+
+        try {
+            $id = $this->campaignModel->create([
+                'year'        => $year,
+                'title'       => $title,
+                'description' => $description,
+                'start_date'  => $startDate,
+                'status'      => 'OPEN',
+                'created_by'  => Session::get('user_id')
+            ]);
+
+            Session::set('active_inventory_campaign_id', $id);
+
+            // Log de auditoría
+            $this->logAudit('CREATE_CAMPAIGN', 'inventory_campaigns', $id, "Campaña creada: {$title} ({$year})");
+
+            $this->response->success("Campaña de inventario '{$title}' aperturada correctamente.", [
+                'campaign_id' => $id,
+                'year'        => $year
+            ]);
+        } catch (\Exception $e) {
+            $this->response->error("Error al crear la campaña: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * API AJAX: Buscar bien por código QR, ID o texto para inspección en campo
+     */
+    public function ajaxScanSearch()
+    {
+        $this->authorize('INVENTORY_VIEW');
+
+        $query      = trim((string)($this->request->input('query') ?? $this->request->query('query', '')));
+        $assetId    = (int)($this->request->input('asset_id') ?? $this->request->query('asset_id', 0));
+        $campaignId = (int)($this->request->input('campaign_id') ?? $this->request->query('campaign_id', Session::get('active_inventory_campaign_id')));
+        if ($campaignId <= 0) {
+            $activeCamp = $this->campaignModel->getActiveCampaign();
+            $campaignId = $activeCamp ? (int)$activeCamp['id'] : 0;
+        }
+
+        $asset = null;
+
+        if ($assetId > 0) {
+            $asset = $this->assetModel->findWithRelations($assetId);
+        } elseif (!empty($query)) {
+            // Si el QR viene con URL completa, extraer el código o ID final
+            if (preg_match('/(?:detalle|bienes|ficha)\/([0-9]+)/i', $query, $matches)) {
+                $asset = $this->assetModel->findWithRelations((int)$matches[1]);
+            } else {
+                // Buscar por custom_code exacto o serie
+                $stmt = Database::getConnection()->prepare("
+                    SELECT id FROM assets 
+                    WHERE (custom_code = :q1 OR serial_number = :q2) AND deleted_at IS NULL 
+                    LIMIT 1
+                ");
+                $stmt->execute(['q1' => $query, 'q2' => $query]);
+                $foundId = $stmt->fetchColumn();
+
+                if ($foundId) {
+                    $asset = $this->assetModel->findWithRelations((int)$foundId);
+                } else {
+                    // Contar cuántos coinciden con la búsqueda por nombre/marca/modelo/serie/código
+                    $likeQ = "%{$query}%";
+                    $stmtCount = Database::getConnection()->prepare("
+                        SELECT COUNT(*) FROM assets 
+                        WHERE (custom_code LIKE :q1 OR serial_number LIKE :q2 OR type LIKE :q3 OR brand LIKE :q4 OR model LIKE :q5 OR characteristics LIKE :q6) 
+                          AND deleted_at IS NULL
+                    ");
+                    $stmtCount->execute([
+                        'q1' => $likeQ, 'q2' => $likeQ, 'q3' => $likeQ, 
+                        'q4' => $likeQ, 'q5' => $likeQ, 'q6' => $likeQ
+                    ]);
+                    $matchCount = (int)$stmtCount->fetchColumn();
+
+                    if ($matchCount === 1) {
+                        $stmtSingle = Database::getConnection()->prepare("
+                            SELECT id FROM assets 
+                            WHERE (custom_code LIKE :q1 OR serial_number LIKE :q2 OR type LIKE :q3 OR brand LIKE :q4 OR model LIKE :q5 OR characteristics LIKE :q6) 
+                              AND deleted_at IS NULL 
+                            LIMIT 1
+                        ");
+                        $stmtSingle->execute([
+                            'q1' => $likeQ, 'q2' => $likeQ, 'q3' => $likeQ, 
+                            'q4' => $likeQ, 'q5' => $likeQ, 'q6' => $likeQ
+                        ]);
+                        $singleId = $stmtSingle->fetchColumn();
+                        $asset = $singleId ? $this->assetModel->findWithRelations((int)$singleId) : null;
+                    } elseif ($matchCount > 1) {
+                        // Múltiples coincidencias: avisar al frontend para abrir modal de selección
+                        $this->response->success("Múltiples bienes encontrados ({$matchCount})", [
+                            'multiple' => true,
+                            'count'    => $matchCount,
+                            'query'    => $query
+                        ]);
+                        return;
+                    }
+                }
+            }
+        }
+
+        if (!$asset) {
+            $this->response->error("No se encontró ningún bien patrimonial que coincida con '{$query}'.", 404);
+            return;
+        }
+
+        // Asegurar que el código QR exista físicamente y en BD para impresión instantánea
+        QrService::ensureQr($asset);
+
+        // Verificación en la campaña actual si existe
+        $currentVerification = $campaignId ? $this->verificationModel->getByCampaignAndAsset($campaignId, (int)$asset['id']) : null;
+
+        // Historial multianual de inventarios previos
+        $history = $this->verificationModel->getHistoryByAsset((int)$asset['id']);
+
+        $this->response->success("Bien encontrado", [
+            'multiple'             => false,
+            'asset'                => $asset,
+            'current_verification' => $currentVerification,
+            'history'              => $history
+        ]);
+    }
+
+    /**
+     * API AJAX: Búsqueda avanzada en catálogo de bienes para toma de inventario físico
+     */
+    public function ajaxSearchCatalog()
+    {
+        $this->authorize('INVENTORY_VIEW');
+
+        $query         = trim((string)($this->request->input('query') ?? $this->request->query('query', '')));
+        $officeId      = (int)($this->request->input('office_id') ?? $this->request->query('office_id', 0));
+        $responsibleId = (int)($this->request->input('responsible_id') ?? $this->request->query('responsible_id', 0));
+        $statusFilter  = trim((string)($this->request->input('status_filter') ?? $this->request->query('status_filter', '')));
+        $campaignId    = (int)($this->request->input('campaign_id') ?? $this->request->query('campaign_id', Session::get('active_inventory_campaign_id')));
+        if ($campaignId <= 0) {
+            $activeCamp = $this->campaignModel->getActiveCampaign();
+            $campaignId = $activeCamp ? (int)$activeCamp['id'] : 0;
+        }
+
+        $sql = "
+            SELECT 
+                a.id,
+                a.custom_code,
+                a.type,
+                a.brand,
+                a.model,
+                a.serial_number,
+                a.characteristics,
+                a.asset_status,
+                a.main_photo,
+                o.name as office_name,
+                CONCAT(COALESCE(r.names, ''), ' ', COALESCE(r.surnames, '')) as responsible_name,
+                iv.id as verification_id,
+                iv.found as verification_found,
+                iv.asset_status as verification_status,
+                iv.verified_at,
+                u.full_name as verified_by_name
+            FROM assets a
+            LEFT JOIN offices o ON a.office_id = o.id
+            LEFT JOIN responsibles r ON a.responsible_id = r.id
+            LEFT JOIN inventory_verifications iv ON a.id = iv.asset_id AND iv.campaign_id = :campaign_id
+            LEFT JOIN users u ON iv.verified_by = u.id
+            WHERE a.deleted_at IS NULL
+        ";
+
+        $params = ['campaign_id' => $campaignId];
+
+        if (!empty($query)) {
+            $sql .= " AND (
+                a.type LIKE :q1 
+                OR a.custom_code LIKE :q2 
+                OR a.brand LIKE :q3 
+                OR a.model LIKE :q4 
+                OR a.serial_number LIKE :q5 
+                OR a.characteristics LIKE :q6
+            )";
+            $likeTerm = "%{$query}%";
+            $params['q1'] = $likeTerm;
+            $params['q2'] = $likeTerm;
+            $params['q3'] = $likeTerm;
+            $params['q4'] = $likeTerm;
+            $params['q5'] = $likeTerm;
+            $params['q6'] = $likeTerm;
+        }
+
+        if ($officeId > 0) {
+            $sql .= " AND a.office_id = :office_id";
+            $params['office_id'] = $officeId;
+        }
+
+        if ($responsibleId > 0) {
+            $sql .= " AND a.responsible_id = :responsible_id";
+            $params['responsible_id'] = $responsibleId;
+        }
+
+        if ($statusFilter === 'VERIFIED') {
+            $sql .= " AND iv.id IS NOT NULL";
+        } elseif ($statusFilter === 'PENDING') {
+            $sql .= " AND iv.id IS NULL";
+        }
+
+        $sql .= " ORDER BY a.type ASC, a.custom_code ASC LIMIT 60";
+
+        $stmt = Database::getConnection()->prepare($sql);
+        $stmt->execute($params);
+        $results = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+
+        $this->response->success("Bienes encontrados", [
+            'results' => $results,
+            'count'   => count($results)
+        ]);
+    }
+
+    /**
+     * API AJAX: Registrar verificación física en la campaña activa
+     */
+    public function ajaxVerify()
     {
         $this->authorize('INVENTORY_EDIT');
 
-        $assetId      = (int)$params['id'];
-        $found        = (int)$this->request->input('found', 1);
-        $assetStatus  = $this->request->input('asset_status', 'Bueno');
-        $observations = $this->request->input('observations', '');
-        $lat          = $this->request->input('gps_lat', null);
-        $lng          = $this->request->input('gps_lng', null);
+        $campaignId = (int)$this->request->input('campaign_id');
+        $assetId    = (int)$this->request->input('asset_id');
 
-        // Validar que el bien exista
+        if (!$campaignId || !$assetId) {
+            $this->response->error('Datos incompletos para registrar la verificación.');
+            return;
+        }
+
         $asset = $this->assetModel->find($assetId);
         if (!$asset) {
-            $this->response->error("El bien patrimonial no existe.", 404);
+            $this->response->error('El bien patrimonial no existe.');
             return;
         }
 
-        $db = Database::getConnection();
-        
-        // Verificar si ya existe registro de verificación (Upsert)
-        $stmtCheck = $db->prepare("SELECT id FROM `inventory_verifications` WHERE `asset_id` = :asset_id");
-        $stmtCheck->execute(['asset_id' => $assetId]);
-        $verificationId = $stmtCheck->fetchColumn();
+        $officeId      = (int)$this->request->input('office_id');
+        $responsibleId = (int)$this->request->input('responsible_id');
+        $assetStatus   = $this->request->input('asset_status') ?: ($asset['asset_status'] ?? 'Bueno');
+        $found         = (int)$this->request->input('found', 1);
+        $observations  = trim((string)$this->request->input('observations', ''));
 
-        if ($verificationId) {
-            // Actualizar verificación
-            $stmtUpd = $db->prepare("
-                UPDATE `inventory_verifications` 
-                SET `found` = :found, `asset_status` = :status, `observations` = :obs, `verified_by` = :user_id, `verified_at` = NOW(), `gps_lat` = :lat, `gps_lng` = :lng
-                WHERE `id` = :id
-            ");
-            $result = $stmtUpd->execute([
-                'found'   => $found,
-                'status'  => $assetStatus,
-                'obs'     => $observations,
-                'user_id' => Session::get('user_id'),
-                'lat'     => !empty($lat) ? $lat : null,
-                'lng'     => !empty($lng) ? $lng : null,
-                'id'      => $verificationId
-            ]);
-        } else {
-            // Registrar verificación nueva
-            $stmtIns = $db->prepare("
-                INSERT INTO `inventory_verifications` (`asset_id`, `found`, `asset_status`, `observations`, `verified_by`, `gps_lat`, `gps_lng`) 
-                VALUES (:asset_id, :found, :status, :obs, :user_id, :lat, :lng)
-            ");
-            $result = $stmtIns->execute([
-                'asset_id' => $assetId,
-                'found'    => $found,
-                'status'   => $assetStatus,
-                'obs'      => $observations,
-                'user_id'  => Session::get('user_id'),
-                'lat'      => !empty($lat) ? $lat : null,
-                'lng'      => !empty($lng) ? $lng : null
-            ]);
+        // Manejar foto tomada en campo (subida de archivo o captura de cámara/webcam)
+        $newPhotoPath = null;
+        if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
+            $file = $_FILES['photo'];
+            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            $allowed = ['jpg', 'jpeg', 'png', 'webp'];
+            if (in_array($ext, $allowed)) {
+                $uploadDir = PUBLIC_DIR . '/assets/uploads';
+                if (!is_dir($uploadDir)) {
+                    @mkdir($uploadDir, 0755, true);
+                }
+                $fileName = 'asset_field_' . $assetId . '_' . time() . '.' . $ext;
+                $target = $uploadDir . '/' . $fileName;
+                if (@move_uploaded_file($file['tmp_name'], $target)) {
+                    $newPhotoPath = ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
+                }
+            }
+        } elseif (!empty($_POST['photo_base64'])) {
+            $base64Data = $_POST['photo_base64'];
+            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
+                $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
+                $type = strtolower($type[1]);
+                if (in_array($type, ['jpeg', 'jpg', 'png', 'webp'])) {
+                    $decoded = base64_decode($base64Data);
+                    if ($decoded !== false) {
+                        $uploadDir = PUBLIC_DIR . '/assets/uploads';
+                        if (!is_dir($uploadDir)) {
+                            @mkdir($uploadDir, 0755, true);
+                        }
+                        $fileName = 'asset_cam_' . $assetId . '_' . time() . '.' . ($type === 'jpeg' ? 'jpg' : $type);
+                        $target = $uploadDir . '/' . $fileName;
+                        if (@file_put_contents($target, $decoded)) {
+                            $newPhotoPath = ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
+                        }
+                    }
+                }
+            }
         }
 
-        if ($result) {
-            // Si el bien fue encontrado y el estado cambió, actualizar el estado físico en la ficha del bien
-            if ($found === 1 && $asset['asset_status'] !== $assetStatus) {
-                $this->assetModel->update($assetId, [
-                    'asset_status' => $assetStatus
-                ]);
-            }
-            
-            // Log de auditoría manual
-            $db->prepare("
-                INSERT INTO `audit_logs` (`user_id`, `action`, `module`, `affected_table`, `affected_record_id`, `ip_address`, `user_agent`, `details`) 
-                VALUES (:user_id, 'VERIFY_ASSET', 'Inventory', 'inventory_verifications', :record_id, :ip, :ua, :details)
-            ")->execute([
-                'user_id'   => Session::get('user_id'),
-                'record_id' => $assetId,
-                'ip'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
-                'ua'        => substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown', 0, 255),
-                'details'   => json_encode(['found' => $found, 'status' => $assetStatus])
-            ]);
+        // Datos para la tabla de verificaciones de la campaña
+        $data = [
+            'found'          => $found,
+            'asset_status'   => $assetStatus,
+            'office_id'      => $officeId > 0 ? $officeId : ($asset['office_id'] ?? null),
+            'responsible_id' => $responsibleId > 0 ? $responsibleId : ($asset['responsible_id'] ?? null),
+            'observations'   => $observations
+        ];
 
-            $this->response->success("Inspección física del bien registrada correctamente.");
+        $userId = (int)Session::get('user_id');
+        $success = $this->verificationModel->verify($campaignId, $assetId, $data, $userId);
+
+        if ($success) {
+            // Actualizar datos del bien (estado de conservación, oficina, responsable y foto constatados en campo)
+            $updAsset = [
+                'asset_status' => $assetStatus
+            ];
+            if ($officeId > 0) {
+                $updAsset['office_id'] = $officeId;
+            }
+            if ($responsibleId > 0) {
+                $updAsset['responsible_id'] = $responsibleId;
+            }
+            if ($newPhotoPath) {
+                $updAsset['main_photo'] = $newPhotoPath;
+            }
+            $this->assetModel->update($assetId, $updAsset);
+
+            // Generar y asegurar físicamente el código QR para el bien
+            $freshAsset = $this->assetModel->findWithRelations($assetId);
+            QrService::ensureQr($freshAsset);
+
+            // Año de la campaña para la etiqueta térmica
+            $campaign = $this->campaignModel->find($campaignId);
+            $campaignYear = $campaign['year'] ?? date('Y');
+            $labelUrl = BASE_URL . "/bienes/etiqueta/{$assetId}?print=true&year={$campaignYear}";
+
+            // Log de auditoría
+            $this->logAudit('VERIFY_ASSET', 'inventory_verifications', $assetId, "Bien {$asset['custom_code']} inventariado en campaña {$campaignId}");
+
+            // Devolver estadísticas actualizadas y enlace para impresión térmica
+            $stats = $this->campaignModel->getCampaignStats($campaignId);
+
+            $this->response->success("Bien patrimonial '{$asset['custom_code']}' inventariado correctamente.", [
+                'stats'     => $stats,
+                'asset'     => $freshAsset,
+                'label_url' => $labelUrl
+            ]);
         } else {
-            $this->response->error("Ocurrió un error al guardar los datos de verificación.");
+            $this->response->error('Ocurrió un error al guardar la verificación física.');
         }
     }
 
     /**
-     * API AJAX: Resetear (eliminar) la verificación física de un bien
+     * API AJAX: Revertir verificación (volver a estado Pendiente)
      */
-    public function ajaxReset(array $params)
+    public function ajaxRevert()
     {
-        $this->authorize('INVENTORY_EDIT');
+        if (!$this->checkPermission('INVENTORY_EDIT') && !$this->checkPermission('INVENTORY_DELETE')) {
+            $this->response->error('No cuenta con permisos para revertir la verificación física.', 403);
+            return;
+        }
 
-        $assetId = (int)$params['id'];
+        $campaignId = (int)$this->request->input('campaign_id');
+        $assetId    = (int)$this->request->input('asset_id');
 
-        $db = Database::getConnection();
-        
-        $stmtDel = $db->prepare("DELETE FROM `inventory_verifications` WHERE `asset_id` = :asset_id");
-        $result = $stmtDel->execute(['asset_id' => $assetId]);
+        if (!$campaignId || !$assetId) {
+            $this->response->error('Parámetros insuficientes.');
+            return;
+        }
 
-        if ($result) {
-            // Registrar en auditoría
-            $db->prepare("
-                INSERT INTO `audit_logs` (`user_id`, `action`, `module`, `affected_table`, `affected_record_id`, `ip_address`, `user_agent`) 
-                VALUES (:user_id, 'RESET_VERIFY', 'Inventory', 'inventory_verifications', :record_id, :ip, :ua)
-            ")->execute([
-                'user_id'   => Session::get('user_id'),
-                'record_id' => $assetId,
-                'ip'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
-                'ua'        => substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown', 0, 255)
+        $success = $this->verificationModel->revert($campaignId, $assetId);
+
+        if ($success) {
+            $this->logAudit('REVERT_VERIFY', 'inventory_verifications', $assetId, "Verificación revertida para bien ID {$assetId} en campaña {$campaignId}");
+            $stats = $this->campaignModel->getCampaignStats($campaignId);
+            $this->response->success('Se ha restablecido el bien a estado Pendiente.', [
+                'stats' => $stats
             ]);
-
-            $this->response->success("Se ha restablecido el estado de verificación física del bien a 'Pendiente'.");
         } else {
-            $this->response->error("No se pudo restablecer la verificación física.");
+            $this->response->error('No se pudo revertir la verificación.');
+        }
+    }
+
+    /**
+     * API AJAX: Datos para el DataTable de la campaña
+     */
+    public function ajaxDatatable()
+    {
+        $this->authorize('INVENTORY_VIEW');
+
+        try {
+            $campaignId = (int)$this->request->input('campaign_id', Session::get('active_inventory_campaign_id'));
+            if ($campaignId <= 0) {
+                $activeCamp = $this->campaignModel->getActiveCampaign();
+                $campaignId = $activeCamp ? (int)$activeCamp['id'] : 0;
+            }
+
+            $draw       = (int)$this->request->input('draw', 1);
+            $start      = (int)$this->request->input('start', 0);
+            $length     = (int)$this->request->input('length', 25);
+            
+            $searchRaw = $this->request->input('search');
+            $search = is_array($searchRaw) ? ($searchRaw['value'] ?? '') : (string)($searchRaw ?? '');
+            if (empty($search)) {
+                $search = (string)$this->request->input('search_custom', '');
+            }
+            
+            $filters = [
+                'verification_status' => $this->request->input('verification_status'),
+                'office_id'           => $this->request->input('office_id'),
+                'responsible_id'      => $this->request->input('responsible_id'),
+                'search'              => trim($search)
+            ];
+
+            $totalRecords = (int)Database::getConnection()->query("SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL")->fetchColumn();
+            $filteredRecords = $this->verificationModel->countAssetsByCampaign($campaignId, $filters);
+            $assets = $this->verificationModel->getAssetsByCampaign($campaignId, $filters, $length, $start);
+
+            $campaign = $campaignId > 0 ? $this->campaignModel->find($campaignId) : null;
+            $campaignYear = $campaign['year'] ?? date('Y');
+
+        $data = [];
+        foreach ($assets as $a) {
+            $isVerified = !empty($a['verification_id']);
+            $isFound    = $isVerified && $a['found'] == 1;
+            $isMissing  = $isVerified && $a['found'] == 0;
+
+            // Badge de Estado de Inventario
+            if ($isFound) {
+                $statusBadge = '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2.5 py-1 fs-8"><i class="fa-solid fa-check me-1"></i> Inventariado</span>';
+            } elseif ($isMissing) {
+                $statusBadge = '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill px-2.5 py-1 fs-8"><i class="fa-solid fa-xmark me-1"></i> Faltante</span>';
+            } else {
+                $statusBadge = '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 rounded-pill px-2.5 py-1 fs-8"><i class="fa-regular fa-clock me-1"></i> Pendiente</span>';
+            }
+
+            // Datos Técnicos concatenados
+            $typeInfo = '<div><strong class="text-dark fs-7">' . htmlspecialchars($a['type']) . '</strong>';
+            $meta = [];
+            if (!empty($a['brand'])) $meta[] = 'Marca: ' . htmlspecialchars($a['brand']);
+            if (!empty($a['model'])) $meta[] = 'Mod: ' . htmlspecialchars($a['model']);
+            if (!empty($a['serial_number'])) $meta[] = 'S/N: ' . htmlspecialchars($a['serial_number']);
+            if (!empty($meta)) {
+                $typeInfo .= '<span class="text-muted d-block fs-8">' . implode(' | ', $meta) . '</span>';
+            }
+            $typeInfo .= '</div>';
+
+            // Custodio y Oficina
+            $assignment = '<div><span class="fw-semibold text-dark fs-8 d-block"><i class="fa-solid fa-user text-secondary me-1"></i> ' . htmlspecialchars($a['responsible_name'] ?: 'Sin Asignar') . '</span>';
+            $assignment .= '<span class="text-muted fs-8 d-block"><i class="fa-solid fa-building text-secondary me-1"></i> ' . htmlspecialchars($a['office_name'] ?: '-') . '</span></div>';
+
+            // Botones de acción rápida
+            $thermalUrl = BASE_URL . "/bienes/etiqueta/{$a['id']}?print=true&year={$campaignYear}";
+            $actions = '
+                <div class="d-flex align-items-center justify-content-center gap-1">
+                    <a href="' . $thermalUrl . '" target="_blank" class="btn btn-sm btn-outline-dark rounded-2 py-1 px-2" title="Imprimir Etiqueta Térmica (1x1)">
+                        <i class="fa-solid fa-print"></i>
+                    </a>
+                    <button type="button" class="btn btn-sm ' . ($isVerified ? 'btn-success' : 'btn-primary') . ' rounded-2 py-1 px-2 btn-quick-verify" 
+                            data-id="' . $a['id'] . '" 
+                            data-code="' . htmlspecialchars($a['custom_code']) . '"
+                            title="' . ($isVerified ? 'Ver/Editar Verificación' : 'Constatar / Inventariar') . '">
+                        <i class="fa-solid ' . ($isVerified ? 'fa-check-double' : 'fa-clipboard-check') . '"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-2 py-1 px-2 btn-detail-asset" data-id="' . $a['id'] . '" title="Ver Ficha Técnica">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+            ';
+
+            $data[] = [
+                'custom_code'     => '<span class="font-monospace fw-bold text-primary fs-7">' . htmlspecialchars($a['custom_code']) . '</span>',
+                'type_info'       => $typeInfo,
+                'assignment'      => $assignment,
+                'status_badge'    => $statusBadge,
+                'verification_at' => $isVerified ? date('d/m/Y H:i', strtotime($a['verified_at'])) : '<span class="text-muted">-</span>',
+                'actions'         => $actions
+            ];
+        }
+
+        $this->response->json([
+            'draw'            => $draw,
+            'recordsTotal'    => $totalRecords,
+            'recordsFiltered' => $filteredRecords,
+            'data'            => $data
+        ]);
+        } catch (\Exception $e) {
+            $this->response->json([
+                'draw'            => (int)($this->request->input('draw', 1)),
+                'recordsTotal'    => 0,
+                'recordsFiltered' => 0,
+                'data'            => [],
+                'error'           => 'Error al cargar datos: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Registro auxiliar en log de auditoría
+     */
+    private function logAudit(string $action, string $table, int $recordId, string $details): void
+    {
+        try {
+            $db = Database::getConnection();
+            $stmt = $db->prepare("
+                INSERT INTO `audit_logs` (`user_id`, `action`, `module`, `affected_table`, `affected_record_id`, `ip_address`, `user_agent`, `details`) 
+                VALUES (:user_id, :action, 'Inventario', :table, :record_id, :ip, :ua, :details)
+            ");
+            $stmt->execute([
+                'user_id'   => Session::get('user_id'),
+                'action'    => $action,
+                'table'     => $table,
+                'record_id' => $recordId,
+                'ip'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+                'ua'        => substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown', 0, 255),
+                'details'   => $details
+            ]);
+        } catch (\Exception $e) {
+            // Evitar que un fallo en auditoría interrumpa el proceso principal
         }
     }
 }

@@ -46,6 +46,9 @@ abstract class Controller
      */
     protected function checkPermission(string $permissionCode): bool
     {
+        if ((int)Session::get('user_role_id') === 1) {
+            return true;
+        }
         $permissions = Session::get('user_permissions', []);
         return in_array($permissionCode, $permissions);
     }
