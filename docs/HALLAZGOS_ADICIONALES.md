@@ -1,0 +1,13 @@
+# Hallazgos adicionales (fuera de alcance, no corregidos)
+
+Deuda detectada durante las correcciones y que no figura en `AUDITORIA_SISTEMA.md`, o que la amplía.
+Según la regla 6, **se anota pero no se corrige** hasta que se decida.
+
+| # | Fecha | Fase | Hallazgo | Evidencia | Relación |
+|---|---|---|---|---|---|
+| HA-01 | 01/10/2026 | 0 | `Model::logActivity()` (`app/Core/Model.php:169-174`): si falla el INSERT en `audit_logs`, en desarrollo hace `die()` con el mensaje SQL **después** de haber guardado el registro principal, y en producción descarta el error sin `error_log`. En la práctica es un `catch` vacío en producción. | Lectura de código. No se forzó el fallo. | §4.12 (Fase 2, punto 13) |
+| HA-02 | 01/10/2026 | 1 | **Texto con codificación corrupta (mojibake)** por la importación: el bien 44 tiene `IMPULSIàN` (debería ser "IMPULSIÓN"), y los bienes 517 y 518 tienen `MOTOGUADA¥A STHIL` (debería ser "MOTOGUADAÑA"). Patrón cp850 leído como latin1: Ó→à (0xE0) y Ñ→¥ (0xA5). | `HEX()` en BD real: `C3A0` y `C2A5`. Sólo 3 bienes en `type`, ninguno en `characteristics`. | §1.9 (mismo origen: importación desde Excel). Corregir con un script `--dry-run` o a mano tras cotejar con el Excel |
+| HA-03 | 01/10/2026 | 1 | **Fechas `0000-00-00` en `assets.discharge_date`** (2 filas). Bajo modo estricto con `NO_ZERO_DATE`, cualquier `ALTER TABLE assets` falla. Por eso los rollbacks 001 y 002 usan `STRICT_TRANS_TABLES` sin `NO_ZERO_DATE`. Además, los "2 bienes con `discharge_date`" del Anexo A son **exactamente estas fechas cero**: los bienes 153 (`030010114`) y 366 (`060050079`) están activos, con causal `OB` y sin fecha de baja válida. No hay ninguna baja con fecha real. | `ERROR 1292 ... '0000-00-00' for column discharge_date` al probar el rollback 002. `SELECT ... WHERE discharge_date IS NOT NULL` en BD real. | §3.5: debe aparecer en el diagnóstico de modo estricto |
+| HA-04 | 01/10/2026 | 1 | `InventoryCampaign::getCampaignStats()` cuenta `status_bueno`, `status_regular` y `status_malo`, pero no `Chatarra`. Con la migración 001, los bienes verificados como *Chatarra* no aparecen en ningún contador de estado. | Lectura de código (`app/Models/InventoryCampaign.php`). | §1.7 |
+| HA-05 | 01/10/2026 | 1 | `AuthMiddleware` y `logout()` hacen `Session::destroy()` + `Session::init()` sin regenerar el ID. Con `use_strict_mode=1` (activado en §2.3) el riesgo baja, pero lo correcto es emitir un ID nuevo también al cerrar o expirar la sesión. | Lectura de código. | §2.3 / §2.4 (Fase 2) |
+| HA-06 | 01/10/2026 | 1 | Hay usos de `use App\Core\Database;` que pueden haber quedado sin uso en algunos controladores tras quitar los `$db` muertos (§1.8). No afectan la ejecución. | No verificado archivo por archivo. | Limpieza menor |
