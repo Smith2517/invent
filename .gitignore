@@ -1,1 +1,11 @@
 .env
+
+# Datos patrimoniales / personales (no versionar)
+*.xlsx
+
+# Script de importación con credenciales embebidas: se versionará cuando use .env
+import_all_catalogos_2.py
+
+# Archivos generados por usuarios (fotos y QR)
+public/assets/uploads/*
+!public/assets/uploads/.gitkeep
