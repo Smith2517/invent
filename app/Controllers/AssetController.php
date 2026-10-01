@@ -316,7 +316,7 @@ class AssetController extends Controller
 
         // Filas de datos
         foreach ($assets as $asset) {
-            fputcsv($output, [
+            fputcsv($output, array_map([$this, 'csvSafe'], [
                 $asset['custom_code'],
                 $asset['previous_code'] ?? '',
                 $asset['correlative'] ?? '',
@@ -365,11 +365,23 @@ class AssetController extends Controller
                 $asset['is_revalued'] ? 'Sí' : 'No',
                 $asset['is_in_progress'] ? 'Sí' : 'No',
                 $asset['is_excluded_abc'] ? 'Sí' : 'No'
-            ], ';');
+            ]), ';');
         }
 
         fclose($output);
         exit;
+    }
+
+    /**
+     * §4.16: neutralizar fórmulas en celdas CSV (=, +, -, @, tabulador, retorno) anteponiendo un apóstrofo.
+     * Los valores numéricos (p.ej. importes negativos) se dejan intactos para que Excel los trate como números.
+     */
+    private function csvSafe($value)
+    {
+        if (!is_string($value) || $value === '' || is_numeric($value)) {
+            return $value;
+        }
+        return in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'" . $value : $value;
     }
 
     /**
