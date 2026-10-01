@@ -380,6 +380,16 @@ class InventoryController extends Controller
         $found         = (int)$this->request->input('found', 1);
         $observations  = trim((string)$this->request->input('observations', ''));
 
+        // Lista blanca: mismos valores que assets.asset_status / inventory_verifications.asset_status
+        if (!in_array($assetStatus, ['Bueno', 'Regular', 'Malo', 'Chatarra'], true)) {
+            $this->response->error('Estado de conservación no válido.', 422);
+            return;
+        }
+        if (!in_array($found, [0, 1], true)) {
+            $this->response->error('Valor de constatación no válido.', 422);
+            return;
+        }
+
         // Manejar foto tomada en campo (subida de archivo o captura de cámara/webcam)
         $newPhotoPath = null;
         if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {

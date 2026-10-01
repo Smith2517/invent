@@ -69,6 +69,8 @@ $cases = [
     ['Eliminar centro de costo vinculado', 'POST', "/api/cost-centers/eliminar/{$costCenter}", [], 'json_handled', '§1.4'],
     ['Eliminar cuenta vinculada', 'POST', "/api/asset-accounts/eliminar/{$account}", [], 'json_handled', '§1.5'],
 
+    ['Verificar con estado inválido', 'POST', '/api/inventario/verificar', ['campaign_id' => 1, 'asset_id' => $assetId, 'asset_status' => 'Excelente'], 'json_rejected', '§1.7'],
+
     // Control de acceso
     ['Sin sesión → redirige',     'GET', '/bienes', [], 'redirect', null, 'anon'],
 ];
@@ -124,6 +126,8 @@ function evaluate(string $expect, array $r): array
             return [is_array($json), 'no es JSON: ' . substr($out, 0, 160)];
         case 'json_handled':
             return [is_array($json) && array_key_exists('success', $json), 'no es JSON controlado: ' . substr($out, 0, 160)];
+        case 'json_rejected':
+            return [is_array($json) && ($json['success'] ?? null) === false, 'se esperaba rechazo (success=false): ' . substr($out, 0, 160)];
         case 'redirect':
             return [$out === '', 'se esperaba redirección sin contenido'];
     }
@@ -143,7 +147,7 @@ foreach ($cases as $c) {
     $passed ? $ok++ : $fail++;
 
     $detail = '';
-    if ($passed && $expect === 'json_handled') {
+    if ($passed && in_array($expect, ['json_handled', 'json_rejected'], true)) {
         $j = json_decode($r['output'], true);
         $detail = ' — ' . mb_substr((string)($j['message'] ?? ''), 0, 80);
     }
