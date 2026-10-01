@@ -29,7 +29,14 @@
 - Se revirtió: se borró el archivo y se restauró la copia.
 - El runner de pruebas ahora **bloquea las salidas de red** y falla si se genera un QR (`129f9f6`).
 
-### 1.4 La versión de PHP del informe estaba mal
+### 1.4 La BD real cambió durante la entrega, por uso desde el navegador (no por las pruebas)
+Al cierre, `CHECKSUM TABLE` de `assets` y `audit_logs` en la real ya no coincide con el de la Fase 0. Las 2 escrituras nuevas vinieron de un **navegador** (`Mozilla/5.0`, IP `::1`, usuario admin):
+- `audit_logs` 85, 17:01: inicio de sesión de admin (`last_login`).
+- `audit_logs` 86, 17:17: el bien **714** (`110010050`) recibió `qr_code`. Alguien abrió su detalle, etiqueta o ficha y la app generó el QR mediante `api.qrserver.com` (§2.9).
+
+Ninguna escritura en la real lleva el agente de las pruebas (`smoke-test-cli`) ni el de las herramientas (`cli`). **Si la ronda de línea base del checklist se hizo en producción, por ejemplo sin cambiar `DB_NAME` en `.env`, éstas son sus huellas.** Confírmalo, por favor.
+
+### 1.5 La versión de PHP del informe estaba mal
 - La app corre con **PHP 8.2.12** (módulo de Apache de XAMPP).
 - El 8.1.10 que reporté es el `php` de Laragon que está en el PATH.
 - Corregido en la auditoría v1.3 y en el reporte de Fase 0.
