@@ -6,6 +6,7 @@
 |---|---|---|---|
 | 1.0 | 01/10/2026 | `2907c45` (línea base) | Versión inicial de la auditoría |
 | 1.1 | 01/10/2026 | `38eec5e` | Corrección de conteos de bienes: hay 719 registrados y **713 activos** (6 eliminados, todos con autor). Los 713 activos tienen `created_by = NULL`, por lo que el rol *Inventariador* ve **0 de 713** bienes en Bienes/Dashboard/Reportes (antes decía "1 de 719"). Afecta al resumen ejecutivo (punto 5), §2.9, §3.1 y Anexo A. Verificado sobre `db_patrimonio_test`: `recordsTotal` de `/api/bienes/datatable` = 0 para el usuario 2 y 713 para el usuario 1. |
+| 1.2 | 01/10/2026 | (este commit) | Anexo A: las 2 "bajas" contadas por `discharge_date IS NOT NULL` tienen fecha `0000-00-00`. No hay ninguna fecha de baja válida. Ningún cálculo SQL las trata como baja (Dashboard, Reportes y campañas las cuentan como activas e inventariables), pero la presentación sí: el CSV muestra `30/11/-0001`, y el PDF y el modal de detalle las marcan como "activo retirado" porque tienen causal `OB`. Detalle en `docs/HALLAZGOS_ADICIONALES.md` (HA-03). |
 
 ---
 
@@ -338,7 +339,7 @@ Sólo existen dos helpers de escape (`escapeHtml()` en `inventories/index.php:15
 | Bienes registrados / activos (`deleted_at IS NULL`) | 719 / 713 (6 eliminados) |
 | Bienes activos con `created_by = NULL` | 713 (todos) |
 | Bienes activos sin QR registrado | 698 |
-| Bienes con `discharge_date` | 2 |
+| Bienes con `discharge_date` **válida** | **0**. Los 2 registros con valor tienen `0000-00-00` (bienes 153 `030010114` y 366 `060050079`, activos, causal `OB` Obsolescencia): fecha inválida, posiblemente perdida en la importación; pendiente de cotejo con el Excel |
 | Denominaciones truncadas a 50 caracteres | 26 |
 | Números de serie duplicados | 2 |
 | Campañas | 1 (2026, OPEN) — 0 verificaciones registradas |
