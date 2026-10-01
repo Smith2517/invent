@@ -61,6 +61,29 @@ if ($current !== SMOKE_DB) {
     exit(3);
 }
 
+// Bloquear salidas a internet desde las pruebas (p.ej. QrService → api.qrserver.com):
+// cURL usa el proxy de entorno (inexistente) y los wrappers http/https de PHP quedan anulados.
+putenv('http_proxy=http://127.0.0.1:9');
+putenv('https_proxy=http://127.0.0.1:9');
+putenv('HTTPS_PROXY=http://127.0.0.1:9');
+final class SmokeBlockedStream
+{
+    public $context;
+    public function stream_open($path, $mode, $options, &$opened): bool
+    {
+        fwrite(STDERR, "SMOKE: salida de red bloqueada: {$path}\n");
+        return false;
+    }
+}
+foreach (['http', 'https'] as $proto) {
+    if (in_array($proto, stream_get_wrappers(), true)) {
+        stream_wrapper_unregister($proto);
+    }
+    stream_wrapper_register($proto, SmokeBlockedStream::class);
+}
+// Detectar si la petición generó QR nuevos (efecto secundario no deseado en pruebas)
+$GLOBALS['smokeQrBefore'] = (int)$db->query("SELECT COUNT(*) FROM assets WHERE qr_code IS NOT NULL AND qr_code <> ''")->fetchColumn();
+
 // Sesión de prueba aislada (no comparte archivos con Apache)
 $sessDir = sys_get_temp_dir() . '/invent_smoke_sessions';
 if (!is_dir($sessDir)) {
@@ -108,6 +131,7 @@ register_shutdown_function(function () {
         'fatal'  => $fatal ? ($err['message'] . ' @ ' . basename($err['file']) . ':' . $err['line']) : null,
         'length' => strlen($output),
         'session_user_id' => $_SESSION['user_id'] ?? null,
+        'qr_generated' => (int)App\Core\Database::getConnection()->query("SELECT COUNT(*) FROM assets WHERE qr_code IS NOT NULL AND qr_code <> ''")->fetchColumn() !== $GLOBALS['smokeQrBefore'],
         'session_id_changed' => session_id() !== $GLOBALS['smokeSessionIdBefore'],
         'session_ini' => [
             'use_strict_mode'  => ini_get('session.use_strict_mode'),

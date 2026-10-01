@@ -107,6 +107,9 @@ function evaluate(string $expect, array $r): array
         return [false, $r['error']];
     }
     $out = $r['output'];
+    if (!empty($r['qr_generated'])) {
+        return [false, 'la petición generó un QR nuevo (efecto secundario: revisar el bien usado)'];
+    }
     if ($r['fatal']) {
         return [false, 'Error fatal: ' . strtok($r['fatal'], "\n")];
     }
