@@ -22,7 +22,7 @@
 2. Bloquear el login de usuarios inactivos y regenerar la sesión al iniciar sesión (§2.1, §2.3).
 3. Separar los permisos de catálogos de los de roles (§2.2).
 4. Corregir el registro de auditoría del inventario (§1.6).
-5. Decidir la regla de visibilidad por `created_by` (§3.1): hoy el rol *Inventariador* sólo ve **1 de 719** bienes en el módulo de Bienes.
+5. Decidir la regla de visibilidad por `created_by` (§3.1): hoy el rol *Inventariador* ve **0 de 713** bienes activos en el módulo de Bienes.
 
 ---
 
@@ -131,7 +131,7 @@
 ### 2.9 🟠 Código QR generado por un servicio externo
 - `QrService` y `AssetController::generateAndSaveQr` descargan el PNG desde `api.qrserver.com`:
   - Se envía a un tercero la URL interna de cada bien.
-  - Sin Internet no se generan QRs (hoy **698 de 719** bienes no tienen QR en BD).
+  - Sin Internet no se generan QRs (hoy **698 de 713** bienes activos no tienen QR en BD).
   - `CURLOPT_SSL_VERIFYPEER = false` y `verify_peer = false` → expuesto a MITM.
 - **Arreglo:** generar el QR localmente (librería PHP como `chillerlan/php-qrcode` o `endroid/qr-code`, o la pequeña `phpqrcode` sin Composer). Eliminar el código duplicado `AssetController::generateAndSaveQr` y usar sólo `QrService`.
 
@@ -165,8 +165,8 @@
 
 ### 3.1 Visibilidad por `created_by` incoherente [VERIFICADO]
 - Bienes, Dashboard, Reportes y Exportación filtran por `created_by = usuario` para todo el que no sea rol 1.
-- En BD: **713 de 719** bienes tienen `created_by = NULL` (importados), 5 son del admin y 1 del usuario 2.
-- **Resultado:** el usuario *Inventariador* ve **1 bien** en `/bienes`, Dashboard y Reportes… pero en `/inventario` ve y puede modificar **los 719** (ese módulo no filtra).
+- En BD: los **713** bienes activos tienen `created_by = NULL` (importados); los 6 con autor (5 del admin, 1 del usuario 2) están eliminados.
+- **Resultado:** el usuario *Inventariador* ve **0 bienes** en `/bienes`, Dashboard y Reportes… pero en `/inventario` ve y puede modificar **los 713** (ese módulo no filtra).
 - **Decisión requerida:** el patrimonio es institucional, no "del usuario que lo cargó". Recomendado: eliminar el filtro por `created_by` y, si se necesita restringir, hacerlo por **oficina/sede asignada** al usuario.
 - Además la comparación se hace de forma inconsistente: a veces `Session::get('user_role_id') !== 1` y otras `(int)… === 1`. Centralizar en un helper `isSuperAdmin()`.
 
@@ -326,9 +326,9 @@ Sólo existen dos helpers de escape (`escapeHtml()` en `inventories/index.php:15
 
 | Métrica | Valor |
 |---|---|
-| Bienes activos (`deleted_at IS NULL`) | 719 (más 6 eliminados) |
-| Bienes con `created_by = NULL` | 713 |
-| Bienes sin QR registrado | 698 |
+| Bienes registrados / activos (`deleted_at IS NULL`) | 719 / 713 (6 eliminados) |
+| Bienes activos con `created_by = NULL` | 713 (todos) |
+| Bienes activos sin QR registrado | 698 |
 | Bienes con `discharge_date` | 2 |
 | Denominaciones truncadas a 50 caracteres | 26 |
 | Números de serie duplicados | 2 |
