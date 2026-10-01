@@ -66,7 +66,6 @@ class SunassClassController extends Controller
         }
 
         // Validar duplicado
-        $db = Database::getConnection();
         $conflict = $this->sunassModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -113,7 +112,6 @@ class SunassClassController extends Controller
         }
 
         // Validar duplicado
-        $db = Database::getConnection();
         $conflict = $this->sunassModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

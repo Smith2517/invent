@@ -66,7 +66,6 @@ class OfficeController extends Controller
         }
 
         // Validar unicidad del código de oficina
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->officeModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -112,7 +111,6 @@ class OfficeController extends Controller
         }
 
         // Validar unicidad del código de oficina excluyendo al actual
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->officeModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

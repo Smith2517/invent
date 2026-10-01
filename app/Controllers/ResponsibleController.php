@@ -77,7 +77,6 @@ class ResponsibleController extends Controller
         }
 
         // Validar unicidad del DNI
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -134,7 +133,6 @@ class ResponsibleController extends Controller
         }
 
         // Validar unicidad del DNI excluyendo al actual
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

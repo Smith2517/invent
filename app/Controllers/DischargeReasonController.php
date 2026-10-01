@@ -67,7 +67,6 @@ class DischargeReasonController extends Controller
         }
 
         // Validar duplicado
-        $db = Database::getConnection();
         $conflict = $this->reasonModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -115,7 +114,6 @@ class DischargeReasonController extends Controller
         }
 
         // Validar duplicado
-        $db = Database::getConnection();
         $conflict = $this->reasonModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

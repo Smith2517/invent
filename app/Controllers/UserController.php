@@ -84,7 +84,6 @@ class UserController extends Controller
             return;
         }
 
-        $db = \App\Core\Database::getConnection();
         
         // Validar username único
         $conflict = $this->userModel->uniqueConflict(['username' => $username]);
@@ -149,7 +148,6 @@ class UserController extends Controller
             return;
         }
 
-        $db = \App\Core\Database::getConnection();
         
         // Validar username único excluyendo al actual
         $conflict = $this->userModel->uniqueConflict(['username' => $username], $id);

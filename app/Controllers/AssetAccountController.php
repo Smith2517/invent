@@ -96,7 +96,6 @@ class AssetAccountController extends Controller
         }
 
         // Validar duplicado de código
-        $db = Database::getConnection();
         $conflict = $this->accountModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -157,7 +156,6 @@ class AssetAccountController extends Controller
         }
 
         // Validar duplicado en otros registros
-        $db = Database::getConnection();
         $conflict = $this->accountModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

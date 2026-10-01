@@ -80,7 +80,6 @@ class GroupController extends Controller
         }
 
         // Verificar código único
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->groupModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -126,7 +125,6 @@ class GroupController extends Controller
         }
 
         // Verificar código único excluyendo el actual
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->groupModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

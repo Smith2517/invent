@@ -73,7 +73,6 @@ class SubgroupController extends Controller
         }
 
         // Verificar si el código ya existe en el mismo grupo genérico
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->subgroupModel->uniqueConflict(['code' => $code, 'group_id' => $groupId]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -128,7 +127,6 @@ class SubgroupController extends Controller
         }
 
         // Verificar si el código ya existe en el mismo grupo genérico, excluyendo el actual
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->subgroupModel->uniqueConflict(['code' => $code, 'group_id' => $groupId], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

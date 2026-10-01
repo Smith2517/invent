@@ -67,7 +67,6 @@ class LocationController extends Controller
         }
 
         // Validar código de local único en registros activos
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->locationModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -115,7 +114,6 @@ class LocationController extends Controller
         }
 
         // Validar código de local único excluyendo al actual
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->locationModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

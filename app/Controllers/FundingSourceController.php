@@ -67,7 +67,6 @@ class FundingSourceController extends Controller
         }
 
         // Validar código único en registros activos
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->fundingSourceModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -115,7 +114,6 @@ class FundingSourceController extends Controller
         }
 
         // Validar código único excluyendo al actual
-        $db = \App\Core\Database::getConnection();
         $conflict = $this->fundingSourceModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'

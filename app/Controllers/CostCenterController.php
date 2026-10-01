@@ -77,7 +77,6 @@ class CostCenterController extends Controller
         }
 
         // Validar unicidad de código
-        $db = Database::getConnection();
         $conflict = $this->costCenterModel->uniqueConflict(['code' => $code]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
@@ -146,7 +145,6 @@ class CostCenterController extends Controller
         }
 
         // Validar duplicado de código en otros registros
-        $db = Database::getConnection();
         $conflict = $this->costCenterModel->uniqueConflict(['code' => $code], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
