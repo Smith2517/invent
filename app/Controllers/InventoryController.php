@@ -635,10 +635,20 @@ class InventoryController extends Controller
                 'record_id' => $recordId,
                 'ip'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
                 'ua'        => substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown', 0, 255),
-                'details'   => $details
+                // audit_logs.details tiene CHECK (json_valid(details)): debe enviarse JSON
+                'details'   => json_encode(['mensaje' => $details], JSON_UNESCAPED_UNICODE)
             ]);
         } catch (\Exception $e) {
-            // Evitar que un fallo en auditoría interrumpa el proceso principal
+            // Evitar que un fallo en auditoría interrumpa el proceso principal, pero dejar rastro
+            // (sin el mensaje de la excepción, que podría incluir datos del registro)
+            error_log(sprintf(
+                '[Inventario] No se pudo registrar auditoría: accion=%s tabla=%s id=%d usuario=%s codigo=%s',
+                $action,
+                $table,
+                $recordId,
+                (string)Session::get('user_id'),
+                (string)$e->getCode()
+            ));
         }
     }
 }
