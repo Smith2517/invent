@@ -13,14 +13,20 @@ class Session
             // Configurar cookies de sesión seguras
             ini_set('session.cookie_httponly', 1);
             ini_set('session.use_only_cookies', 1);
-            
+            // Rechazar IDs de sesión no generados por el servidor (mitiga fijación de sesión)
+            ini_set('session.use_strict_mode', 1);
+
+            // Cookie Secure sólo bajo HTTPS (algunos servidores envían HTTPS=off en HTTP)
+            $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
             // Habilitar samesite lax
             if (PHP_VERSION_ID >= 70300) {
                 session_set_cookie_params([
                     'lifetime' => 0,
                     'path' => '/',
                     'domain' => '',
-                    'secure' => isset($_SERVER['HTTPS']),
+                    'secure' => $isHttps,
                     'httponly' => true,
                     'samesite' => 'Lax'
                 ]);
@@ -29,6 +35,16 @@ class Session
             }
             
             session_start();
+        }
+    }
+
+    /**
+     * Regenerar el ID de sesión (invalidando el anterior) tras un cambio de privilegios, p.ej. el login
+     */
+    public static function regenerate()
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
         }
     }
 

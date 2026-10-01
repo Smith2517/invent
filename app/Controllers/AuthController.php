@@ -91,6 +91,10 @@ class AuthController extends Controller
             // Obtener los permisos asociados al rol
             $permissions = $this->userModel->getPermissions($user['role_id']);
 
+            // §2.3: nuevo ID de sesión al autenticarse (evita fijación de sesión) y nuevo token CSRF
+            Session::regenerate();
+            Session::remove('csrf_token');
+
             // Guardar variables de sesión
             Session::set('user_id', $user['id']);
             Session::set('app_uid', 'invent_patrimonio');

@@ -68,6 +68,7 @@ if (!is_dir($sessDir)) {
 }
 session_save_path($sessDir);
 App\Core\Session::init();
+$GLOBALS['smokeSessionIdBefore'] = session_id();
 $_SESSION = [];
 
 if ($userArg !== 'anon') {
@@ -107,6 +108,12 @@ register_shutdown_function(function () {
         'fatal'  => $fatal ? ($err['message'] . ' @ ' . basename($err['file']) . ':' . $err['line']) : null,
         'length' => strlen($output),
         'session_user_id' => $_SESSION['user_id'] ?? null,
+        'session_id_changed' => session_id() !== $GLOBALS['smokeSessionIdBefore'],
+        'session_ini' => [
+            'use_strict_mode'  => ini_get('session.use_strict_mode'),
+            'use_only_cookies' => ini_get('session.use_only_cookies'),
+            'cookie'           => session_get_cookie_params(),
+        ],
         'output' => base64_encode(substr($output, 0, 20000000)),
     ]) . "\n");
 });
