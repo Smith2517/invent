@@ -1,5 +1,14 @@
 # Auditoría Técnica del Sistema de Control Patrimonial — EPS RIOJA S.A.
 
+## Control de cambios
+
+| Versión | Fecha | Commit | Cambio |
+|---|---|---|---|
+| 1.0 | 01/10/2026 | `2907c45` (línea base) | Versión inicial de la auditoría |
+| 1.1 | 01/10/2026 | `38eec5e` | Corrección de conteos de bienes: hay 719 registrados y **713 activos** (6 eliminados, todos con autor). Los 713 activos tienen `created_by = NULL`, por lo que el rol *Inventariador* ve **0 de 713** bienes en Bienes/Dashboard/Reportes (antes decía "1 de 719"). Afecta al resumen ejecutivo (punto 5), §2.9, §3.1 y Anexo A. Verificado sobre `db_patrimonio_test`: `recordsTotal` de `/api/bienes/datatable` = 0 para el usuario 2 y 713 para el usuario 1. |
+
+---
+
 **Fecha:** 01/10/2026
 **Alcance:** código fuente completo (`app/`, `public/`, scripts de importación), base de datos `db_patrimonio` (MariaDB 10.4.32), configuración (PHP 8.1.10 / XAMPP) y estado del repositorio Git.
 **Complementa a:** `DOCUMENTACION_SISTEMA_INVENTARIO.md` (que describe *qué hace* el sistema). Este documento indica **qué está mal, qué riesgo implica y cómo arreglarlo**.
