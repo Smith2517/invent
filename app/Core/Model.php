@@ -204,10 +204,16 @@ abstract class Model
                 'details'   => $details
             ]);
         } catch (\PDOException $e) {
-            // Ignorar fallos de escritura de logs en modo producción para no detener la ejecución principal
-            if (APP_ENV === 'development') {
-                die("Error al registrar auditoría: " . $e->getMessage());
-            }
+            // §4.12: no interrumpir la operación principal (ya ejecutada) pero dejar rastro en todos los entornos.
+            // No se registra el mensaje de la excepción ni los datos: pueden contener valores del registro (DNI, nombres).
+            error_log(sprintf(
+                '[Auditoría] No se pudo registrar: accion=%s tabla=%s id=%d usuario=%s codigo=%s',
+                $action,
+                $this->table,
+                $recordId,
+                (string)$userId,
+                (string)$e->getCode()
+            ));
         }
     }
 }
