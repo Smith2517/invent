@@ -156,5 +156,19 @@ foreach ($cases as $c) {
         }
     }
 }
+// Limpieza: retirar la campaña creada por el caso §1.2 para que cada corrida sea idéntica
+// (sólo en db_patrimonio_test; la conexión se valida antes de borrar)
+require_once dirname(__DIR__) . '/app/Core/Env.php';
+\App\Core\Env::load(dirname(__DIR__) . '/.env');
+$pdo = new PDO(
+    'mysql:host=' . (getenv('DB_HOST') ?: 'localhost') . ';dbname=db_patrimonio_test;charset=utf8mb4',
+    getenv('DB_USER') ?: 'root',
+    getenv('DB_PASS') !== false ? getenv('DB_PASS') : '',
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+);
+if ($pdo->query('SELECT DATABASE()')->fetchColumn() === 'db_patrimonio_test') {
+    $pdo->exec("DELETE FROM inventory_campaigns WHERE year = 2099 AND title = 'SMOKE TEST'");
+}
+
 printf("\nTotal: %d  OK: %d  FALLA: %d\n", $ok + $fail, $ok, $fail);
 exit($fail > 0 ? 1 : 0);

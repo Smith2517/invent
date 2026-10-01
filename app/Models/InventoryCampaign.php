@@ -28,6 +28,17 @@ class InventoryCampaign extends Model
     }
 
     /**
+     * Buscar la campaña de un año fiscal específico
+     */
+    public function findByYear(int $year): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM `{$this->table}` WHERE `year` = :year LIMIT 1");
+        $stmt->execute(['year' => $year]);
+        $res = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $res ?: null;
+    }
+
+    /**
      * Obtener todas las campañas ordenadas por año descendente
      */
     public function getAllOrdered(): array

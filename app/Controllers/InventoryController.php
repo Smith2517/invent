@@ -135,7 +135,7 @@ class InventoryController extends Controller
         }
 
         // Verificar si el año ya existe
-        $existing = $this->campaignModel->query("SELECT id FROM inventory_campaigns WHERE year = ?", [$year])->fetch();
+        $existing = $this->campaignModel->findByYear($year);
         if ($existing) {
             $this->response->error("Ya existe una campaña registrada para el año fiscal {$year}.");
             return;
