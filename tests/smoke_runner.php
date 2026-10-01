@@ -1,0 +1,115 @@
+<?php
+/**
+ * Ejecuta UNA petición contra el front controller en un proceso aislado (la app termina con exit).
+ * Uso interno de tests/smoke.php:
+ *   php tests/smoke_runner.php METHOD URI [JSON_POST] [USER_ID|anon]
+ * Siempre trabaja contra db_patrimonio_test; aborta si la conexión apunta a otra base.
+ */
+
+const SMOKE_DB = 'db_patrimonio_test';
+const SMOKE_MARK = '@@SMOKE@@';
+
+[$self, $method, $uri] = array_pad($argv, 3, null);
+$postJson = $argv[3] ?? '{}';
+$userArg  = $argv[4] ?? '1';
+
+if (!$method || !$uri) {
+    fwrite(STDERR, "Uso: php smoke_runner.php METHOD URI [JSON_POST] [USER_ID|anon]\n");
+    exit(2);
+}
+
+$root = dirname(__DIR__);
+
+// Forzar la BD de prueba ANTES de que Config.php defina las constantes desde .env.
+// Config.php volverá a intentar define('DB_NAME') y PHP lo ignorará con un warning que silenciamos aquí;
+// Config.php restablece error_reporting(E_ALL) justo después.
+error_reporting(E_ALL & ~E_WARNING);
+define('DB_NAME', SMOKE_DB);
+
+// Simular entorno HTTP de Apache en /invent
+$_SERVER['REQUEST_METHOD'] = strtoupper($method);
+$_SERVER['REQUEST_URI']    = '/invent' . $uri;
+$_SERVER['SCRIPT_NAME']    = '/invent/public/index.php';
+$_SERVER['HTTP_HOST']      = 'localhost';
+$_SERVER['REMOTE_ADDR']    = '127.0.0.1';
+$_SERVER['HTTP_USER_AGENT'] = 'smoke-test-cli';
+
+$query = parse_url($uri, PHP_URL_QUERY);
+$_GET = [];
+if ($query) {
+    parse_str($query, $_GET);
+}
+$_POST = json_decode($postJson, true) ?: [];
+
+require_once $root . '/app/Config/Config.php';
+
+spl_autoload_register(function ($class) use ($root) {
+    if (strncmp('App\\', $class, 4) !== 0) {
+        return;
+    }
+    $file = $root . '/app/' . str_replace('\\', '/', substr($class, 4)) . '.php';
+    if (file_exists($file)) {
+        require_once $file;
+    }
+});
+
+// Salvaguarda: nunca ejecutar contra la BD real
+$db = App\Core\Database::getConnection();
+$current = $db->query('SELECT DATABASE()')->fetchColumn();
+if ($current !== SMOKE_DB) {
+    fwrite(STDERR, "ABORTADO: conectado a '{$current}', se esperaba '" . SMOKE_DB . "'.\n");
+    exit(3);
+}
+
+// Sesión de prueba aislada (no comparte archivos con Apache)
+$sessDir = sys_get_temp_dir() . '/invent_smoke_sessions';
+if (!is_dir($sessDir)) {
+    mkdir($sessDir, 0700, true);
+}
+session_save_path($sessDir);
+App\Core\Session::init();
+$_SESSION = [];
+
+if ($userArg !== 'anon') {
+    $stmt = $db->prepare('SELECT u.*, r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = :id');
+    $stmt->execute(['id' => (int)$userArg]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        fwrite(STDERR, "Usuario de prueba {$userArg} no existe en " . SMOKE_DB . "\n");
+        exit(2);
+    }
+    $_SESSION['user_id']          = $user['id'];
+    $_SESSION['app_uid']          = 'invent_patrimonio';
+    $_SESSION['user_name']        = $user['username'];
+    $_SESSION['user_fullname']    = $user['full_name'];
+    $_SESSION['user_role_id']     = $user['role_id'];
+    $_SESSION['user_role_name']   = $user['role_name'];
+    $_SESSION['user_permissions'] = (new App\Models\User())->getPermissions((int)$user['role_id']);
+    $_SESSION['last_activity']    = time();
+}
+$_SESSION['csrf_token'] = bin2hex(random_bytes(16));
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $_POST['csrf_token'] = $_SESSION['csrf_token'];
+}
+
+// Capturar toda la salida (incluidos buffers anidados de la app) y reportar al terminar
+ob_start();
+register_shutdown_function(function () {
+    $chunks = [];
+    while (ob_get_level() > 0) {
+        $chunks[] = ob_get_clean();
+    }
+    $output = implode('', array_reverse($chunks));
+    $err = error_get_last();
+    $fatal = $err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true);
+    fwrite(STDOUT, SMOKE_MARK . json_encode([
+        'status' => http_response_code() ?: null,
+        'fatal'  => $fatal ? ($err['message'] . ' @ ' . basename($err['file']) . ':' . $err['line']) : null,
+        'length' => strlen($output),
+        'output' => base64_encode(substr($output, 0, 20000000)),
+    ]) . "\n");
+});
+
+$router = new App\Core\Router();
+require $root . '/app/Config/Routes.php';
+$router->dispatch();
