@@ -112,8 +112,12 @@ class ReportController extends Controller
         }
 
         if (!empty($searchText)) {
-            $sql .= " AND (a.type LIKE :search OR a.brand LIKE :search OR a.model LIKE :search OR a.serial_number LIKE :search OR a.custom_code LIKE :search OR a.characteristics LIKE :search)";
-            $params['search'] = '%' . $searchText . '%';
+            // Placeholders con nombre único: con ATTR_EMULATE_PREPARES=false no se puede repetir un mismo :nombre
+            $sql .= " AND (a.type LIKE :search1 OR a.brand LIKE :search2 OR a.model LIKE :search3 OR a.serial_number LIKE :search4 OR a.custom_code LIKE :search5 OR a.characteristics LIKE :search6)";
+            $like = '%' . $searchText . '%';
+            for ($i = 1; $i <= 6; $i++) {
+                $params["search{$i}"] = $like;
+            }
         }
 
         if (!empty($year)) {
