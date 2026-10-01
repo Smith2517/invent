@@ -17,6 +17,16 @@ DELETE FROM assets                WHERE custom_code LIKE 'ZZ-PRUEBA%';
 DELETE FROM responsibles          WHERE dni = 'ZZ000001';
 DELETE FROM cost_centers          WHERE code = 'ZZ-PRUEBA';
 DELETE FROM discharge_reasons     WHERE code = 'ZZ-PRUEBA';
+DELETE FROM subgroups             WHERE code = 'ZZ-PRUEBA';
+DELETE FROM `groups`              WHERE code = 'ZZ-PRUEBA';
+DELETE FROM offices               WHERE code = 'ZZ-PRUEBA';
+DELETE FROM locations             WHERE code = 'ZZ-PRUEBA';
+DELETE FROM funding_sources       WHERE code = 'ZZ-PRUEBA';
+DELETE FROM sunass_classes        WHERE code = 'ZZ-PRUEBA';
+DELETE FROM accounting_accounts   WHERE code = 'ZZ-PRUEBA';
+DELETE FROM role_permissions      WHERE role_id IN (SELECT id FROM roles WHERE name LIKE 'ZZ-PRUEBA%');
+DELETE FROM roles                 WHERE name LIKE 'ZZ-PRUEBA%';
+DELETE FROM users                 WHERE username = 'zz_prueba_xss';
 
 SELECT 'Datos de prueba retirados' AS resultado,
        (SELECT COUNT(*) FROM assets WHERE custom_code LIKE 'ZZ-PRUEBA%') AS bienes_restantes;

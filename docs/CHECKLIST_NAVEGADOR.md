@@ -2,11 +2,14 @@
 
 **Para qué:** `tests/smoke.php` prueba PHP y las APIs, pero **no ejecuta JavaScript**. Este checklist cubre lo que sólo se ve en el navegador: modales, DataTables, SweetAlert, escáner QR, cámara, impresión y escape de datos en el DOM.
 
-**Cuándo:** (1) **línea base**, ahora, antes de 2A; (2) después de **2A+2B**, porque cambian el escape de salida y de entrada y tocan casi todas las vistas; (3) de nuevo tras 2C y 2D+2E, en las vistas afectadas.
+**Cuándo:** (1) **línea base**, antes de 2A; (2) después de **2A+2B**, porque cambian el escape de salida y de entrada y tocan casi todas las vistas; (3) de nuevo tras 2C y 2D+2E, en las vistas afectadas.
+
+**Alcance (v2, reducido):** el checklist es **completo** en Bienes (§2), Toma de inventario (§3) y Reportes (§4). Para el resto de módulos hay una **ruta crítica** de 12 ítems (§1) y una revisión de la **carga XSS por módulo** (§5).
 
 **Cómo registrar:** en cada ítem anota `OK`, `FALLA` u `OBS` (observación) en la columna de la ronda. Si falla, anota qué viste y el error de consola. Los ítems marcados **[conocido]** describen un defecto ya documentado: en la línea base se espera que falle, y sirve para confirmar después que se corrigió.
 
 ---
+
 
 ## 0. Preparación (obligatoria)
 
@@ -17,35 +20,31 @@
 | P-3 | **Verifica que la app apunta a la copia:** en *Bienes*, busca `ZZ-PRUEBA-001`. Ese bien **sólo existe en `db_patrimonio_test`**. Si no aparece, la app está usando la BD real: **detente** y revisa P-1. |
 | P-4 | Navegador: Chrome o Edge actual, ventana nueva, **DevTools abierto (F12) en Consola y Red** durante toda la prueba. Prueba también en un celular para inventario, cámara y etiqueta (I-10 a I-14). |
 | P-5 | Usuarios: `admin` (rol 1). Para las filas marcadas 👤2 usa el usuario `123456789` (Inventariador). En la copia puedes ponerle una contraseña temporal; `tests/auth_test.php` muestra cómo hacerlo y restaurarla. |
-| P-6 | Al terminar: `mysql -uroot db_patrimonio_test < tests/fixtures/navegador_seed_rollback.sql` y **restaura `.env`**. El rollback quita los `ZZ-PRUEBA` sembrados; lo creado a mano (C-2, U-3, B-12) queda dado de baja en la copia, que es sólo de pruebas. |
+| P-6 | Al terminar: `mysql -uroot db_patrimonio_test < tests/fixtures/navegador_seed_rollback.sql` y **restaura `.env`**. El rollback quita los `ZZ-PRUEBA` sembrados; lo creado a mano (RC-6, RC-7, RC-11, B-12) queda dado de baja en la copia, que es sólo de pruebas. |
 
 **Señal de XSS:** si en cualquier momento aparece un `alert('XSS-…')`, **es una FALLA** del ítem donde ocurrió. Anota el texto exacto: dice qué dato lo disparó.
 **Señal de doble escape:** ver literalmente `&quot;`, `&amp;`, `&#039;` o `&lt;` en pantalla, PDF o CSV **es una FALLA** (§2.6). Lo correcto es ver `"`, `&`, `'` y `<`.
 
 ---
 
-## 1. Global (en cualquier vista)
+## 1. Ruta crítica (resto de módulos y aspectos globales)
 
 | # | Acción | Resultado esperado | Base | 2A+2B |
 |---|---|---|---|---|
-| G-1 | Abrir cada vista del menú | Consola sin errores rojos; ninguna petición 4xx/5xx en Red (salvo las de los ítems de error) | | |
-| G-2 | Menú lateral: entrar a *Toma de inventario* | El ítem queda resaltado como activo. **[conocido §5.5]**: hoy no se resalta | | |
-| G-3 | Contraer/expandir el menú y recargar | Mantiene el estado (localStorage) | | |
-| G-4 | Mensajes flash: guardar un registro, luego cerrar sesión | Toast "Éxito" / "Sesión cerrada correctamente." sin romper el JS | | |
-| G-5 | Cerrar sesión y usar *Atrás* del navegador | No muestra datos; redirige a login | | |
-| G-6 | Login con usuario o clave errónea | Mensaje en pantalla; no entra | | |
-| G-7 | Dejar la sesión inactiva más de 45 min (o probarlo en 2C) | Redirige a login con mensaje de expiración | | |
-| G-8 | Con 👤2, entrar a una URL de admin (p. ej. `/users`) | Página 403 "Acceso Denegado" | | |
-| G-9 | Ancho de celular (DevTools → 390 px) en Bienes e Inventario | Sin desbordes que impidan operar; los modales se pueden cerrar | | |
+| RC-1 | Login con `admin`; luego con clave errónea | Entra / mensaje "Credenciales de acceso incorrectas." | | |
+| RC-2 | Recorrer **todas** las vistas del menú con DevTools abierto | Consola sin errores rojos; sin peticiones 4xx/5xx | | |
+| RC-3 | Dashboard | Tarjetas (713 bienes) y gráficos dibujados | | |
+| RC-4 | Menú lateral en *Toma de inventario* | Ítem resaltado. **[conocido §5.5]**: hoy no se resalta | | |
+| RC-5 | Guardar cualquier registro y luego cerrar sesión | Toast de éxito y "Sesión cerrada correctamente." sin romper el JS (flash §5.2) | | |
+| RC-6 | Grupos: crear grupo `Prueba "Q" & Cía` → crear un subgrupo en él → editar ambos sin cambios → eliminar el subgrupo | Cada paso con éxito; se ve `"` y `&`, no `&quot;`/`&amp;` (§2.6); sin falso duplicado (§1.8) | | |
+| RC-7 | Responsables: crear con DNI nuevo, editar sin cambios; crear otro con el DNI de uno dado de baja | Éxito / rechazo "ya existió y fue dado de baja" (§1.8) | | |
+| RC-8 | Centros de costo y Cuentas: eliminar uno **con** bienes vinculados | Rechazo con mensaje, no error de servidor (§1.4/§1.5) | | |
+| RC-9 | Oficinas, Locales, Fuentes, Clases SUNASS, Causales: abrir *Nuevo* y *Editar* de un registro y cerrar sin guardar | Los modales cargan datos y se cierran | | |
+| RC-10 | Roles: abrir la matriz de *Consulta*, marcar un permiso, guardar, reabrir y **revertir** | Persiste y se revierte | | |
+| RC-11 | Usuarios: crear `zz_prueba` (rol Consulta), entrar con él; como admin desactivarlo y volver a intentar | Entra / inactivo no entra (§2.1) | | |
+| RC-12 | Con `zz_prueba` (o 👤2) abrir `/users` | Página 403 "Acceso Denegado" | | |
 
-## 2. Dashboard `/`
-
-| # | Acción | Resultado esperado | Base | 2A+2B |
-|---|---|---|---|---|
-| D-1 | Cargar con admin | Tarjetas con totales (713 bienes) y gráficos Chart.js dibujados | | |
-| D-2 | Cargar con 👤2 | **[conocido §3.1]** muestra 0 bienes (filtro por `created_by`). Sólo anotar; no se cambia en Fase 2 | | |
-
-## 3. Bienes `/bienes`
+## 2. Bienes `/bienes`
 
 | # | Acción | Resultado esperado | Base | 2A+2B |
 |---|---|---|---|---|
@@ -71,7 +70,7 @@
 | B-20 | *Exportar* (CSV) y abrir en Excel | Abre con columnas separadas; los acentos se ven bien; `ZZ-PRUEBA-001` aparece sin entidades HTML | | |
 | B-21 | Dar de baja `ZZ-PRUEBA-002` | Confirmación; desaparece del listado | | |
 
-## 4. Toma de inventario `/inventario`
+## 3. Toma de inventario `/inventario`
 
 | # | Acción | Resultado esperado | Base | 2A+2B |
 |---|---|---|---|---|
@@ -92,7 +91,7 @@
 | I-15 | Padrón: filtros Todos / Inventariados / Pendientes / Faltantes, oficina y custodio | Filtran correctamente | | |
 | I-16 | Padrón: mostrar "Todos" (o el máximo) en el tamaño de página | No da error. **[conocido §3.2]**: `length=-1` puede romper la consulta | | |
 
-## 5. Reportes `/reports`
+## 4. Reportes `/reports`
 
 | # | Acción | Resultado esperado | Base | 2A+2B |
 |---|---|---|---|---|
@@ -101,40 +100,32 @@
 | R-3 | Buscar `ZZ-PRUEBA` | Fila en **texto**, sin `alert('XSS-bien')`. **[conocido §5.1-4]** | | |
 | R-4 | Combinar año, fechas, oficina, local, custodio, grupo, fuente y estado; luego *Limpiar filtros* | Filtra y limpia correctamente | | |
 
-## 6. Catálogos (una fila por vista)
+## 5. Carga XSS por módulo (datos sembrados en P-2)
 
-Para **cada** vista: Grupos/Subgrupos `/groups`, Responsables `/responsibles`, Oficinas `/offices`, Locales `/locations`, Fuentes `/funding-sources`, Centros de costo `/cost-centers`, Cuentas `/asset-accounts`, Clases SUNASS `/sunass-classes` y Causales `/discharge-reasons`.
+En cada vista, busca `ZZ-PRUEBA` (en Usuarios, `zz_prueba_xss`) en el listado y abre su **detalle o edición**. **Esperado:** el texto se ve literal (`<img src=x …>`), **sin** `alert`. Si aparece un `alert`, anota la etiqueta que muestra.
 
-| # | Acción | Resultado esperado | Base | 2A+2B |
-|---|---|---|---|---|
-| C-1 | Cargar listado y buscar | DataTable con idioma español; los registros `ZZ-PRUEBA` se ven como **texto** | | |
-| C-2 | *Nuevo* con nombre `Prueba "Q" & Cía` | Guarda; al reabrir se ve igual, sin `&quot;`/`&amp;` (§2.6) | | |
-| C-3 | Editar sin cambios | Éxito, sin falso duplicado (§1.8) | | |
-| C-4 | Editar poniendo el código de otro registro | Rechazo con mensaje | | |
-| C-5 | Eliminar un registro **sin** vínculos (el creado en C-2) | Confirmación y eliminación | | |
-| C-6 | Eliminar uno **con** bienes vinculados | Rechazo con mensaje. En Centros de costo y Cuentas, antes daba error de servidor (§1.4/§1.5) | | |
-| C-7 | Subgrupos: crear y editar dentro de un grupo | Funciona; el modal de subgrupo se abre desde el grupo | | |
+| Módulo | Ruta | Etiqueta esperada si falla | Listado | Detalle/Edición | Modal de búsqueda en Bienes |
+|---|---|---|---|---|---|
+| Grupos / Subgrupos | `/groups` | `XSS-grupo`, `XSS-subgrupo` | | | (selector Grupo → Subgrupo) |
+| Responsables | `/responsibles` | — (`<b>Negrita</b>` se vería en negrita) | | | Responsable |
+| Oficinas | `/offices` | `XSS-oficina` | | | — |
+| Locales | `/locations` | `XSS-local` | | | — |
+| Fuentes | `/funding-sources` | `XSS-fuente` | | | — |
+| Centros de costo | `/cost-centers` | `XSS-cc` | | | Centro de costo **[conocido §5.1-1]** |
+| Cuentas | `/asset-accounts` | `XSS-cuenta` | | | Cuenta del activo |
+| Clases SUNASS | `/sunass-classes` | `XSS-sunass` | | | Clase SUNASS **[conocido §5.1-1]** |
+| Causales de baja | `/discharge-reasons` | `XSS-causal` | | | Causal **[conocido §5.1-1]** |
+| Roles | `/roles` | `XSS-rol` (al abrir la matriz) **[conocido §5.1-5]** | | | — |
+| Usuarios | `/users` | `XSS-usuario` | | | — |
+| Bien `ZZ-PRUEBA-001` | `/bienes`, `/inventario`, `/reports` | `XSS-bien`, `XSS-obs` | ver B-2, B-4, I-4, I-6, R-3 | | |
 
-## 7. Roles `/roles` y Usuarios `/users`
-
-| # | Acción | Resultado esperado | Base | 2A+2B |
-|---|---|---|---|---|
-| U-1 | Roles: abrir la matriz del rol *Consulta* | Modal con los permisos agrupados por módulo; los nombres se ven como texto | | |
-| U-2 | Marcar o desmarcar un permiso y guardar; reabrir | Persiste. **Revertir el cambio después** | | |
-| U-3 | Usuarios: crear `zz_prueba` (rol Consulta, clave conocida) y editarlo sin cambios | Éxito; sin falso duplicado | | |
-| U-4 | Iniciar sesión como `zz_prueba`; luego, como admin, ponerlo *Inactivo* e intentar entrar otra vez con él | La primera vez entra; inactivo no entra (§2.1) | | |
-| U-5 | Eliminar `zz_prueba` y crear otro usuario con el mismo username | Elimina; luego rechazo "ya existió y fue dado de baja" (§1.8) | | |
-| U-6 | Intentar eliminar el propio usuario `admin` | Rechazo "No puede eliminar su propia cuenta" | | |
-
----
-
-## 8. Resumen de la ronda
+## 6. Resumen de la ronda
 
 | Ronda | Fecha | Quién | OK | FALLA | OBS | Observaciones / errores de consola |
 |---|---|---|---|---|---|---|
 | Línea base (antes de 2A) | | | | | | |
 | Después de 2A+2B | | | | | | |
-| Después de 2C | | | | | | |
+| Después de 2C (RC-1, RC-10 a RC-12 y §5) | | | | | | |
 | Después de 2D+2E | | | | | | |
 
 **Recuerda P-6:** retirar los datos de prueba y **restaurar `.env`** a `db_patrimonio`.
