@@ -68,10 +68,11 @@ class FundingSourceController extends Controller
 
         // Validar código único en registros activos
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `funding_sources` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código de la fuente de financiamiento ya se encuentra registrado.");
+        $conflict = $this->fundingSourceModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de fuente de financiamiento ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código de la fuente de financiamiento ya se encuentra registrado.");
             return;
         }
 
@@ -115,10 +116,11 @@ class FundingSourceController extends Controller
 
         // Validar código único excluyendo al actual
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `funding_sources` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código de la fuente de financiamiento ya está registrado por otra fuente.");
+        $conflict = $this->fundingSourceModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de fuente de financiamiento ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código de la fuente de financiamiento ya está registrado por otra fuente.");
             return;
         }
 

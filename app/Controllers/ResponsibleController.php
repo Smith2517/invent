@@ -78,10 +78,11 @@ class ResponsibleController extends Controller
 
         // Validar unicidad del DNI
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `responsibles` WHERE `dni` = :dni AND `deleted_at` IS NULL");
-        $stmt->execute(['dni' => $dni]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El DNI ingresado ya se encuentra registrado.");
+        $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El DNI ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El DNI ingresado ya se encuentra registrado.");
             return;
         }
 
@@ -134,10 +135,11 @@ class ResponsibleController extends Controller
 
         // Validar unicidad del DNI excluyendo al actual
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `responsibles` WHERE `dni` = :dni AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['dni' => $dni, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El DNI ingresado ya está registrado por otro responsable.");
+        $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El DNI ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El DNI ingresado ya está registrado por otro responsable.");
             return;
         }
 

@@ -68,10 +68,11 @@ class DischargeReasonController extends Controller
 
         // Validar duplicado
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `discharge_reasons` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código de causal de baja ya se encuentra registrado.");
+        $conflict = $this->reasonModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de causal ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código de causal de baja ya se encuentra registrado.");
             return;
         }
 
@@ -115,10 +116,11 @@ class DischargeReasonController extends Controller
 
         // Validar duplicado
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `discharge_reasons` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código ya está asignado a otra causal de baja.");
+        $conflict = $this->reasonModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de causal ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código ya está asignado a otra causal de baja.");
             return;
         }
 

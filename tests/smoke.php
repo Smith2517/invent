@@ -19,6 +19,9 @@ $assetId    = 10;
 $assetCode  = '010010012';
 $costCenter = 3;
 $account    = 2548;
+// Campos obligatorios de un bien (sólo se usan en altas que deben ser rechazadas)
+$assetBase  = ['subgroup_id' => 1, 'type' => 'PRUEBA', 'entry_date' => '2026-10-01', 'responsible_id' => 1,
+               'office_id' => 1, 'location_id' => 1, 'funding_source_id' => 7];
 
 // [nombre, método, URI, POST, expectativa, referencia del informe]
 $cases = [
@@ -70,6 +73,9 @@ $cases = [
     ['Eliminar cuenta vinculada', 'POST', "/api/asset-accounts/eliminar/{$account}", [], 'json_handled', '§1.5'],
 
     ['Verificar con estado inválido', 'POST', '/api/inventario/verificar', ['campaign_id' => 1, 'asset_id' => $assetId, 'asset_status' => 'Excelente'], 'json_rejected', '§1.7'],
+
+    ['Alta con código dado de baja', 'POST', '/api/bienes/guardar', $assetBase + ['custom_code' => 'PAT-0001'], 'json_rejected', '§1.8'],
+    ['Alta con código activo',     'POST', '/api/bienes/guardar', $assetBase + ['custom_code' => $assetCode], 'json_rejected', '§1.8'],
 
     // Control de acceso
     ['Sin sesión → redirige',     'GET', '/bienes', [], 'redirect', null, 'anon'],

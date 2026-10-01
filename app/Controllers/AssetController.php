@@ -471,12 +471,13 @@ class AssetController extends Controller
             return;
         }
 
-        // Validar código patrimonial único
+        // Validar código patrimonial único (incluye bienes dados de baja: el código no se reutiliza)
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `custom_code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $customCode]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error('El código patrimonial ingresado ya está registrado.');
+        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $customCode]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? 'El código patrimonial ingresado ya existió y fue dado de baja; no puede reutilizarse.'
+                : 'El código patrimonial ingresado ya está registrado.');
             return;
         }
 
@@ -601,12 +602,13 @@ class AssetController extends Controller
             return;
         }
 
-        // Validar que el código patrimonial no pertenezca a otro bien activo
+        // Validar que el código patrimonial no pertenezca a otro bien (activo o dado de baja)
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `custom_code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $customCode, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error('El código patrimonial ingresado ya está registrado en otro bien.');
+        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $customCode], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? 'El código patrimonial ingresado ya existió en un bien dado de baja; no puede reutilizarse.'
+                : 'El código patrimonial ingresado ya está registrado en otro bien.');
             return;
         }
 

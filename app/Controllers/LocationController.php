@@ -68,10 +68,11 @@ class LocationController extends Controller
 
         // Validar código de local único en registros activos
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `locations` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del local ya se encuentra registrado.");
+        $conflict = $this->locationModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de local ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del local ya se encuentra registrado.");
             return;
         }
 
@@ -115,10 +116,11 @@ class LocationController extends Controller
 
         // Validar código de local único excluyendo al actual
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `locations` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del local ya está registrado por otro local.");
+        $conflict = $this->locationModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de local ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del local ya está registrado por otro local.");
             return;
         }
 

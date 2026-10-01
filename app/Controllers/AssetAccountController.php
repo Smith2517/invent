@@ -97,10 +97,11 @@ class AssetAccountController extends Controller
 
         // Validar duplicado de código
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `accounting_accounts` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El número de cuenta ya se encuentra registrado.");
+        $conflict = $this->accountModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de cuenta ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El número de cuenta ya se encuentra registrado.");
             return;
         }
 
@@ -157,10 +158,11 @@ class AssetAccountController extends Controller
 
         // Validar duplicado en otros registros
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `accounting_accounts` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El número de cuenta ya está asignado a otro registro.");
+        $conflict = $this->accountModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de cuenta ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El número de cuenta ya está asignado a otro registro.");
             return;
         }
 

@@ -87,18 +87,20 @@ class UserController extends Controller
         $db = \App\Core\Database::getConnection();
         
         // Validar username único
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `users` WHERE `username` = :username AND `deleted_at` IS NULL");
-        $stmt->execute(['username' => $username]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El nombre de usuario ya se encuentra registrado.");
+        $conflict = $this->userModel->uniqueConflict(['username' => $username]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El nombre de usuario ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El nombre de usuario ya se encuentra registrado.");
             return;
         }
 
         // Validar email único
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `users` WHERE `email` = :email AND `deleted_at` IS NULL");
-        $stmt->execute(['email' => $email]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El correo electrónico ya se encuentra registrado.");
+        $conflict = $this->userModel->uniqueConflict(['email' => $email]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El correo electrónico ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El correo electrónico ya se encuentra registrado.");
             return;
         }
 
@@ -150,18 +152,20 @@ class UserController extends Controller
         $db = \App\Core\Database::getConnection();
         
         // Validar username único excluyendo al actual
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `users` WHERE `username` = :username AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['username' => $username, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El nombre de usuario ya está registrado por otro usuario.");
+        $conflict = $this->userModel->uniqueConflict(['username' => $username], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El nombre de usuario ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El nombre de usuario ya está registrado por otro usuario.");
             return;
         }
 
         // Validar email único excluyendo al actual
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `users` WHERE `email` = :email AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['email' => $email, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El correo electrónico ya está registrado por otro usuario.");
+        $conflict = $this->userModel->uniqueConflict(['email' => $email], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El correo electrónico ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El correo electrónico ya está registrado por otro usuario.");
             return;
         }
 

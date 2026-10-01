@@ -81,10 +81,11 @@ class GroupController extends Controller
 
         // Verificar código único
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `groups` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del grupo ya se encuentra registrado.");
+        $conflict = $this->groupModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de grupo ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del grupo ya se encuentra registrado.");
             return;
         }
 
@@ -126,10 +127,11 @@ class GroupController extends Controller
 
         // Verificar código único excluyendo el actual
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `groups` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del grupo ya está registrado en otro grupo.");
+        $conflict = $this->groupModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de grupo ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del grupo ya está registrado en otro grupo.");
             return;
         }
 

@@ -78,10 +78,11 @@ class CostCenterController extends Controller
 
         // Validar unicidad de código
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `cost_centers` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del centro de costo ya se encuentra registrado.");
+        $conflict = $this->costCenterModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de centro de costo ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del centro de costo ya se encuentra registrado.");
             return;
         }
 
@@ -146,10 +147,11 @@ class CostCenterController extends Controller
 
         // Validar duplicado de código en otros registros
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `cost_centers` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código ya está asignado a otro centro de costo.");
+        $conflict = $this->costCenterModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de centro de costo ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código ya está asignado a otro centro de costo.");
             return;
         }
 

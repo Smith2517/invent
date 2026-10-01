@@ -74,10 +74,11 @@ class SubgroupController extends Controller
 
         // Verificar si el código ya existe en el mismo grupo genérico
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `subgroups` WHERE `code` = :code AND `group_id` = :group_id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'group_id' => $groupId]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del subgrupo ya está registrado en este grupo.");
+        $conflict = $this->subgroupModel->uniqueConflict(['code' => $code, 'group_id' => $groupId]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de subgrupo ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del subgrupo ya está registrado en este grupo.");
             return;
         }
 
@@ -128,10 +129,11 @@ class SubgroupController extends Controller
 
         // Verificar si el código ya existe en el mismo grupo genérico, excluyendo el actual
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `subgroups` WHERE `code` = :code AND `group_id` = :group_id AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'group_id' => $groupId, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código del subgrupo ya está registrado en este grupo.");
+        $conflict = $this->subgroupModel->uniqueConflict(['code' => $code, 'group_id' => $groupId], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de subgrupo ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del subgrupo ya está registrado en este grupo.");
             return;
         }
 

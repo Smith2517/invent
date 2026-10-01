@@ -67,10 +67,11 @@ class SunassClassController extends Controller
 
         // Validar duplicado
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `sunass_classes` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código de clase SUNASS ya se encuentra registrado.");
+        $conflict = $this->sunassModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de clase SUNASS ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código de clase SUNASS ya se encuentra registrado.");
             return;
         }
 
@@ -113,10 +114,11 @@ class SunassClassController extends Controller
 
         // Validar duplicado
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `sunass_classes` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código ya está asignado a otra clase SUNASS.");
+        $conflict = $this->sunassModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de clase SUNASS ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código ya está asignado a otra clase SUNASS.");
             return;
         }
 

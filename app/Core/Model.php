@@ -46,6 +46,43 @@ abstract class Model
     }
 
     /**
+     * Verificar unicidad incluyendo registros dados de baja (§1.8: un valor dado de baja no se reutiliza)
+     *
+     * @param array    $criteria  ['columna' => valor, ...] (columnas definidas en código, nunca por el usuario)
+     * @param int|null $excludeId ID a excluir (edición del propio registro)
+     * @return string|null null si está libre, 'active' si lo usa un registro vigente, 'deleted' si lo usó uno dado de baja
+     */
+    public function uniqueConflict(array $criteria, ?int $excludeId = null): ?string
+    {
+        $where = [];
+        $params = [];
+        $i = 0;
+        foreach ($criteria as $column => $value) {
+            if (!preg_match('/^[a-z_][a-z0-9_]*$/', $column)) {
+                throw new \InvalidArgumentException("Columna no válida: {$column}");
+            }
+            $where[] = "`{$column}` = :u{$i}";
+            $params["u{$i}"] = $value;
+            $i++;
+        }
+        if ($excludeId !== null) {
+            $where[] = "`{$this->primaryKey}` != :u_exclude";
+            $params['u_exclude'] = $excludeId;
+        }
+
+        $select = $this->useSoftDelete ? "`deleted_at` IS NULL" : "1";
+        $sql = "SELECT {$select} AS is_active FROM `{$this->table}` WHERE " . implode(' AND ', $where) . " ORDER BY is_active DESC LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            return null;
+        }
+        return (int)$row['is_active'] === 1 ? 'active' : 'deleted';
+    }
+
+    /**
      * Crear un nuevo registro
      */
     public function create(array $data): int

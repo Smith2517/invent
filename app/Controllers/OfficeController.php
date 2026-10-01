@@ -67,10 +67,11 @@ class OfficeController extends Controller
 
         // Validar unicidad del código de oficina
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `offices` WHERE `code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código de la oficina ya se encuentra registrado.");
+        $conflict = $this->officeModel->uniqueConflict(['code' => $code]);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de oficina ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código de la oficina ya se encuentra registrado.");
             return;
         }
 
@@ -112,10 +113,11 @@ class OfficeController extends Controller
 
         // Validar unicidad del código de oficina excluyendo al actual
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `offices` WHERE `code` = :code AND `id` != :id AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code, 'id' => $id]);
-        if ($stmt->fetchColumn() > 0) {
-            $this->response->error("El código de la oficina ya está registrado en otra oficina.");
+        $conflict = $this->officeModel->uniqueConflict(['code' => $code], $id);
+        if ($conflict !== null) {
+            $this->response->error($conflict === 'deleted'
+                ? "El código de oficina ingresado ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código de la oficina ya está registrado en otra oficina.");
             return;
         }
 
