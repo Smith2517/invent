@@ -43,11 +43,15 @@ $router->get('/bienes/exportar', 'AssetController@export', ['ASSET_EXPORT'], $au
 // -----------------------------------------------------
 $router->get('/inventario', 'InventoryController@index', ['INVENTORY_VIEW'], $auth);
 $router->post('/api/inventario/campana/crear', 'InventoryController@ajaxCreateCampaign', ['INVENTORY_CREATE'], $auth);
+// Fase 4: edición y cierre de campañas (permiso de gestión de campañas)
+$router->post('/api/inventario/campana/actualizar/{id}', 'InventoryController@ajaxUpdateCampaign', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/campana/cerrar/{id}', 'InventoryController@ajaxCloseCampaign', ['INVENTORY_CREATE'], $auth);
 $router->post('/api/inventario/campana/seleccionar/{id}', 'InventoryController@ajaxSetCampaign', ['INVENTORY_VIEW'], $auth);
 $router->get('/api/inventario/buscar-bien', 'InventoryController@ajaxScanSearch', ['INVENTORY_VIEW'], $auth);
 $router->get('/api/inventario/buscar-catalogo', 'InventoryController@ajaxSearchCatalog', ['INVENTORY_VIEW'], $auth);
 $router->post('/api/inventario/verificar', 'InventoryController@ajaxVerify', ['INVENTORY_EDIT'], $auth);
-$router->post('/api/inventario/revertir', 'InventoryController@ajaxRevert', ['INVENTORY_EDIT'], $auth);
+// Fase 4: anular/revertir exige INVENTORY_DELETE ("Revertir verificaciones de inventario"); antes, INVENTORY_EDIT
+$router->post('/api/inventario/revertir', 'InventoryController@ajaxRevert', ['INVENTORY_DELETE'], $auth);
 $router->post('/api/inventario/datatable', 'InventoryController@ajaxDatatable', ['INVENTORY_VIEW'], $auth);
 $router->get('/api/inventario/datatable', 'InventoryController@ajaxDatatable', ['INVENTORY_VIEW'], $auth);
 

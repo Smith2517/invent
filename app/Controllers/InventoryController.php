@@ -91,7 +91,16 @@ class InventoryController extends Controller
             'offices'        => $offices,
             'responsibles'   => $responsibles,
             'locations'      => $locations,
-            'csrf_token'     => $csrfToken
+            'csrf_token'     => $csrfToken,
+            // Fase 4: qué botones mostrar (la autorización real se hace en cada endpoint)
+            'invPerms'       => [
+                'manage' => $this->checkPermission('INVENTORY_CREATE'),
+                'verify' => $this->checkPermission('INVENTORY_EDIT'),
+                'annul'  => $this->checkPermission('INVENTORY_DELETE'),
+            ],
+            'closedByName'   => ($activeCampaign && !empty($activeCampaign['closed_by']))
+                ? (string)Database::getConnection()->query('SELECT full_name FROM users WHERE id = ' . (int)$activeCampaign['closed_by'])->fetchColumn()
+                : '',
         ]);
     }
 
@@ -123,59 +132,197 @@ class InventoryController extends Controller
     {
         $this->authorize('INVENTORY_CREATE');
 
-        $year        = (int)$this->request->input('year');
-        $title       = trim($this->request->input('title', ''));
-        $description = trim($this->request->input('description', ''));
-        $startDate   = $this->request->input('start_date', date('Y-m-d'));
+        $yearRaw     = trim((string)$this->request->input('year', ''));
+        $title       = trim((string)$this->request->input('title', ''));
+        $description = trim((string)$this->request->input('description', ''));
+        $startDate   = (string)$this->request->input('start_date', date('Y-m-d'));
+        $endDate     = trim((string)$this->request->input('end_date', ''));
 
-        if ($year < 2000 || $year > 2100) {
-            $this->response->error('Por favor especifique un año válido (ej. 2026).');
+        // Fase 4: año de 4 dígitos (antes "2026abc" se aceptaba como 2026 por el cast a entero)
+        if (!preg_match('/^\d{4}$/', $yearRaw) || (int)$yearRaw < 2000 || (int)$yearRaw > 2100) {
+            $this->response->error('Por favor especifique un año válido de 4 dígitos entre 2000 y 2100 (ej. 2026).', 422);
             return;
         }
-        // Fase 2: fecha de inicio real y longitudes según el esquema
-        $err = Validator::first(
-            Validator::date((string)$startDate, 'inicio de la campaña', true),
-            Validator::maxLengths('inventory_campaigns', ['title' => $title])
-        );
-        if ($err !== null) {
+        $year = (int)$yearRaw;
+        if ($title === '') {
+            $title = "Inventario Físico Anual {$year}";
+        }
+        if (($err = $this->validateCampaignFields($title, $description, $startDate, $endDate)) !== null) {
             $this->response->error($err, 422);
             return;
         }
 
-        if (empty($title)) {
-            $title = "Inventario Físico Anual {$year}";
-        }
-
-        // Verificar si el año ya existe
-        $existing = $this->campaignModel->findByYear($year);
-        if ($existing) {
-            $this->response->error("Ya existe una campaña registrada para el año fiscal {$year}.");
+        // Una campaña por año: restricción UNIQUE(year) ya existente en la BD (auditoría §18.1)
+        if ($this->campaignModel->findByYear($year)) {
+            $this->response->error("Ya existe una campaña registrada para el año fiscal {$year}.", 422);
             return;
         }
 
+        $db = Database::getConnection();
+        $db->beginTransaction();
         try {
+            // No existe estado "borrador": la campaña nace abierta (OPEN), como hasta ahora
             $id = $this->campaignModel->create([
                 'year'        => $year,
                 'title'       => $title,
                 'description' => $description,
                 'start_date'  => $startDate,
-                'status'      => 'OPEN',
+                'end_date'    => $endDate !== '' ? $endDate : null,
+                'status'      => InventoryCampaign::STATUS_OPEN,
                 'created_by'  => Session::get('user_id')
             ]);
-
-            Session::set('active_inventory_campaign_id', $id);
-
-            // Log de auditoría
-            $this->logAudit('CREATE_CAMPAIGN', 'inventory_campaigns', $id, "Campaña creada: {$title} ({$year})");
-
-            $this->response->success("Campaña de inventario '{$title}' aperturada correctamente.", [
-                'campaign_id' => $id,
-                'year'        => $year
-            ]);
-        } catch (\Exception $e) {
+            $this->logAudit('CREATE_CAMPAIGN', 'inventory_campaigns', $id, ['mensaje' => "Campaña creada: {$title} ({$year})", 'campaign_id' => $id, 'year' => $year]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
             error_log('InventoryController::createCampaign: ' . $e->getMessage());   // §2.12
-            $this->response->error("No se pudo crear la campaña. Intente nuevamente o contacte al administrador.");
+            // UNIQUE(year): otra sesión creó la campaña del mismo año en paralelo
+            $dup = $e instanceof \PDOException && (int)($e->errorInfo[1] ?? 0) === 1062;
+            $this->response->error($dup ? "Ya existe una campaña registrada para el año fiscal {$year}."
+                : "No se pudo crear la campaña. Intente nuevamente o contacte al administrador.", $dup ? 422 : 400);
+            return;
         }
+
+        Session::set('active_inventory_campaign_id', $id);
+        $this->response->success("Campaña de inventario '{$title}' aperturada correctamente.", [
+            'campaign_id' => $id,
+            'year'        => $year
+        ]);
+    }
+
+    /** Fase 4 · Validación común de los datos editables de una campaña. Devuelve el primer error o null. */
+    private function validateCampaignFields(string $title, string $description, string $startDate, string $endDate): ?string
+    {
+        $err = Validator::first(
+            Validator::date($startDate, 'inicio de la campaña', true),
+            Validator::date($endDate !== '' ? $endDate : null, 'fin de la campaña'),
+            Validator::maxLengths('inventory_campaigns', ['title' => $title, 'description' => $description])
+        );
+        if ($err !== null) {
+            return $err;
+        }
+        if ($endDate !== '' && $endDate < $startDate) {
+            return 'La fecha de fin de la campaña no puede ser anterior a la de inicio.';
+        }
+        return null;
+    }
+
+    /**
+     * API AJAX · Fase 4: editar título, descripción y fechas de una campaña ABIERTA.
+     * Una campaña cerrada es histórica: no se modifica desde la aplicación. El año no se edita (identifica la campaña).
+     */
+    public function ajaxUpdateCampaign(array $params)
+    {
+        $this->authorize('INVENTORY_CREATE');
+        $id = (int)($params['id'] ?? 0);
+
+        $title       = trim((string)$this->request->input('title', ''));
+        $description = trim((string)$this->request->input('description', ''));
+        $startDate   = (string)$this->request->input('start_date', '');
+        $endDate     = trim((string)$this->request->input('end_date', ''));
+        if ($title === '') {
+            $this->response->error('El título de la campaña es obligatorio.', 422);
+            return;
+        }
+        if (($err = $this->validateCampaignFields($title, $description, $startDate, $endDate)) !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
+
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $campaign = $this->campaignModel->findLocked($id, true);
+            if (!$campaign) {
+                $db->rollBack();
+                $this->response->error('La campaña de inventario no existe.', 404);
+                return;
+            }
+            if ($campaign['status'] !== InventoryCampaign::STATUS_OPEN) {
+                $db->rollBack();
+                $this->response->error('La campaña está cerrada: es información histórica y no puede modificarse.', 422);
+                return;
+            }
+            // Model::update registra en audit_logs el estado anterior y el nuevo
+            $this->campaignModel->update($id, [
+                'title'       => $title,
+                'description' => $description,
+                'start_date'  => $startDate,
+                'end_date'    => $endDate !== '' ? $endDate : null,
+            ]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            error_log('InventoryController::updateCampaign: ' . $e->getMessage());
+            $this->response->error('No se pudo actualizar la campaña.');
+            return;
+        }
+        $this->response->success('Campaña actualizada correctamente.', ['campaign' => $this->campaignModel->find($id)]);
+    }
+
+    /**
+     * API AJAX · Fase 4: cerrar una campaña (antes no existía: auditoría §18.1).
+     * - Sólo una campaña abierta. Registra quién y cuándo (closed_by, closed_at); si no tenía fecha de fin, se fija hoy.
+     * - Si quedan bienes pendientes NO se cierra en silencio: responde 409 con el detalle y exige confirm_pending=1.
+     * - Transacción con bloqueo exclusivo de la campaña: espera a las verificaciones en curso y, una vez cerrada,
+     *   ninguna verificación, anulación ni edición normal la modifica.
+     * - Guarda en la auditoría las cifras de la campaña al momento del cierre.
+     */
+    public function ajaxCloseCampaign(array $params)
+    {
+        $this->authorize('INVENTORY_CREATE');
+        $id = (int)($params['id'] ?? 0);
+        $confirmPending = (string)$this->request->input('confirm_pending', '0') === '1';
+
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $campaign = $this->campaignModel->findLocked($id, true);
+            if (!$campaign) {
+                $db->rollBack();
+                $this->response->error('La campaña de inventario no existe.', 404);
+                return;
+            }
+            if ($campaign['status'] !== InventoryCampaign::STATUS_OPEN) {
+                $db->rollBack();
+                $this->response->error('La campaña ya está cerrada.', 422);
+                return;
+            }
+            $stats = $this->campaignModel->getCampaignStats($id);
+            if ($stats['pending_count'] > 0 && !$confirmPending) {
+                $db->rollBack();
+                $this->response->json([
+                    'success' => false,
+                    'message' => "Quedan {$stats['pending_count']} de {$stats['total_assets']} bienes sin verificar. "
+                               . 'Si cierra la campaña, figurarán como pendientes en forma definitiva. Confirme para cerrar.',
+                    'data'    => ['requires_confirmation' => true, 'stats' => $stats],
+                ], 409);
+                return;
+            }
+            $upd = $db->prepare("
+                UPDATE `inventory_campaigns`
+                SET `status` = 'CLOSED', `closed_at` = NOW(), `closed_by` = :uid, `end_date` = COALESCE(`end_date`, CURDATE())
+                WHERE `id` = :id AND `status` = 'OPEN'
+            ");
+            $upd->execute(['uid' => (int)Session::get('user_id'), 'id' => $id]);
+            if ($upd->rowCount() !== 1) {
+                throw new \RuntimeException('el UPDATE de cierre no afectó a la campaña');
+            }
+            $this->logAudit('CLOSE_CAMPAIGN', 'inventory_campaigns', $id, [
+                'mensaje' => "Campaña {$campaign['year']} cerrada", 'campaign_id' => $id, 'year' => (int)$campaign['year'],
+                'pendientes_confirmados' => $stats['pending_count'] > 0, 'cifras_al_cierre' => $stats,
+            ]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            error_log('InventoryController::closeCampaign: ' . $e->getMessage());
+            $this->response->error('No se pudo cerrar la campaña. No se realizó ningún cambio.');
+            return;
+        }
+        $this->response->success("Campaña {$campaign['year']} cerrada. Queda como información histórica de sólo consulta.", [
+            'campaign' => $this->campaignModel->find($id),
+            'stats'    => $stats,
+        ]);
     }
 
     /**
@@ -202,14 +349,22 @@ class InventoryController extends Controller
             if (preg_match('/(?:detalle|bienes|ficha)\/([0-9]+)/i', $query, $matches)) {
                 $asset = $this->assetModel->findWithRelations((int)$matches[1]);
             } else {
-                // Buscar por custom_code exacto o serie
-                $stmt = Database::getConnection()->prepare("
-                    SELECT id FROM assets 
-                    WHERE (custom_code = :q1 OR serial_number = :q2) AND deleted_at IS NULL 
-                    LIMIT 1
-                ");
-                $stmt->execute(['q1' => $query, 'q2' => $query]);
+                // Código patrimonial exacto (único). Fase 4: la serie exacta sólo si identifica a UN bien; antes
+                // "LIMIT 1" elegía uno cualquiera cuando la serie estaba repetida (hay 2 series duplicadas, Fase 2).
+                $db = Database::getConnection();
+                $stmt = $db->prepare("SELECT id FROM assets WHERE custom_code = :q AND deleted_at IS NULL");
+                $stmt->execute(['q' => $query]);
                 $foundId = $stmt->fetchColumn();
+                if (!$foundId) {
+                    $stmt = $db->prepare("SELECT id FROM assets WHERE serial_number = :q AND deleted_at IS NULL LIMIT 2");
+                    $stmt->execute(['q' => $query]);
+                    $bySerial = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+                    if (count($bySerial) > 1) {
+                        $this->response->success('La serie corresponde a varios bienes', ['multiple' => true, 'count' => count($bySerial), 'query' => $query]);
+                        return;
+                    }
+                    $foundId = $bySerial[0] ?? false;
+                }
 
                 if ($foundId) {
                     $asset = $this->assetModel->findWithRelations((int)$foundId);
@@ -262,7 +417,8 @@ class InventoryController extends Controller
         QrService::ensureQr($asset);
 
         // Verificación en la campaña actual si existe
-        $currentVerification = $campaignId ? $this->verificationModel->getByCampaignAndAsset($campaignId, (int)$asset['id']) : null;
+        $campaign = $campaignId ? $this->campaignModel->find($campaignId) : null;
+        $currentVerification = $campaign ? $this->verificationModel->getByCampaignAndAsset($campaignId, (int)$asset['id']) : null;
 
         // Historial multianual de inventarios previos
         $history = $this->verificationModel->getHistoryByAsset((int)$asset['id']);
@@ -271,7 +427,12 @@ class InventoryController extends Controller
             'multiple'             => false,
             'asset'                => $asset,
             'current_verification' => $currentVerification,
-            'history'              => $history
+            'history'              => $history,
+            // Fase 4: estado de la campaña (la interfaz bloquea la constatación si está cerrada), ficha de
+            // concurrencia de la verificación vista y versiones anteriores (reemplazadas/anuladas) en esta campaña
+            'campaign'             => $campaign ? ['id' => (int)$campaign['id'], 'year' => (int)$campaign['year'], 'status' => $campaign['status']] : null,
+            'verification_token'   => \App\Models\InventoryVerification::token($currentVerification),
+            'campaign_history'     => $campaign ? $this->verificationModel->getCampaignHistory($campaignId, (int)$asset['id']) : [],
         ]);
     }
 
@@ -383,7 +544,7 @@ class InventoryController extends Controller
 
         $asset = $this->assetModel->find($assetId);
         if (!$asset) {
-            $this->response->error('El bien patrimonial no existe.');
+            $this->response->error('El bien patrimonial no existe o fue dado de baja.', 404);
             return;
         }
         // §3.2: sólo se registra en una campaña existente y abierta
@@ -445,12 +606,39 @@ class InventoryController extends Controller
             'observations'   => $observations
         ];
 
+        // Fase 4 · Concurrencia: la interfaz envía la ficha (id|verified_at) de la verificación que mostró al usuario
+        // ('' si el bien estaba pendiente). Si otra persona verificó el bien entretanto, se responde 409 en vez de pisar
+        // su resultado sin aviso. Sin el parámetro (clientes antiguos) se mantiene el comportamiento anterior.
+        $expectedToken = $this->request->input('verification_token');
+
         $userId = (int)Session::get('user_id');
         $db = Database::getConnection();
         $db->beginTransaction();
+        $conflict = null;
         try {
-            $success = $this->verificationModel->verify($campaignId, $assetId, $data, $userId);
-            // Un bien FALTANTE no se encontró: no se modifica su estado, custodio ni ubicación en el padrón
+            // Fase 4: la campaña se relee con bloqueo compartido: si alguien la cierra en paralelo, el cierre espera
+            // a esta verificación o ésta ve la campaña ya cerrada (nunca una verificación nueva en una campaña cerrada)
+            $campaign = $this->campaignModel->findLocked($campaignId, false);
+            if (!$campaign || $campaign['status'] !== InventoryCampaign::STATUS_OPEN) {
+                throw new \DomainException('La campaña de inventario no existe o está cerrada.');
+            }
+            $existing = $this->verificationModel->findForUpdate($campaignId, $assetId);
+            if ($expectedToken !== null && (string)$expectedToken !== \App\Models\InventoryVerification::token($existing)) {
+                $conflict = $existing;
+                throw new \DomainException('conflicto');
+            }
+            $verificationId = $this->verificationModel->verify($campaignId, $assetId, $data, $userId, $existing);
+            $success = $verificationId > 0;
+            $this->logAudit('VERIFY_ASSET', 'inventory_verifications', $verificationId, [
+                'mensaje'      => "Bien {$asset['custom_code']} inventariado en campaña {$campaignId}",
+                'campaign_id'  => $campaignId, 'asset_id' => $assetId, 'custom_code' => $asset['custom_code'],
+                'resultado'    => ['found' => $found, 'asset_status' => $assetStatus, 'office_id' => $data['office_id'],
+                                   'responsible_id' => $data['responsible_id'], 'observations' => $observations],
+                'reemplaza_a'  => $existing ? array_intersect_key($existing, array_flip(['found', 'asset_status', 'office_id', 'responsible_id', 'observations', 'verified_by', 'verified_at'])) : null,
+            ]);
+            // Un bien FALTANTE no se encontró: no se modifica su estado, custodio ni ubicación en el padrón.
+            // Un bien ENCONTRADO actualiza su condición física, oficina, custodio y foto constatados, con movimientos
+            // y auditoría (comportamiento vigente desde §3.2; no cambia su estado patrimonial ni lo da de baja).
             if ($success && $found === 1) {
                 // Actualizar datos del bien (estado de conservación, oficina, responsable y foto constatados en campo)
                 $updAsset = [
@@ -471,6 +659,20 @@ class InventoryController extends Controller
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollBack();
+            if ($newPhotoPath) {   // Fase 4: la foto de campo no queda huérfana si la verificación no se guardó
+                @unlink(PUBLIC_DIR . '/assets/uploads/' . basename($newPhotoPath));
+            }
+            if ($conflict !== null || ($e instanceof \PDOException && (int)($e->errorInfo[1] ?? 0) === 1062)) {
+                $who = $conflict['verified_by'] ?? null;
+                $name = $who ? (string)Database::getConnection()->query('SELECT full_name FROM users WHERE id = ' . (int)$who)->fetchColumn() : '';
+                $this->response->error('Otro usuario' . ($name !== '' ? " ({$name})" : '') . ' registró una verificación de este bien mientras usted lo revisaba'
+                    . (!empty($conflict['verified_at']) ? " ({$conflict['verified_at']})" : '') . '. Vuelva a buscar el bien para ver el resultado vigente antes de modificarlo.', 409);
+                return;
+            }
+            if ($e instanceof \DomainException) {
+                $this->response->error($e->getMessage(), 422);
+                return;
+            }
             error_log('InventoryController::ajaxVerify: ' . $e->getMessage());
             $success = false;
         }
@@ -486,9 +688,6 @@ class InventoryController extends Controller
             $campaignYear = $campaign['year'] ?? date('Y');
             $labelUrl = BASE_URL . "/bienes/etiqueta/{$assetId}?print=true&year={$campaignYear}";
 
-            // Log de auditoría
-            $this->logAudit('VERIFY_ASSET', 'inventory_verifications', $assetId, "Bien {$asset['custom_code']} inventariado en campaña {$campaignId}");
-
             // Devolver estadísticas actualizadas y enlace para impresión térmica
             $stats = $this->campaignModel->getCampaignStats($campaignId);
 
@@ -503,37 +702,65 @@ class InventoryController extends Controller
     }
 
     /**
-     * API AJAX: Revertir verificación (volver a estado Pendiente)
+     * API AJAX: Revertir verificación (volver a estado Pendiente).
+     * Fase 4: es una ANULACIÓN trazable. La verificación pasa al historial (inventory_verification_history, ANULADA,
+     * con usuario, fecha y motivo opcional) y el bien vuelve a Pendiente; antes era un DELETE sin rastro.
+     * Permiso INVENTORY_DELETE ("Revertir verificaciones de inventario"); antes la ruta exigía INVENTORY_EDIT.
+     * No deshace los cambios que la constatación hizo en el bien (custodio, oficina, condición): eso requiere una
+     * regla de negocio no definida y se documenta como pendiente.
      */
     public function ajaxRevert()
     {
-        if (!$this->checkPermission('INVENTORY_EDIT') && !$this->checkPermission('INVENTORY_DELETE')) {
-            $this->response->error('No cuenta con permisos para revertir la verificación física.', 403);
-            return;
-        }
+        $this->authorize('INVENTORY_DELETE');
 
         $campaignId = (int)$this->request->input('campaign_id');
         $assetId    = (int)$this->request->input('asset_id');
+        $reason     = trim((string)$this->request->input('reason', ''));
 
         if (!$campaignId || !$assetId) {
-            $this->response->error('Parámetros insuficientes.');
+            $this->response->error('Parámetros insuficientes.', 422);
             return;
         }
-        if (!$this->isCampaignOpen($campaignId)) {
-            $this->response->error('La campaña de inventario no existe o está cerrada.', 422);
+        if (mb_strlen($reason) > 255) {
+            $this->response->error('El motivo de la anulación admite hasta 255 caracteres.', 422);
             return;
         }
 
-        $success = $this->verificationModel->revert($campaignId, $assetId);
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $campaign = $this->campaignModel->findLocked($campaignId, false);
+            if (!$campaign || $campaign['status'] !== InventoryCampaign::STATUS_OPEN) {
+                $db->rollBack();
+                $this->response->error('La campaña de inventario no existe o está cerrada.', 422);
+                return;
+            }
+            $annulled = $this->verificationModel->annul($campaignId, $assetId, (int)Session::get('user_id'), $reason !== '' ? $reason : null);
+            if ($annulled === null) {
+                $db->rollBack();
+                $this->response->error('El bien no tiene una verificación vigente en esta campaña.', 404);
+                return;
+            }
+            $this->logAudit('REVERT_VERIFY', 'inventory_verifications', (int)$annulled['id'], [
+                'mensaje'     => "Verificación anulada para bien ID {$assetId} en campaña {$campaignId}",
+                'campaign_id' => $campaignId, 'asset_id' => $assetId, 'motivo' => $reason !== '' ? $reason : null,
+                'anulada'     => array_intersect_key($annulled, array_flip(['found', 'asset_status', 'office_id', 'responsible_id', 'observations', 'verified_by', 'verified_at'])),
+            ]);
+            $db->commit();
+            $success = true;
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            error_log('InventoryController::ajaxRevert: ' . $e->getMessage());
+            $success = false;
+        }
 
         if ($success) {
-            $this->logAudit('REVERT_VERIFY', 'inventory_verifications', $assetId, "Verificación revertida para bien ID {$assetId} en campaña {$campaignId}");
             $stats = $this->campaignModel->getCampaignStats($campaignId);
-            $this->response->success('Se ha restablecido el bien a estado Pendiente.', [
+            $this->response->success('Verificación anulada: el bien vuelve a estado Pendiente. La verificación anterior queda en el historial.', [
                 'stats' => $stats
             ]);
         } else {
-            $this->response->error('No se pudo revertir la verificación.');
+            $this->response->error('No se pudo revertir la verificación. No se realizó ningún cambio.');
         }
     }
 
@@ -570,12 +797,14 @@ class InventoryController extends Controller
                 'search'              => trim($search)
             ];
 
-            $totalRecords = (int)Database::getConnection()->query("SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL")->fetchColumn();
+            // Fase 4: total = universo de ESTA campaña (vigentes + verificados en ella), igual que las estadísticas
+            $totalRecords = $this->verificationModel->countAssetsByCampaign($campaignId, []);
             $filteredRecords = $this->verificationModel->countAssetsByCampaign($campaignId, $filters);
             $assets = $this->verificationModel->getAssetsByCampaign($campaignId, $filters, $length, $start);
 
             $campaign = $campaignId > 0 ? $this->campaignModel->find($campaignId) : null;
             $campaignYear = $campaign['year'] ?? date('Y');
+            $campaignClosed = ($campaign['status'] ?? '') === InventoryCampaign::STATUS_CLOSED;
 
         $data = [];
         foreach ($assets as $a) {
@@ -614,17 +843,14 @@ class InventoryController extends Controller
                     <a href="' . $thermalUrl . '" target="_blank" class="btn btn-sm btn-outline-dark rounded-2 py-1 px-2" title="Imprimir Etiqueta Térmica (1x1)">
                         <i class="fa-solid fa-print"></i>
                     </a>
-                    <button type="button" class="btn btn-sm ' . ($isVerified ? 'btn-success' : 'btn-primary') . ' rounded-2 py-1 px-2 btn-quick-verify" 
-                            data-id="' . $a['id'] . '" 
+                    <button type="button" class="btn btn-sm ' . ($campaignClosed ? 'btn-outline-secondary' : ($isVerified ? 'btn-success' : 'btn-primary')) . ' rounded-2 py-1 px-2 btn-quick-verify"
+                            data-id="' . $a['id'] . '"
                             data-code="' . htmlspecialchars($a['custom_code']) . '"
-                            title="' . ($isVerified ? 'Ver/Editar Verificación' : 'Constatar / Inventariar') . '">
-                        <i class="fa-solid ' . ($isVerified ? 'fa-check-double' : 'fa-clipboard-check') . '"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-2 py-1 px-2 btn-detail-asset" data-id="' . $a['id'] . '" title="Ver Ficha Técnica">
-                        <i class="fa-solid fa-eye"></i>
+                            title="' . ($campaignClosed ? 'Ver resultado (campaña cerrada)' : ($isVerified ? 'Ver/Editar Verificación' : 'Constatar / Inventariar')) . '">
+                        <i class="fa-solid ' . ($campaignClosed ? 'fa-eye' : ($isVerified ? 'fa-check-double' : 'fa-clipboard-check')) . '"></i>
                     </button>
                 </div>
-            ';
+            ';   // Fase 4: se quitó el botón "Ver Ficha Técnica" (.btn-detail-asset), que no tenía manejador en esta vista
 
             $data[] = [
                 'custom_code'     => '<span class="font-monospace fw-bold text-primary fs-7">' . htmlspecialchars($a['custom_code']) . '</span>',
@@ -692,7 +918,11 @@ class InventoryController extends Controller
         }
     }
 
-    private function logAudit(string $action, string $table, int $recordId, string $details): void
+    /**
+     * Auditoría del módulo. Fase 4: el detalle es estructurado (campaña, bien, resultado, valores anteriores) y se
+     * llama dentro de la transacción de la operación: si no se puede auditar, se revierte la operación completa.
+     */
+    private function logAudit(string $action, string $table, int $recordId, string|array $details): void
     {
         try {
             $db = Database::getConnection();
@@ -708,11 +938,11 @@ class InventoryController extends Controller
                 'ip'        => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
                 'ua'        => substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown', 0, 255),
                 // audit_logs.details tiene CHECK (json_valid(details)): debe enviarse JSON
-                'details'   => json_encode(['mensaje' => $details], JSON_UNESCAPED_UNICODE)
+                'details'   => json_encode(is_array($details) ? $details : ['mensaje' => $details], JSON_UNESCAPED_UNICODE)
             ]);
         } catch (\Exception $e) {
-            // Evitar que un fallo en auditoría interrumpa el proceso principal, pero dejar rastro
-            // (sin el mensaje de la excepción, que podría incluir datos del registro)
+            // Se deja rastro (sin el mensaje de la excepción, que podría incluir datos del registro) y se propaga:
+            // la operación que la llamó hace rollback (Fase 4: no hay operaciones de inventario sin auditoría)
             error_log(sprintf(
                 '[Inventario] No se pudo registrar auditoría: accion=%s tabla=%s id=%d usuario=%s codigo=%s',
                 $action,
@@ -721,6 +951,7 @@ class InventoryController extends Controller
                 (string)Session::get('user_id'),
                 (string)$e->getCode()
             ));
+            throw $e;
         }
     }
 }

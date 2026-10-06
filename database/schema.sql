@@ -284,14 +284,52 @@ CREATE TABLE `inventory_campaigns` (
   `start_date` date NOT NULL,
   `end_date` date DEFAULT NULL,
   `status` enum('OPEN','CLOSED') NOT NULL DEFAULT 'OPEN',
+  `closed_at` datetime DEFAULT NULL,
+  `closed_by` int(10) unsigned DEFAULT NULL,
   `created_by` int(10) unsigned DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `year` (`year`),
   KEY `idx_created_by` (`created_by`),
+  KEY `idx_closed_by` (`closed_by`),
+  CONSTRAINT `fk_campaigns_closed_by` FOREIGN KEY (`closed_by`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_campaigns_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `inventory_verification_history`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `inventory_verification_history` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `verification_id` int(11) NOT NULL COMMENT 'id que tenía la verificación (puede ya no existir si fue anulada)',
+  `campaign_id` int(11) NOT NULL,
+  `asset_id` int(10) unsigned NOT NULL,
+  `found` tinyint(1) NOT NULL,
+  `asset_status` enum('Bueno','Regular','Malo','Chatarra') NOT NULL,
+  `office_id` int(10) unsigned DEFAULT NULL,
+  `responsible_id` int(10) unsigned DEFAULT NULL,
+  `observations` text DEFAULT NULL,
+  `verified_by` int(10) unsigned DEFAULT NULL,
+  `verified_at` datetime DEFAULT NULL,
+  `action` enum('REEMPLAZADA','ANULADA') NOT NULL COMMENT 'REEMPLAZADA: se registró una nueva constatación; ANULADA: se revirtió a Pendiente',
+  `reason` varchar(255) DEFAULT NULL,
+  `changed_by` int(10) unsigned DEFAULT NULL,
+  `changed_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_hist_campaign_asset` (`campaign_id`,`asset_id`),
+  KEY `idx_hist_asset` (`asset_id`),
+  KEY `idx_hist_office` (`office_id`),
+  KEY `idx_hist_responsible` (`responsible_id`),
+  KEY `idx_hist_verified_by` (`verified_by`),
+  KEY `idx_hist_changed_by` (`changed_by`),
+  CONSTRAINT `fk_hist_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`),
+  CONSTRAINT `fk_hist_campaign` FOREIGN KEY (`campaign_id`) REFERENCES `inventory_campaigns` (`id`),
+  CONSTRAINT `fk_hist_changed_by` FOREIGN KEY (`changed_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_hist_office` FOREIGN KEY (`office_id`) REFERENCES `offices` (`id`),
+  CONSTRAINT `fk_hist_responsible` FOREIGN KEY (`responsible_id`) REFERENCES `responsibles` (`id`),
+  CONSTRAINT `fk_hist_verified_by` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Fase 4: versiones anteriores de verificaciones reemplazadas o anuladas (no se borran)';
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `inventory_verifications`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

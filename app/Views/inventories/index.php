@@ -1,6 +1,9 @@
 <?php
 // Vista de Toma de Inventario Físico Anual
 $activeYear = $activeCampaign ? $activeCampaign['year'] : date('Y');
+// Fase 4: campaña cerrada = histórica (sólo consulta). $invPerms lo calcula el controlador (el servidor revalida cada acción).
+$campaignClosed = $activeCampaign && ($activeCampaign['status'] ?? '') === 'CLOSED';
+$invPerms = $invPerms ?? ['manage' => false, 'verify' => false, 'annul' => false];
 ?>
 
 <style>
@@ -115,12 +118,42 @@ $activeYear = $activeCampaign ? $activeCampaign['year'] : date('Y');
                 <?php endif; ?>
             </select>
             
-            <button type="button" class="btn btn-sm btn-outline-primary rounded-2 text-nowrap" data-bs-toggle="modal" data-bs-target="#newCampaignModal" title="Aperturar nuevo año de inventario">
-                <i class="fa-solid fa-plus me-1"></i> Nuevo Año
-            </button>
+            <?php if ($activeCampaign): ?>
+                <!-- Fase 4: estado de la campaña activa -->
+                <span class="badge rounded-pill <?= $campaignClosed ? 'bg-secondary' : 'bg-success' ?> text-nowrap" id="badgeCampaignStatus">
+                    <i class="fa-solid <?= $campaignClosed ? 'fa-lock' : 'fa-circle-play' ?> me-1"></i><?= $campaignClosed ? 'Cerrada' : 'En ejecución' ?>
+                </span>
+            <?php endif; ?>
+            <?php if (!empty($invPerms['manage'])): ?>
+                <?php if ($activeCampaign && !$campaignClosed): ?>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-2 text-nowrap" id="btnEditCampaign" title="Editar título, descripción y fechas de la campaña">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-2 text-nowrap" id="btnCloseCampaign" title="Cerrar la campaña (queda como histórica)">
+                        <i class="fa-solid fa-lock me-1"></i> Cerrar
+                    </button>
+                <?php endif; ?>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-2 text-nowrap" data-bs-toggle="modal" data-bs-target="#newCampaignModal" title="Aperturar nuevo año de inventario">
+                    <i class="fa-solid fa-plus me-1"></i> Nuevo Año
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 </div>
+
+<?php if ($campaignClosed): ?>
+<!-- Fase 4: campaña histórica (sólo consulta) -->
+<div class="alert alert-secondary d-flex align-items-center gap-2 py-2 mb-3" id="alertCampaignClosed">
+    <i class="fa-solid fa-lock"></i>
+    <div class="small">
+        <strong>Campaña <?= (int)$activeYear ?> cerrada</strong>
+        <?php if (!empty($activeCampaign['closed_at'])): ?>
+            el <?= htmlspecialchars(date('d/m/Y H:i', strtotime($activeCampaign['closed_at']))) ?><?= !empty($closedByName) ? ' por ' . htmlspecialchars($closedByName) : '' ?>.
+        <?php endif; ?>
+        Es información histórica: puede consultar sus resultados, pero no registrar, modificar ni anular verificaciones.
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- ==========================================================================
    MÉTRICAS KPI Y PROGRESO DE LA CAMPAÑA ACTIVA
@@ -173,6 +206,19 @@ $activeYear = $activeCampaign ? $activeCampaign['year'] : date('Y');
             <span class="text-danger fs-8">Bienes observados en campo</span>
         </div>
     </div>
+</div>
+
+<!-- Fase 4: detalle del avance de la campaña (encontrados, condición física constatada y observaciones) -->
+<div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-4 mt-n2" id="kpiDetailRow">
+    <div class="progress flex-grow-1" style="height: 6px; min-width: 160px;" title="Avance de la campaña">
+        <div class="progress-bar bg-success" id="kpiProgressBar" role="progressbar" style="width: <?= (float)$stats['progress_pct'] ?>%"></div>
+    </div>
+    <span>Encontrados: <strong id="kpiFoundCount"><?= number_format($stats['found_count']) ?></strong></span>
+    <span>· Bueno <strong id="kpiCondBueno"><?= (int)$stats['status_bueno'] ?></strong></span>
+    <span>· Regular <strong id="kpiCondRegular"><?= (int)$stats['status_regular'] ?></strong></span>
+    <span>· Malo <strong id="kpiCondMalo"><?= (int)$stats['status_malo'] ?></strong></span>
+    <span>· Chatarra <strong id="kpiCondChatarra"><?= (int)$stats['status_chatarra'] ?></strong></span>
+    <span>· Con observaciones <strong id="kpiWithObs"><?= (int)($stats['with_observations'] ?? 0) ?></strong></span>
 </div>
 
 <!-- ==========================================================================
@@ -605,6 +651,11 @@ $activeYear = $activeCampaign ? $activeCampaign['year'] : date('Y');
                         <label for="campaignStartDate" class="form-label small fw-bold text-secondary">Fecha de Inicio</label>
                         <input type="date" class="form-control rounded-3" id="campaignStartDate" name="start_date" value="<?= date('Y-m-d') ?>" required>
                     </div>
+                    <div class="mb-3">
+                        <label for="campaignEndDate" class="form-label small fw-bold text-secondary">Fecha de Fin prevista (opcional)</label>
+                        <input type="date" class="form-control rounded-3" id="campaignEndDate" name="end_date">
+                        <div class="form-text">Si se deja vacía, al cerrar la campaña se registra la fecha del cierre.</div>
+                    </div>
                     <div class="mb-2">
                         <label for="campaignDescription" class="form-label small fw-bold text-secondary">Observaciones / Directiva</label>
                         <textarea class="form-control rounded-3" id="campaignDescription" name="description" rows="2" placeholder="Ej. Según Resolución de Comisión de Toma de Inventario"></textarea>
@@ -751,6 +802,11 @@ $activeYear = $activeCampaign ? $activeCampaign['year'] : date('Y');
 document.addEventListener("DOMContentLoaded", function() {
     let activeCampaignId = <?= $activeCampaign ? (int)$activeCampaign['id'] : 0 ?>;
     let activeYear = '<?= $activeYear ?>';
+    // Fase 4: datos de la campaña activa, si está cerrada (sólo consulta) y qué puede hacer el usuario (el servidor revalida)
+    const activeCampaign = <?= json_encode($activeCampaign ? array_intersect_key($activeCampaign, array_flip(['id', 'year', 'title', 'description', 'start_date', 'end_date', 'status'])) : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const campaignClosed = <?= $campaignClosed ? 'true' : 'false' ?>;
+    const invPerms = <?= json_encode($invPerms) ?>;
+    let currentVerificationToken = null;   // ficha de concurrencia de la verificación mostrada (id|verified_at)
     let currentFilterStatus = '';
     let html5QrCode = null;
 
@@ -762,6 +818,16 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 1. Inicializar DataTable de Inventario
+    // Fase 4: un error del servidor se muestra con un aviso propio (antes, la alerta genérica de DataTables)
+    $.fn.dataTable.ext.errMode = 'none';
+    $('#inventoryTable').on('error.dt', function(e, settings, techNote, message) {
+        console.error('DataTables:', message);
+        Swal.fire({ titleText: 'Padrón no disponible', text: 'No se pudieron cargar los datos del padrón. Intente nuevamente.', icon: 'error' });
+    }).on('xhr.dt', function(e, settings, json) {
+        if (json && json.error) {
+            Swal.fire({ titleText: 'Padrón no disponible', text: json.error, icon: 'error' });
+        }
+    });
     const inventoryTable = $('#inventoryTable').DataTable({
         processing: true,
         serverSide: true,
@@ -840,11 +906,98 @@ document.addEventListener("DOMContentLoaded", function() {
                     Swal.fire({ titleText: 'Error', text: res.message, icon: 'error' });
                 }
             },
-            error: function() {
+            error: function(xhr) {
                 hideLoader();
-                Swal.fire({ titleText: 'Error', text: 'No se pudo cambiar la campaña activa.', icon: 'error' });
+                Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'No se pudo cambiar la campaña activa.', icon: 'error' });
             }
         });
+    });
+
+    // 3.1 Fase 4 · Editar campaña abierta (título, descripción y fechas; el año no se edita)
+    $('#btnEditCampaign').on('click', function() {
+        const c = activeCampaign;
+        Swal.fire({
+            title: `Editar campaña ${c.year}`,
+            html: `<div class="text-start small">
+                     <label class="form-label fw-semibold mb-1">Título</label>
+                     <input id="swEditTitle" class="form-control form-control-sm mb-2" maxlength="150" value="${esc(c.title || '')}">
+                     <label class="form-label fw-semibold mb-1">Descripción</label>
+                     <textarea id="swEditDesc" class="form-control form-control-sm mb-2" rows="2">${esc(c.description || '')}</textarea>
+                     <div class="row g-2">
+                       <div class="col"><label class="form-label fw-semibold mb-1">Inicio</label><input id="swEditStart" type="date" class="form-control form-control-sm" value="${esc(c.start_date || '')}"></div>
+                       <div class="col"><label class="form-label fw-semibold mb-1">Fin (opcional)</label><input id="swEditEnd" type="date" class="form-control form-control-sm" value="${esc(c.end_date || '')}"></div>
+                     </div>
+                   </div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Guardar cambios',
+            cancelButtonText: 'Cancelar',
+            preConfirm: () => ({
+                title: document.getElementById('swEditTitle').value,
+                description: document.getElementById('swEditDesc').value,
+                start_date: document.getElementById('swEditStart').value,
+                end_date: document.getElementById('swEditEnd').value,
+            })
+        }).then(result => {
+            if (!result.isConfirmed) return;
+            showLoader('Guardando campaña...');
+            $.ajax({
+                url: `<?= BASE_URL ?>/api/inventario/campana/actualizar/${c.id}`,
+                type: 'POST',
+                data: Object.assign({ csrf_token: '<?= $csrf_token ?>' }, result.value),
+                dataType: 'json',
+                success: function(res) {
+                    hideLoader();
+                    Swal.fire({ titleText: 'Campaña actualizada', text: res.message, icon: 'success' }).then(() => location.reload());
+                },
+                error: function(xhr) {
+                    hideLoader();
+                    Swal.fire({ titleText: 'No se pudo guardar', text: xhr.responseJSON?.message || 'Error al actualizar la campaña.', icon: 'error' });
+                }
+            });
+        });
+    });
+
+    // 3.2 Fase 4 · Cerrar campaña. Si quedan pendientes, el servidor responde 409 y se pide una confirmación explícita.
+    function closeCampaign(confirmPending) {
+        showLoader('Cerrando campaña...');
+        $.ajax({
+            url: `<?= BASE_URL ?>/api/inventario/campana/cerrar/${activeCampaignId}`,
+            type: 'POST',
+            data: { csrf_token: '<?= $csrf_token ?>', confirm_pending: confirmPending ? 1 : 0 },
+            dataType: 'json',
+            success: function(res) {
+                hideLoader();
+                Swal.fire({ titleText: 'Campaña cerrada', text: res.message, icon: 'success' }).then(() => location.reload());
+            },
+            error: function(xhr) {
+                hideLoader();
+                const r = xhr.responseJSON || {};
+                if (xhr.status === 409 && r.data?.requires_confirmation) {
+                    Swal.fire({
+                        title: 'Quedan bienes pendientes',
+                        text: r.message,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Cerrar de todas formas',
+                        cancelButtonText: 'Seguir inventariando',
+                        confirmButtonColor: '#dc3545'
+                    }).then(c => { if (c.isConfirmed) closeCampaign(true); });
+                    return;
+                }
+                Swal.fire({ titleText: 'No se pudo cerrar', text: r.message || 'Error al cerrar la campaña.', icon: 'error' });
+            }
+        });
+    }
+    $('#btnCloseCampaign').on('click', function() {
+        Swal.fire({
+            title: `¿Cerrar la campaña ${activeYear}?`,
+            text: 'Una campaña cerrada queda como información histórica: ya no admite verificaciones, anulaciones ni cambios.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, cerrar campaña',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#dc3545'
+        }).then(r => { if (r.isConfirmed) closeCampaign(false); });
     });
 
     // 3. Crear Nueva Campaña / Año
@@ -874,10 +1027,13 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 4. Búsqueda por Escáner, Código o Selección Directa
+    let searchInFlight = false;   // Fase 4: un lector USB que repite Enter no dispara búsquedas en paralelo
     function searchAsset(query, assetId = null) {
         if (!assetId && (!query || !query.trim())) return;
+        if (searchInFlight) return;
         query = query ? query.trim() : '';
 
+        searchInFlight = true;
         showLoader('Buscando bien patrimonial...');
         const params = { campaign_id: activeCampaignId };
         if (assetId) {
@@ -918,12 +1074,14 @@ document.addEventListener("DOMContentLoaded", function() {
             },
             error: function(xhr) {
                 hideLoader();
-                if (assetId) {
+                // Fase 4: sólo un 404 ofrece el catálogo; otros errores (403 sin permiso, 500) muestran el mensaje del servidor
+                if (assetId || xhr.status !== 404) {
                     Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'No se pudo cargar el bien seleccionado.', icon: 'error' });
                 } else {
                     promptCatalogSearch(query);
                 }
-            }
+            },
+            complete: function() { searchInFlight = false; }
         });
     }
 
@@ -1072,6 +1230,23 @@ document.addEventListener("DOMContentLoaded", function() {
             $('#btnSubmitVerify').html('<i class="fa-solid fa-check-circle me-2"></i> Confirmar como Inventariado ' + activeYear);
         }
 
+        // Fase 4: ficha de concurrencia (si otro usuario verifica el bien entretanto, el servidor responde 409)
+        currentVerificationToken = data.verification_token ?? '';
+        // Fase 4: versiones anteriores de esta verificación en la campaña (reemplazadas o anuladas, no se borran)
+        const prev = data.campaign_history || [];
+        $('#verifyPrevVersions').remove();
+        if (prev.length > 0) {
+            const last = prev[0];
+            $('#alreadyVerifiedAlert').after($('<div id="verifyPrevVersions" class="small text-muted mb-3"></div>').text(
+                `Historial en esta campaña: ${prev.length} versión(es) anterior(es). Última: ${last.action === 'ANULADA' ? 'anulada' : 'reemplazada'} `
+                + `el ${fmtDateTime(last.changed_at)} por ${last.changed_by_name || 'usuario'}${last.reason ? ' (motivo: ' + last.reason + ')' : ''}.`));
+        }
+        // Fase 4: campaña cerrada o sin permiso → sólo consulta (el servidor también lo rechaza)
+        const readOnly = campaignClosed || (data.campaign && data.campaign.status !== 'OPEN') || !invPerms.verify;
+        $('#formVerifyAsset').find('input, select, textarea, button[type="submit"]').not('#verifyAssetId, #verifyCampaignId').prop('disabled', readOnly);
+        $('#btnSubmitVerify').toggleClass('d-none', readOnly);
+        $('#btnRevertScan').toggleClass('d-none', readOnly || !invPerms.annul);
+
         // Historial de años anteriores
         const historyContainer = $('#scanHistoryList');
         historyContainer.empty();
@@ -1171,13 +1346,20 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 6. Enviar Verificación Física y Confirmar Inventario
+    let verifySubmitting = false;   // Fase 4: evita el doble envío (doble clic o Enter repetido)
     $('#formVerifyAsset').on('submit', function(e) {
         e.preventDefault();
+        if (verifySubmitting || campaignClosed) return;
+        verifySubmitting = true;
+        $('#btnSubmitVerify').prop('disabled', true);
         showLoader('Registrando inventario y generando QR...');
 
         const formEl = this;
         const formData = new FormData(formEl);
         formData.append('csrf_token', '<?= $csrf_token ?>');
+        if (currentVerificationToken !== null) {
+            formData.append('verification_token', currentVerificationToken);   // Fase 4: control de concurrencia
+        }
 
         $.ajax({
             url: `<?= BASE_URL ?>/api/inventario/verificar`,
@@ -1240,7 +1422,18 @@ document.addEventListener("DOMContentLoaded", function() {
             },
             error: function(xhr) {
                 hideLoader();
+                if (xhr.status === 409) {
+                    // Fase 4: otro usuario verificó el bien entretanto; se recarga la tarjeta con el resultado vigente
+                    const id = $('#verifyAssetId').val();
+                    Swal.fire({ titleText: 'Verificación modificada por otro usuario', text: xhr.responseJSON?.message, icon: 'warning' })
+                        .then(() => { if (id) searchAsset(null, id); });
+                    return;
+                }
                 Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'Error al guardar verificación.', icon: 'error' });
+            },
+            complete: function() {
+                verifySubmitting = false;
+                $('#btnSubmitVerify').prop('disabled', false);
             }
         });
     });
@@ -1252,7 +1445,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
         Swal.fire({
             title: '¿Revertir verificación?',
-            text: `El bien patrimonial volverá al estado 'Pendiente' en el inventario ${activeYear}.`,
+            text: `El bien volverá a 'Pendiente' en el inventario ${activeYear}. La verificación actual se conserva en el historial como anulada.`,
+            input: 'text',
+            inputPlaceholder: 'Motivo de la anulación (opcional)',
+            inputAttributes: { maxlength: 255 },
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc3545',
@@ -1267,20 +1463,21 @@ document.addEventListener("DOMContentLoaded", function() {
                     type: 'POST',
                     data: { 
                         csrf_token: '<?= $csrf_token ?>',
-                        campaign_id: activeCampaignId, 
-                        asset_id: assetId 
+                        campaign_id: activeCampaignId,
+                        asset_id: assetId,
+                        reason: result.value || ''
                     },
                     dataType: 'json',
                     success: function(res) {
                         hideLoader();
                         if (res.success) {
-                            Swal.fire({ titleText: 'Revertido', text: res.message, icon: 'success' });
                             if (res.data?.stats) {
                                 updateKpis(res.data.stats);
                             }
                             inventoryTable.ajax.reload(null, false);
-                            // Recargar tarjeta del bien reflejando estado Pendiente
-                            searchAsset(null, assetId);
+                            // Fase 4: primero se muestra el resultado y después se recarga la tarjeta (antes el cargador lo tapaba)
+                            Swal.fire({ titleText: 'Verificación anulada', text: res.message, icon: 'success' })
+                                .then(() => searchAsset(null, assetId));
                         } else {
                             Swal.fire({ titleText: 'Error', text: res.message, icon: 'error' });
                         }
@@ -1308,9 +1505,17 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     // 9. Escaneo con Cámara Interactiva (html5-qrcode)
+    // Fase 4: una sola instancia del modal (antes se creaba una por clic), sin arranques dobles de la cámara,
+    // sin procesar dos veces la misma lectura y sin reemplazar el contenedor del lector al fallar
+    let cameraStarting = false;
+    let qrHandled = false;
     $('#btnStartCameraScan').on('click', function() {
-        const cameraModal = new bootstrap.Modal(document.getElementById('cameraScanModal'));
+        const cameraModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('cameraScanModal'));
         cameraModal.show();
+        if (cameraStarting || (html5QrCode && html5QrCode.isScanning)) return;
+        cameraStarting = true;
+        qrHandled = false;
+        $('#qr-reader-error').remove();
 
         setTimeout(() => {
             if (!html5QrCode) {
@@ -1320,8 +1525,9 @@ document.addEventListener("DOMContentLoaded", function() {
                 { facingMode: "environment" },
                 { fps: 10, qrbox: { width: 250, height: 250 } },
                 (decodedText) => {
-                    // Detener cámara al detectar
-                    html5QrCode.stop().then(() => {
+                    if (qrHandled) return;   // lecturas encoladas antes de detener la cámara
+                    qrHandled = true;
+                    html5QrCode.stop().catch(e => console.error(e)).finally(() => {
                         cameraModal.hide();
                         $('#scanInput').val(decodedText);
                         searchAsset(decodedText);
@@ -1332,12 +1538,12 @@ document.addEventListener("DOMContentLoaded", function() {
                 }
             ).catch(err => {
                 console.error("Error al acceder a la cámara:", err);
-                $('#qr-reader').html('<div class="alert alert-warning p-2 small">No se pudo inicializar la cámara. Verifique los permisos de cámara en su navegador o que use HTTPS.</div>');
-            });
+                $('#qr-reader').after('<div id="qr-reader-error" class="alert alert-warning p-2 small mt-2">No se pudo inicializar la cámara. Verifique los permisos de cámara en su navegador o que use HTTPS. También puede usar el lector USB o la búsqueda manual.</div>');
+            }).finally(() => { cameraStarting = false; });
         }, 400);
     });
 
-    $('#btnCloseCameraScan, #cameraScanModal').on('hidden.bs.modal', function() {
+    $('#cameraScanModal').on('hidden.bs.modal', function() {
         if (html5QrCode && html5QrCode.isScanning) {
             html5QrCode.stop().catch(e => console.error(e));
         }
@@ -1476,10 +1682,10 @@ document.addEventListener("DOMContentLoaded", function() {
                     $('#catalogEmptyState').removeClass('d-none');
                 }
             },
-            error: function() {
+            error: function(xhr) {
                 $('#catalogLoadingIndicator').addClass('d-none');
                 $('#catalogEmptyState').removeClass('d-none');
-                $('#catalogResultsCount').text('Error al cargar');
+                $('#catalogResultsCount').text(xhr.responseJSON?.message || 'Error al cargar');   // Fase 4
             }
         });
     }
@@ -1520,16 +1726,8 @@ document.addEventListener("DOMContentLoaded", function() {
         $('html, body').animate({ scrollTop: $('#scanResultContainer').offset().top - 80 }, 300);
     });
 
-    // Botón Constatar / Verificar desde el Padrón General (Pestaña 2)
-    $(document).on('click', '.btn-quick-verify', function() {
-        const assetId = $(this).data('id');
-        const tabEl = document.querySelector('#tab-scan-btn');
-        if (tabEl) {
-            bootstrap.Tab.getOrCreateInstance(tabEl).show();
-        }
-        searchAsset(null, assetId);
-        $('html, body').animate({ scrollTop: $('#scanResultContainer').offset().top - 80 }, 300);
-    });
+    // Fase 4: aquí había un segundo manejador de .btn-quick-verify (un clic hacía dos búsquedas); queda sólo el de la sección 8
+
 
     // Reajustar columnas del DataTable al cambiar a la pestaña de Padrón
     $('button[data-bs-toggle="pill"]').on('shown.bs.tab', function(e) {
@@ -1569,6 +1767,15 @@ document.addEventListener("DOMContentLoaded", function() {
         $('#kpiPendingCount').text(Number(stats.pending_count).toLocaleString());
         $('#kpiMissingCount').text(Number(stats.missing_count).toLocaleString());
         $('#kpiProgressPct').text(`${stats.progress_pct}% completado`);
+        // Fase 4: barra de avance, encontrados, condición física, observaciones y contador del padrón
+        $('#kpiProgressBar').css('width', `${stats.progress_pct}%`);
+        $('#kpiFoundCount').text(Number(stats.found_count ?? 0).toLocaleString());
+        $('#kpiCondBueno').text(stats.status_bueno ?? 0);
+        $('#kpiCondRegular').text(stats.status_regular ?? 0);
+        $('#kpiCondMalo').text(stats.status_malo ?? 0);
+        $('#kpiCondChatarra').text(stats.status_chatarra ?? 0);
+        $('#kpiWithObs').text(stats.with_observations ?? 0);
+        $('#badgePadronCount').text(`${Number(stats.total_assets).toLocaleString()} bienes`);
     }
 
     function fmtDate(dt) {

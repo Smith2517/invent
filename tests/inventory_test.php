@@ -32,6 +32,7 @@ $otherOffice = (int)$one('SELECT id FROM offices WHERE id <> :o AND deleted_at I
 $otherResp = (int)$one('SELECT id FROM responsibles WHERE id <> :r AND deleted_at IS NULL ORDER BY id LIMIT 1', ['r' => $asset0['responsible_id']]);
 $maxMov = (int)$one('SELECT COALESCE(MAX(id), 0) FROM movements');
 $maxVer = (int)$one('SELECT COALESCE(MAX(id), 0) FROM inventory_verifications');
+$maxHist = (int)$one('SELECT COALESCE(MAX(id), 0) FROM inventory_verification_history');   // Fase 4
 $verBefore = $pdo->query("SELECT * FROM inventory_verifications WHERE asset_id = {$assetId}")->fetchAll(PDO::FETCH_ASSOC);
 $openId = (int)$one("SELECT id FROM inventory_campaigns WHERE status = 'OPEN' ORDER BY id LIMIT 1");
 check('precondición: hay una campaña abierta en la copia', $openId > 0);
@@ -117,6 +118,7 @@ try {
     check('§3.2 length=10 → 10 filas', is_array($j['data'] ?? null) && count($j['data']) === 10);
 } finally {
     $pdo->exec("DELETE FROM movements WHERE id > {$maxMov}");
+    $pdo->exec("DELETE FROM inventory_verification_history WHERE id > {$maxHist}");   // Fase 4: versiones creadas por esta prueba
     $pdo->exec("DELETE FROM inventory_verifications WHERE id > {$maxVer} OR asset_id = {$assetId}");
     $ins = $pdo->prepare('INSERT INTO inventory_verifications (' . implode(',', array_map(fn($k) => "`{$k}`", array_keys($verBefore[0] ?? ['id' => 0]))) . ') VALUES (' . implode(',', array_map(fn($k) => ":{$k}", array_keys($verBefore[0] ?? ['id' => 0]))) . ')');
     foreach ($verBefore as $v) {
