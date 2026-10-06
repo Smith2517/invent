@@ -123,6 +123,32 @@ class Validator
     }
 
     /**
+     * Fase 3 · Código de texto que debe existir en su catálogo (los bienes guardan códigos, no ids, para cuentas,
+     * centros de costo, clases SUNASS y causales de baja). Vacío = sin valor (válido). Exige no dado de baja y status=1.
+     */
+    public static function code(string $table, ?string $value, string $label, string $column = 'code'): ?string
+    {
+        if (!preg_match('/^[a-z_]+$/', $table) || !preg_match('/^[a-z_0-9]+$/', $column)) {
+            throw new \InvalidArgumentException('Tabla o columna no válida');
+        }
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $db = Database::getConnection();
+        $cols = $db->query("SHOW COLUMNS FROM `{$table}`")->fetchAll(\PDO::FETCH_COLUMN);
+        $where = "`{$column}` = :v";
+        if (in_array('deleted_at', $cols, true)) {
+            $where .= ' AND `deleted_at` IS NULL';
+        }
+        if (in_array('status', $cols, true)) {
+            $where .= ' AND `status` = 1';
+        }
+        $st = $db->prepare("SELECT COUNT(*) FROM `{$table}` WHERE {$where}");
+        $st->execute(['v' => $value]);
+        return (int)$st->fetchColumn() > 0 ? null : "El código '{$value}' de {$label} no existe o no está activo en el catálogo.";
+    }
+
+    /**
      * Documento del responsable. El campo `responsibles.dni` contiene DNI peruanos y también códigos internos
      * (p.ej. "C036"): se exige alfanumérico sin espacios y, si es sólo numérico, exactamente 8 dígitos (DNI).
      */

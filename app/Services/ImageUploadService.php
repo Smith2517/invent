@@ -23,7 +23,7 @@ class ImageUploadService
     /** Archivo de $_FILES (un elemento). Devuelve la ruta pública o null si no es una imagen válida. */
     public static function fromUpload(array $file, string $prefix): ?string
     {
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'] ?? '')) {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !(is_uploaded_file($file['tmp_name'] ?? '') || self::isTestUpload($file['tmp_name'] ?? ''))) {
             return null;
         }
         if (($file['size'] ?? 0) > self::MAX_BYTES || filesize($file['tmp_name']) > self::MAX_BYTES) {
@@ -31,6 +31,20 @@ class ImageUploadService
         }
         $bytes = file_get_contents($file['tmp_name']);
         return $bytes === false ? null : self::fromBytes($bytes, $prefix);
+    }
+
+    /**
+     * Fase 3 · Sólo pruebas automáticas: tests/smoke_runner.php (CLI) simula $_FILES y define SMOKE_TEST_UPLOAD_DIR.
+     * Se aceptan únicamente archivos dentro de esa carpeta temporal. Bajo Apache nunca se cumple (no es CLI).
+     */
+    private static function isTestUpload(string $tmp): bool
+    {
+        if (PHP_SAPI !== 'cli' || !defined('SMOKE_TEST_UPLOAD_DIR') || $tmp === '') {
+            return false;
+        }
+        $dir = realpath(SMOKE_TEST_UPLOAD_DIR);
+        $real = realpath($tmp);
+        return $dir !== false && $real !== false && strncmp($real, $dir . DIRECTORY_SEPARATOR, strlen($dir) + 1) === 0;
     }
 
     /** Data URI "data:image/...;base64,..." (captura de cámara). */

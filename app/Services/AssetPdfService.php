@@ -18,7 +18,7 @@ class AssetPdfService extends \FPDF
         if ($this->PageNo() == 1) {
             // CABECERA PÁGINA 1
             if (!empty($this->logoPath) && file_exists($this->logoPath)) {
-                $this->Image($this->logoPath, 12, 10, 24, 15);
+                $this->safeImage($this->logoPath, 12, 10, 24, 15);
             }
 
             // Título Institucional
@@ -46,8 +46,8 @@ class AssetPdfService extends \FPDF
             $qrBoxX = 168;
             $qrBoxY = 8;
             $qrSize = 25;
-            if (!empty($this->qrPath) && file_exists($this->qrPath)) {
-                $this->Image($this->qrPath, $qrBoxX + 2, $qrBoxY, $qrSize, $qrSize);
+            if (!empty($this->qrPath) && $this->safeImage($this->qrPath, $qrBoxX + 2, $qrBoxY, $qrSize, $qrSize)) {
+                // QR dibujado (Fase 3: safeImage)
             } else {
                 $this->Rect($qrBoxX + 2, $qrBoxY, $qrSize, $qrSize);
                 $this->SetXY($qrBoxX + 2, $qrBoxY + 10);
@@ -70,7 +70,7 @@ class AssetPdfService extends \FPDF
         } else {
             // CABECERA PÁGINA 2
             if (!empty($this->logoPath) && file_exists($this->logoPath)) {
-                $this->Image($this->logoPath, 12, 8, 16, 10);
+                $this->safeImage($this->logoPath, 12, 8, 16, 10);
             }
             $this->SetXY(30, 9);
             $this->SetFont('Arial', 'B', 8.5);
@@ -129,6 +129,174 @@ class AssetPdfService extends \FPDF
             }
         }
         return mb_convert_encoding($str, 'Windows-1252', 'UTF-8');
+    }
+
+    /** Fase 3 · Tamaño mínimo de fuente al ajustar textos largos a su celda */
+    private const MIN_FONT = 5;
+    /** Archivos temporales (imágenes convertidas para FPDF) que se borran al terminar */
+    private array $tempFiles = [];
+
+    /**
+     * Fase 3 · Las celdas de ancho fijo de FPDF no recortan el texto: uno largo se dibujaba encima de la celda vecina.
+     * Si el texto no cabe se reduce la fuente (hasta MIN_FONT) y, si aún no cabe, se recorta con "...".
+     * Las llamadas internas de MultiCell ya llegan con líneas que caben, así que no se ven afectadas.
+     */
+    public function Cell($w, $h = 0, $txt = '', $border = 0, $ln = 0, $align = '', $fill = false, $link = '')
+    {
+        $txt = (string)$txt;
+        $size = $this->FontSizePt;
+        $max = $w - 2 * $this->cMargin;
+        if ($w > 0 && $txt !== '' && $this->GetStringWidth($txt) > $max) {
+            while ($this->FontSizePt > self::MIN_FONT && $this->GetStringWidth($txt) > $max) {
+                $this->SetFontSize(max(self::MIN_FONT, $this->FontSizePt - 0.5));
+            }
+            if ($this->GetStringWidth($txt) > $max) {
+                while ($txt !== '' && $this->GetStringWidth($txt . '...') > $max) {
+                    $txt = substr($txt, 0, -1);   // texto ya en Windows-1252: 1 byte por carácter
+                }
+                $txt = rtrim($txt) . '...';
+            }
+        }
+        parent::Cell($w, $h, $txt, $border, $ln, $align, $fill, $link);
+        if ($this->FontSizePt != $size) {
+            $this->SetFontSize($size);
+        }
+    }
+
+    /**
+     * Fase 3 · Texto en un bloque de hasta $maxLines líneas de alto $lineH (una sola línea usa $singleH).
+     * Reduce la fuente hasta que quepa; si ni así cabe, la última línea se recorta con "...".
+     * Deja el cursor en la x inicial, debajo del bloque reservado (alto fijo: no empuja al resto del diseño).
+     */
+    public function fitBlock(float $w, float $lineH, string $txt, int $maxLines, ?float $singleH = null): void
+    {
+        $x0 = $this->GetX();
+        $y0 = $this->GetY();
+        $singleH = $singleH ?? $lineH;
+        $size = $this->FontSizePt;
+        $max = $w - 2 * $this->cMargin;
+        $lines = [$txt];
+        for ($s = $size; $s >= self::MIN_FONT; $s -= 0.5) {
+            $this->SetFontSize($s);
+            if ($this->GetStringWidth($txt) <= $max) {
+                $lines = [$txt];
+                break;
+            }
+            $lines = $this->wrapText($txt, $max);
+            if (count($lines) <= $maxLines && $s * 0.3528 <= $lineH * 1.05) {
+                break;
+            }
+        }
+        if (count($lines) > $maxLines) {
+            $rest = implode(' ', array_slice($lines, $maxLines - 1));
+            $lines = array_merge(array_slice($lines, 0, $maxLines - 1), [$rest]);   // Cell() recorta la última
+        }
+        if (count($lines) === 1) {
+            $this->Cell($w, $singleH, $lines[0], 0, 2);
+        } else {
+            foreach ($lines as $line) {
+                $this->SetX($x0);
+                $this->Cell($w, $lineH, $line, 0, 2);
+            }
+        }
+        $this->SetFontSize($size);
+        $this->SetXY($x0, $y0 + max($singleH, $lineH * $maxLines));
+    }
+
+    /** Parte un texto en líneas que caben en $max (corta palabras más largas que una línea) */
+    private function wrapText(string $txt, float $max): array
+    {
+        $lines = [];
+        $cur = '';
+        foreach (preg_split('/\s+/', trim($txt)) as $word) {
+            while ($this->GetStringWidth($word) > $max && strlen($word) > 1) {
+                $cut = strlen($word) - 1;
+                while ($cut > 1 && $this->GetStringWidth(substr($word, 0, $cut)) > $max) {
+                    $cut--;
+                }
+                if ($cur !== '') {
+                    $lines[] = $cur;
+                    $cur = '';
+                }
+                $lines[] = substr($word, 0, $cut);
+                $word = substr($word, $cut);
+            }
+            $try = $cur === '' ? $word : "{$cur} {$word}";
+            if ($this->GetStringWidth($try) <= $max) {
+                $cur = $try;
+            } else {
+                $lines[] = $cur;
+                $cur = $word;
+            }
+        }
+        if ($cur !== '') {
+            $lines[] = $cur;
+        }
+        return $lines ?: [''];
+    }
+
+    /**
+     * Fase 3 · Inserta una imagen sin romper el PDF. FPDF sólo admite JPEG, PNG (no entrelazado, 8 bits) y GIF:
+     * las fotos WebP que acepta la carga (ImageUploadService) o un PNG no soportado se convierten con GD a un JPEG
+     * temporal sobre fondo blanco. Devuelve false si el archivo no existe o no es una imagen legible.
+     */
+    public function safeImage(string $file, float $x, float $y, float $w, float $h): bool
+    {
+        if ($file === '' || !is_file($file)) {
+            return false;
+        }
+        $info = @getimagesize($file);
+        if (!$info) {
+            return false;
+        }
+        if (in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) {
+            try {
+                $this->Image($file, $x, $y, $w, $h, $info[2] === IMAGETYPE_JPEG ? 'JPG' : 'PNG');
+                return true;
+            } catch (\Throwable $e) {
+                // p.ej. PNG entrelazado o de 16 bits: se intenta la conversión
+            }
+        }
+        $src = @imagecreatefromstring((string)file_get_contents($file));
+        if ($src === false) {
+            return false;
+        }
+        $canvas = imagecreatetruecolor(imagesx($src), imagesy($src));
+        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+        imagecopy($canvas, $src, 0, 0, 0, 0, imagesx($src), imagesy($src));
+        $base = tempnam(sys_get_temp_dir(), 'pdfimg');
+        $tmp = $base . '.jpg';
+        $ok = imagejpeg($canvas, $tmp, 85);
+        imagedestroy($src);
+        imagedestroy($canvas);
+        $this->tempFiles[] = $base;   // archivo vacío creado por tempnam()
+        if (!$ok) {
+            return false;
+        }
+        $this->tempFiles[] = $tmp;
+        try {
+            $this->Image($tmp, $x, $y, $w, $h, 'JPG');
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Fase 3 · Fecha d/m/Y; vacía, '0000-00-00' o no válida → '-' (antes salía 30/11/-0001) */
+    public static function fmtDate(?string $date): string
+    {
+        if ($date === null || $date === '' || strncmp($date, '0000-00-00', 10) === 0) {
+            return '-';
+        }
+        $d = \DateTime::createFromFormat('!Y-m-d', substr($date, 0, 10));
+        return ($d && $d->format('Y-m-d') === substr($date, 0, 10)) ? $d->format('d/m/Y') : '-';   // 2026-02-30 no se desborda a marzo
+    }
+
+    public function __destruct()
+    {
+        foreach ($this->tempFiles as $f) {
+            @unlink($f);
+        }
     }
 
     public function drawSectionTitle(string $title, int $y = 0)
@@ -205,7 +373,7 @@ class AssetPdfService extends \FPDF
         $this->Cell(28, 5, $this->c("Tipo de Activo:"), 0, 0);
         $this->SetFont('Arial', 'B', 8);
         $this->SetTextColor(15, 23, 42);
-        $this->Cell(96, 5, $this->c($asset['type']), 0, 1);
+        $this->fitBlock(96, 2.5, $this->c($asset['type']), 2, 5);   // Fase 3: hasta 2 líneas sin invadir la fila siguiente
 
         // Fila 3: Grupo Genérico
         $this->SetX(14);
@@ -272,8 +440,9 @@ class AssetPdfService extends \FPDF
             $photoPath = PUBLIC_DIR . $cleanedPhoto;
         }
 
-        if (!empty($photoPath) && file_exists($photoPath)) {
-            $this->Image($photoPath, $photoBoxX + 1.5, $ySec1 + 1.5, $photoBoxW - 3, $photoBoxH - 3);
+        // Fase 3: las fotos WebP (aceptadas por la carga) hacían fallar el PDF; safeImage las convierte
+        if (!empty($photoPath) && $this->safeImage($photoPath, $photoBoxX + 1.5, $ySec1 + 1.5, $photoBoxW - 3, $photoBoxH - 3)) {
+            // foto dibujada
         } else {
             $this->SetXY($photoBoxX, $ySec1 + 18);
             $this->SetFont('Arial', 'I', 7.5);
@@ -332,7 +501,7 @@ class AssetPdfService extends \FPDF
         $this->SetFont('Arial', '', 7.2);
         $this->SetTextColor(30, 41, 59);
         $charTxt = !empty($asset['characteristics']) ? $asset['characteristics'] : 'Ninguna característica particular registrada.';
-        $this->MultiCell(182, 3.8, $this->c($charTxt), 0, 'L');
+        $this->fitBlock(182, 3.8, $this->c($charTxt), 2);   // Fase 3: antes un texto largo se montaba sobre "Observaciones"
 
         // Observaciones
         $this->SetXY(14, $ySec2 + 22.5);
@@ -344,7 +513,7 @@ class AssetPdfService extends \FPDF
         $this->SetFont('Arial', '', 7.2);
         $this->SetTextColor(30, 41, 59);
         $obsTxt = !empty($asset['observations']) ? $asset['observations'] : 'Ninguna observación registrada.';
-        $this->MultiCell(182, 3.8, $this->c($obsTxt), 0, 'L');
+        $this->fitBlock(182, 3.8, $this->c($obsTxt), 3);    // Fase 3: antes un texto largo invadía la sección 3
 
         // ---------------------------------------------------------------------
         // 3. ASIGNACIÓN INSTITUCIONAL, CUSTODIA Y UBICACIÓN
@@ -606,7 +775,7 @@ class AssetPdfService extends \FPDF
         $this->Cell(28, 4.5, $this->c("Última F. Deprec.:"), 0, 0);
         $this->SetFont('Arial', '', 7.5);
         $this->SetTextColor(15, 23, 42);
-        $lastDepDate = !empty($asset['last_depreciation_date']) ? date('d/m/Y', strtotime($asset['last_depreciation_date'])) : '-';
+        $lastDepDate = self::fmtDate($asset['last_depreciation_date'] ?? null);
         $this->Cell(34, 4.5, $this->c($lastDepDate), 0, 1);
 
         // ---------------------------------------------------------------------
@@ -627,7 +796,7 @@ class AssetPdfService extends \FPDF
         $this->Cell(24, 4.5, $this->c("Fecha Ingreso:"), 0, 0);
         $this->SetFont('Arial', '', 7.5);
         $this->SetTextColor(15, 23, 42);
-        $entryDate = !empty($asset['entry_date']) ? date('d/m/Y', strtotime($asset['entry_date'])) : '-';
+        $entryDate = self::fmtDate($asset['entry_date'] ?? null);
         $this->Cell(36, 4.5, $this->c($entryDate), 0, 0);
 
         $this->SetFont('Arial', 'B', 7.5);
@@ -635,7 +804,7 @@ class AssetPdfService extends \FPDF
         $this->Cell(24, 4.5, $this->c("Fecha Alta:"), 0, 0);
         $this->SetFont('Arial', '', 7.5);
         $this->SetTextColor(15, 23, 42);
-        $acqDate = !empty($asset['acquisition_date']) ? date('d/m/Y', strtotime($asset['acquisition_date'])) : '-';
+        $acqDate = self::fmtDate($asset['acquisition_date'] ?? null);
         $this->Cell(36, 4.5, $this->c($acqDate), 0, 0);
 
         $this->SetFont('Arial', 'B', 7.5);
@@ -643,7 +812,7 @@ class AssetPdfService extends \FPDF
         $this->Cell(28, 4.5, $this->c("Fecha Entrega:"), 0, 0);
         $this->SetFont('Arial', '', 7.5);
         $this->SetTextColor(15, 23, 42);
-        $delDate = !empty($asset['delivery_date']) ? date('d/m/Y', strtotime($asset['delivery_date'])) : '-';
+        $delDate = self::fmtDate($asset['delivery_date'] ?? null);
         $this->Cell(34, 4.5, $this->c($delDate), 0, 1);
 
         // Fila 2: Documentos de ingreso
@@ -697,7 +866,7 @@ class AssetPdfService extends \FPDF
         // ---------------------------------------------------------------------
         // 8. SITUACIÓN PATRIMONIAL / INFORMACIÓN DE BAJA
         // ---------------------------------------------------------------------
-        $isDischarged = !empty($asset['discharge_date']) || !empty($asset['discharge_reason']);
+        $isDischarged = self::fmtDate($asset['discharge_date'] ?? null) !== '-' || !empty($asset['discharge_reason']);
 
         if ($isDischarged) {
             $this->SetY(147);
@@ -719,7 +888,7 @@ class AssetPdfService extends \FPDF
             $this->Cell(24, 4.5, $this->c("Fecha de Baja:"), 0, 0);
             $this->SetFont('Arial', 'B', 7.5);
             $this->SetTextColor(15, 23, 42);
-            $disDate = !empty($asset['discharge_date']) ? date('d/m/Y', strtotime($asset['discharge_date'])) : '-';
+            $disDate = self::fmtDate($asset['discharge_date'] ?? null);
             $this->Cell(40, 4.5, $this->c($disDate), 0, 0);
 
             $this->SetFont('Arial', 'B', 7.5);
@@ -727,7 +896,9 @@ class AssetPdfService extends \FPDF
             $this->Cell(28, 4.5, $this->c("Motivo / Causal:"), 0, 0);
             $this->SetFont('Arial', '', 7.5);
             $this->SetTextColor(15, 23, 42);
-            $disReason = (!empty($asset['discharge_reason']) ? "[" . $asset['discharge_reason'] . "] " : "") . ($asset['discharge_reason_name'] ?? '');
+            // Fase 3: si la causal se guardó por nombre, no repetirla ("[ROBO] ROBO")
+            $drName = (string)($asset['discharge_reason_name'] ?? '');
+            $disReason = (!empty($asset['discharge_reason']) ? "[" . $asset['discharge_reason'] . "] " : "") . ($drName !== (string)($asset['discharge_reason'] ?? '') ? $drName : '');
             $this->Cell(90, 4.5, $this->c($disReason), 0, 1);
 
             $this->SetX(14);
@@ -743,7 +914,7 @@ class AssetPdfService extends \FPDF
             $this->Cell(28, 4.5, $this->c("Obs. de Baja:"), 0, 0);
             $this->SetFont('Arial', '', 7.5);
             $this->SetTextColor(15, 23, 42);
-            $this->Cell(90, 4.5, $this->c($asset['discharge_observations'] ?? '-'), 0, 1);
+            $this->fitBlock(90, 3.2, $this->c($asset['discharge_observations'] ?? '-'), 4, 4.5);   // Fase 3: texto largo en hasta 4 líneas dentro del recuadro
         } else {
             $this->drawSectionTitle("8. SITUACIÓN PATRIMONIAL ACTUAL", 147);
             $ySec8 = 153;

@@ -774,18 +774,22 @@
 
                             <div class="col-12 mt-2 border-top pt-3">
                                 <div class="form-check form-check-inline">
+                                    <input type="hidden" name="is_insured" value="0"><!-- Fase 3: desmarcado se envía 0; si falta, el servidor conserva el valor -->
                                     <input class="form-check-input" type="checkbox" id="is_insured" name="is_insured" value="1">
                                     <label class="form-check-label small" for="is_insured">Asegurado (SGR_ACT)</label>
                                 </div>
                                 <div class="form-check form-check-inline">
+                                    <input type="hidden" name="is_revalued" value="0"><!-- Fase 3: desmarcado se envía 0; si falta, el servidor conserva el valor -->
                                     <input class="form-check-input" type="checkbox" id="is_revalued" name="is_revalued" value="1">
                                     <label class="form-check-label small" for="is_revalued">Revaluado</label>
                                 </div>
                                 <div class="form-check form-check-inline">
+                                    <input type="hidden" name="is_in_progress" value="0"><!-- Fase 3: desmarcado se envía 0; si falta, el servidor conserva el valor -->
                                     <input class="form-check-input" type="checkbox" id="is_in_progress" name="is_in_progress" value="1">
                                     <label class="form-check-label small" for="is_in_progress">Activo en curso</label>
                                 </div>
                                 <div class="form-check form-check-inline">
+                                    <input type="hidden" name="is_excluded_abc" value="0"><!-- Fase 3: desmarcado se envía 0; si falta, el servidor conserva el valor -->
                                     <input class="form-check-input" type="checkbox" id="is_excluded_abc" name="is_excluded_abc" value="1">
                                     <label class="form-check-label small" for="is_excluded_abc">Excluido ABC</label>
                                 </div>
@@ -1481,108 +1485,9 @@
             assetModal.show();
         });
 
-        // Evento Editar Bien
+        // Evento Editar Bien (Fase 3: reutiliza openEditAssetModal; antes el mismo código estaba duplicado)
         $(document).on('click', '.btn-edit-asset', function() {
-            const assetId = $(this).data('id');
-            document.getElementById('assetModalLabel').innerHTML = '<i class="fa-solid fa-pen-to-square text-primary me-2"></i> Editar Bien Patrimonial';
-            assetForm.reset();
-            
-            showLoader('Cargando información del bien...');
-            
-            // Cargar datos por AJAX
-            $.ajax({
-                url: `<?= BASE_URL ?>/api/bienes/detalle/${assetId}`,
-                type: 'GET',
-                dataType: 'json',
-                success: function(response) {
-                    hideLoader();
-                    if (response.success) {
-                        const asset = response.data;
-                        
-                        document.getElementById('custom_code').value = asset.custom_code;
-                        document.getElementById('type').value = asset.type;
-                        document.getElementById('brand').value = asset.brand || '';
-                        document.getElementById('model').value = asset.model || '';
-                        document.getElementById('serial_number').value = asset.serial_number || '';
-                        document.getElementById('asset_status').value = asset.asset_status;
-                        document.getElementById('entry_date').value = asset.entry_date;
-                        document.getElementById('acquisition_date').value = asset.acquisition_date || '';
-                        document.getElementById('delivery_date').value = asset.delivery_date || '';
-                        document.getElementById('useful_life').value = asset.useful_life || 0;
-                        document.getElementById('responsible_id').value = asset.responsible_id || '';
-                        const respFullName = ((asset.responsible_names || '') + (asset.responsible_surnames ? ' ' + asset.responsible_surnames : '')).trim();
-                        document.getElementById('responsible_name_display').value = respFullName || (asset.responsible_id ? `Responsable #${asset.responsible_id}` : '');
-                        document.getElementById('office_id').value = asset.office_id;
-                        document.getElementById('location_id').value = asset.location_id;
-                        document.getElementById('funding_source_id').value = asset.funding_source_id;
-                        document.getElementById('characteristics').value = asset.characteristics || '';
-                        document.getElementById('observations').value = asset.observations || '';
-                        // Nuevos campos contables y atributos extendidos
-                        document.getElementById('previous_code').value = asset.previous_code || '';
-                        document.getElementById('correlative').value = asset.correlative || '';
-                        document.getElementById('accounting_class').value = asset.accounting_class || '';
-                        document.getElementById('cost_center_code').value = asset.cost_center_code || '';
-                        document.getElementById('cost_center_desc').value = asset.cost_center_desc || '';
-                        document.getElementById('asset_account').value = asset.asset_account || '';
-                        document.getElementById('asset_account_desc').value = asset.asset_account_desc || '';
-                        document.getElementById('historical_cost').value = asset.historical_cost || '0.00';
-                        document.getElementById('improvements').value = asset.improvements || '0.00';
-                        document.getElementById('book_value').value = asset.book_value || '0.00';
-                        document.getElementById('residual_value').value = asset.residual_value || '0.00';
-                        
-                        document.getElementById('depreciation_account_39').value = asset.depreciation_account_39 || '';
-                        document.getElementById('depreciation_account_68').value = asset.depreciation_account_68 || '';
-                        document.getElementById('depreciation_percentage').value = asset.depreciation_percentage || '0.00';
-                        document.getElementById('accumulated_depreciation_prior').value = asset.accumulated_depreciation_prior || '0.00';
-                        document.getElementById('last_depreciation_date').value = asset.last_depreciation_date || '';
-                        document.getElementById('current_depreciation').value = asset.current_depreciation || '0.00';
-                        document.getElementById('net_value').value = asset.net_value || '0.00';
-                        document.getElementById('depreciation_cost_center').value = asset.depreciation_cost_center || '';
-                        
-                        document.getElementById('sunass_class').value = asset.sunass_class || '';
-                        document.getElementById('sunass_class_desc').value = asset.sunass_class_desc || '';
-                        document.getElementById('service_type').value = asset.service_type || '';
-                        document.getElementById('origin_modality').value = asset.origin_modality || '';
-                        document.getElementById('regulatory_type').value = asset.regulatory_type || '';
-                        document.getElementById('snt_type_code').value = asset.snt_type_code || '';
-                        
-                        document.getElementById('entry_type').value = asset.entry_type || '';
-                        document.getElementById('entry_document').value = asset.entry_document || '';
-                        document.getElementById('entry_document_number').value = asset.entry_document_number || '';
-                        document.getElementById('discharge_date').value = asset.discharge_date || '';
-                        document.getElementById('discharge_reason').value = asset.discharge_reason || '';
-                        document.getElementById('discharge_document').value = asset.discharge_document || '';
-                        document.getElementById('discharge_observations').value = asset.discharge_observations || '';
-                        
-                        document.getElementById('is_insured').checked = asset.is_insured == 1;
-                        document.getElementById('is_revalued').checked = asset.is_revalued == 1;
-                        document.getElementById('is_in_progress').checked = asset.is_in_progress == 1;
-                        document.getElementById('is_excluded_abc').checked = asset.is_excluded_abc == 1;
-
-                        
-                        // Cargar grupo y subgrupos
-                        groupSelect.value = asset.group_id;
-                        loadSubgroups(asset.group_id, asset.subgroup_id);
-                        
-                        // Mostrar vista previa foto principal
-                        if (asset.main_photo) {
-                            document.getElementById('current_photo_preview').src = `<?= BASE_URL ?>${asset.main_photo}`;
-                            document.getElementById('current_photo_container').classList.remove('d-none');
-                        } else {
-                            document.getElementById('current_photo_container').classList.add('d-none');
-                        }
-                        
-                        currentActionUrl = `<?= BASE_URL ?>/api/bienes/actualizar/${assetId}`;
-                        assetModal.show();
-                    } else {
-                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
-                    }
-                },
-                error: function() {
-                    hideLoader();
-                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del bien.', icon: 'error' });
-                }
-            });
+            window.openEditAssetModal($(this).data('id'));
         });
 
         // Evento Enviar Formulario (Submit con FormData para soporte de subida de archivos)
@@ -1665,9 +1570,10 @@
                                 Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
-                        error: function() {
+                        error: function(xhr) {
                             hideLoader();
-                            Swal.fire({ titleText: 'Error', text: 'No se pudo completar la solicitud de baja. Verifique sus permisos.', icon: 'error' });
+                            // Fase 3: mostrar el mensaje del servidor (403, 404, error al registrar la baja)
+                            Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'No se pudo completar la solicitud de baja. Verifique sus permisos.', icon: 'error' });
                         }
                     });
                 }
@@ -2024,7 +1930,7 @@
                         document.getElementById('entry_date').value = asset.entry_date;
                         document.getElementById('acquisition_date').value = asset.acquisition_date || '';
                         document.getElementById('delivery_date').value = asset.delivery_date || '';
-                        document.getElementById('useful_life').value = asset.useful_life || 0;
+                        document.getElementById('useful_life').value = asset.useful_life ?? '';
                         document.getElementById('responsible_id').value = asset.responsible_id || '';
                         const respFullName2 = ((asset.responsible_names || '') + (asset.responsible_surnames ? ' ' + asset.responsible_surnames : '')).trim();
                         document.getElementById('responsible_name_display').value = respFullName2 || (asset.responsible_id ? `Responsable #${asset.responsible_id}` : '');
@@ -2041,18 +1947,18 @@
                         document.getElementById('cost_center_desc').value = asset.cost_center_desc || '';
                         document.getElementById('asset_account').value = asset.asset_account || '';
                         document.getElementById('asset_account_desc').value = asset.asset_account_desc || '';
-                        document.getElementById('historical_cost').value = asset.historical_cost || '0.00';
-                        document.getElementById('improvements').value = asset.improvements || '0.00';
-                        document.getElementById('book_value').value = asset.book_value || '0.00';
-                        document.getElementById('residual_value').value = asset.residual_value || '0.00';
+                        document.getElementById('historical_cost').value = asset.historical_cost ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
+                        document.getElementById('improvements').value = asset.improvements ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
+                        document.getElementById('book_value').value = asset.book_value ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
+                        document.getElementById('residual_value').value = asset.residual_value ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
                         
                         document.getElementById('depreciation_account_39').value = asset.depreciation_account_39 || '';
                         document.getElementById('depreciation_account_68').value = asset.depreciation_account_68 || '';
-                        document.getElementById('depreciation_percentage').value = asset.depreciation_percentage || '0.00';
-                        document.getElementById('accumulated_depreciation_prior').value = asset.accumulated_depreciation_prior || '0.00';
+                        document.getElementById('depreciation_percentage').value = asset.depreciation_percentage ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
+                        document.getElementById('accumulated_depreciation_prior').value = asset.accumulated_depreciation_prior ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
                         document.getElementById('last_depreciation_date').value = asset.last_depreciation_date || '';
-                        document.getElementById('current_depreciation').value = asset.current_depreciation || '0.00';
-                        document.getElementById('net_value').value = asset.net_value || '0.00';
+                        document.getElementById('current_depreciation').value = asset.current_depreciation ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
+                        document.getElementById('net_value').value = asset.net_value ?? '';  // Fase 3: vacío se mantiene vacío (antes NULL pasaba a 0.00)
                         document.getElementById('depreciation_cost_center').value = asset.depreciation_cost_center || '';
                         
                         document.getElementById('sunass_class').value = asset.sunass_class || '';
@@ -2066,7 +1972,16 @@
                         document.getElementById('entry_document').value = asset.entry_document || '';
                         document.getElementById('entry_document_number').value = asset.entry_document_number || '';
                         document.getElementById('discharge_date').value = asset.discharge_date || '';
-                        document.getElementById('discharge_reason').value = asset.discharge_reason || '';
+                        // Fase 3: si la causal guardada no está en la lista (dada de baja en el catálogo o valor histórico),
+                        // se agrega como opción; antes el select quedaba en "" y al guardar se borraba la causal
+                        const drSelect = document.getElementById('discharge_reason');
+                        drSelect.querySelectorAll('option[data-historico]').forEach(o => o.remove());
+                        if (asset.discharge_reason && ![...drSelect.options].some(o => o.value === asset.discharge_reason)) {
+                            const opt = new Option(`${asset.discharge_reason} (valor registrado)`, asset.discharge_reason);
+                            opt.dataset.historico = '1';
+                            drSelect.add(opt);
+                        }
+                        drSelect.value = asset.discharge_reason || '';
                         document.getElementById('discharge_document').value = asset.discharge_document || '';
                         document.getElementById('discharge_observations').value = asset.discharge_observations || '';
                         
@@ -2094,9 +2009,10 @@
                         Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
-                error: function() {
+                error: function(xhr) {
                     hideLoader();
-                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del bien.', icon: 'error' });
+                    // Fase 3: mostrar el mensaje del servidor (p.ej. 403 sin permiso, 404 inexistente)
+                    Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'No se pudo cargar la información del bien.', icon: 'error' });
                 }
             });
         };
@@ -2104,7 +2020,7 @@
         let html5QrcodeScanner = null;
 
         $(document).on('click', '.btn-scan-qr', function() {
-            const qrModal = new bootstrap.Modal(document.getElementById('qrScannerModal'));
+            const qrModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('qrScannerModal'));   // Fase 3: antes se creaba una instancia por clic
             qrModal.show();
             
             document.getElementById('qrScannerModal').addEventListener('shown.bs.modal', function onModalShown() {

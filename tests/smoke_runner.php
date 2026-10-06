@@ -41,6 +41,37 @@ if ($query) {
 }
 $_POST = json_decode($postJson, true) ?: [];
 
+// Fase 3 · Archivos simulados: SMOKE_FILES='{"main_photo":{"path":"...","name":"x.jpg"},"photos":[{...}]}'
+// (opcional "error" y "size"). Se copian a una carpeta temporal propia; ImageUploadService sólo acepta, además de
+// is_uploaded_file(), archivos de esa carpeta y sólo en CLI (SMOKE_TEST_UPLOAD_DIR).
+$_FILES = [];
+if (($smokeFiles = getenv('SMOKE_FILES')) !== false && $smokeFiles !== '') {
+    define('SMOKE_TEST_UPLOAD_DIR', sys_get_temp_dir() . '/invent_smoke_uploads_' . getmypid());
+    @mkdir(SMOKE_TEST_UPLOAD_DIR, 0700, true);
+    $one = function (array $spec): array {
+        $tmp = tempnam(SMOKE_TEST_UPLOAD_DIR, 'up');
+        if (!empty($spec['path'])) {
+            copy($spec['path'], $tmp);
+        }
+        return ['name' => $spec['name'] ?? basename($spec['path'] ?? 'archivo'), 'type' => 'application/octet-stream', 'tmp_name' => $tmp,
+                'error' => $spec['error'] ?? UPLOAD_ERR_OK, 'size' => $spec['size'] ?? filesize($tmp)];
+    };
+    foreach (json_decode($smokeFiles, true) ?: [] as $field => $spec) {
+        if (array_is_list($spec)) {
+            $list = array_map($one, $spec);
+            foreach (['name', 'type', 'tmp_name', 'error', 'size'] as $k) {
+                $_FILES[$field][$k] = array_column($list, $k);
+            }
+        } else {
+            $_FILES[$field] = $one($spec);
+        }
+    }
+    register_shutdown_function(function () {
+        array_map('unlink', glob(SMOKE_TEST_UPLOAD_DIR . '/*') ?: []);
+        @rmdir(SMOKE_TEST_UPLOAD_DIR);
+    });
+}
+
 require_once $root . '/app/Config/Config.php';
 
 spl_autoload_register(function ($class) use ($root) {
@@ -117,7 +148,13 @@ if ($userArg !== 'anon') {
 }
 $_SESSION['csrf_token'] = bin2hex(random_bytes(16));
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $_POST['csrf_token'] = $_SESSION['csrf_token'];
+    // Fase 3: SMOKE_CSRF=omitir (sin token) o SMOKE_CSRF=incorrecto (token ajeno) para probar el rechazo
+    $csrfMode = getenv('SMOKE_CSRF');
+    if ($csrfMode === 'incorrecto') {
+        $_POST['csrf_token'] = bin2hex(random_bytes(16));
+    } elseif ($csrfMode !== 'omitir') {
+        $_POST['csrf_token'] = $_SESSION['csrf_token'];
+    }
 }
 
 // Capturar toda la salida (incluidos buffers anidados de la app) y reportar al terminar

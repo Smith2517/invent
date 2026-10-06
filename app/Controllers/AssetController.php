@@ -41,7 +41,7 @@ class AssetController extends Controller
     {
         $this->authorize('ASSET_VIEW');
         
-        $userId = Session::get('user_role_id') !== 1 ? (int)Session::get('user_id') : null;
+        $userId = $this->scopeUserId();
         $groups = $this->groupModel->all();
         $responsibles = $this->responsibleModel->all();
         $offices = $this->officeModel->all();
@@ -123,7 +123,7 @@ class AssetController extends Controller
         ];
         $orderCol = $columnMap[$colIndex] ?? 'custom_code';
 
-        $userId = Session::get('user_role_id') !== 1 ? (int)Session::get('user_id') : null;
+        $userId = $this->scopeUserId();
         $result = $this->assetModel->getDatatable($userId, $start, $length, $searchValue, $orderCol, $orderDir);
 
         $userPermissions = Session::get('user_permissions') ?? [];
@@ -195,7 +195,7 @@ class AssetController extends Controller
             return;
         }
 
-        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+        if (!$this->canAccess($asset)) {
             $this->response->error("No cuenta con permisos para eliminar este bien patrimonial.", 403);
             return;
         }
@@ -245,7 +245,7 @@ class AssetController extends Controller
             return;
         }
 
-        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+        if (!$this->canAccess($asset)) {
             Session::setFlash('error', 'No cuenta con permisos para ver este bien patrimonial.');
             $this->response->redirect('/bienes');
             return;
@@ -275,7 +275,7 @@ class AssetController extends Controller
             return;
         }
 
-        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+        if (!$this->canAccess($asset)) {
             Session::setFlash('error', 'No cuenta con permisos para ver esta etiqueta.');
             $this->response->redirect('/bienes');
             return;
@@ -302,7 +302,7 @@ class AssetController extends Controller
     {
         $this->authorize('ASSET_EXPORT');
 
-        $userId = Session::get('user_role_id') !== 1 ? (int)Session::get('user_id') : null;
+        $userId = $this->scopeUserId();
         $assets = $this->assetModel->allWithRelations($userId);
 
         $fileName = 'inventario_bienes_' . date('Ymd_His') . '.csv';
@@ -327,7 +327,9 @@ class AssetController extends Controller
             'Dep. Ejercicio', 'Valor Neto', 'C.C. Depreciación', 'Clase SUNASS', 'Desc. SUNASS',
             'Tipo Servicio', 'Modalidad Origen', 'Tipo Regulatorio', 'SNT', 'Tipo Ingreso',
             'Doc Ingreso', 'Nro Doc Ingreso', 'Fecha Baja', 'Motivo Baja', 'Doc Baja', 'Asegurado',
-            'Revaluado', 'En Curso', 'Excluido ABC'
+            'Revaluado', 'En Curso', 'Excluido ABC',
+            // Fase 3: columnas agregadas AL FINAL (no se altera la posición de las anteriores)
+            'Fecha Adquisición', 'Fecha Entrega', 'Vida Útil (años)', 'Obs. Baja'
         ], ';');
 
         // Filas de datos
@@ -347,7 +349,7 @@ class AssetController extends Controller
                 $asset['office_name'],
                 $asset['location_name'],
                 $asset['funding_name'],
-                !empty($asset['entry_date']) ? date('d/m/Y', strtotime($asset['entry_date'])) : '',
+                $this->csvDate($asset['entry_date'] ?? null),
                 $asset['cost_center_code'] ?? '',
                 $asset['cost_center_desc'] ?? '',
                 $asset['asset_account'] ?? '',
@@ -361,7 +363,7 @@ class AssetController extends Controller
                 $asset['depreciation_account_68'] ?? '',
                 $asset['depreciation_percentage'] ?? '0.00',
                 $asset['accumulated_depreciation_prior'] ?? '0.00',
-                !empty($asset['last_depreciation_date']) ? date('d/m/Y', strtotime($asset['last_depreciation_date'])) : '',
+                $this->csvDate($asset['last_depreciation_date'] ?? null),
                 $asset['current_depreciation'] ?? '0.00',
                 $asset['net_value'] ?? '0.00',
                 $asset['depreciation_cost_center'] ?? '',
@@ -374,18 +376,32 @@ class AssetController extends Controller
                 $asset['entry_type'] ?? '',
                 $asset['entry_document'] ?? '',
                 $asset['entry_document_number'] ?? '',
-                !empty($asset['discharge_date']) ? date('d/m/Y', strtotime($asset['discharge_date'])) : '',
+                $this->csvDate($asset['discharge_date'] ?? null),
                 $asset['discharge_reason'] ?? '',
                 $asset['discharge_document'] ?? '',
                 $asset['is_insured'] ? 'Sí' : 'No',
                 $asset['is_revalued'] ? 'Sí' : 'No',
                 $asset['is_in_progress'] ? 'Sí' : 'No',
-                $asset['is_excluded_abc'] ? 'Sí' : 'No'
+                $asset['is_excluded_abc'] ? 'Sí' : 'No',
+                $this->csvDate($asset['acquisition_date'] ?? null),
+                $this->csvDate($asset['delivery_date'] ?? null),
+                $asset['useful_life'] ?? '',
+                $asset['discharge_observations'] ?? ''
             ]), ';');
         }
 
         fclose($output);
         exit;
+    }
+
+    /** Fase 3 · Fecha d/m/Y para el CSV; vacía, 0000-00-00 o no válida → '' (antes salía 30/11/-0001) */
+    private function csvDate(?string $date): string
+    {
+        if ($date === null || $date === '' || strncmp($date, '0000-00-00', 10) === 0) {
+            return '';
+        }
+        $d = \DateTime::createFromFormat('!Y-m-d', substr($date, 0, 10));
+        return ($d && $d->format('Y-m-d') === substr($date, 0, 10)) ? $d->format('d/m/Y') : '';   // 2026-02-30 no se desborda a marzo
     }
 
     /**
@@ -419,7 +435,7 @@ class AssetController extends Controller
             return;
         }
 
-        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+        if (!$this->canAccess($asset)) {
             ob_end_clean();
             $this->response->error("No cuenta con permisos para acceder a este bien patrimonial.", 403);
             return;
@@ -460,12 +476,62 @@ class AssetController extends Controller
         }
 
         // Verificar aislamiento de registros si no es administrador
-        if (Session::get('user_role_id') !== 1 && (int)$row['created_by'] !== (int)Session::get('user_id')) {
+        if (!$this->canAccess($row)) {
             $this->response->error("No cuenta con permisos para acceder a este bien patrimonial.", 403);
             return;
         }
         
         $this->response->success("Bien encontrado", ['id' => $row['id']]);
+    }
+
+    /** Campos opcionales del formulario (texto, importes y fechas). Vacío = NULL. */
+    private const OPTIONAL_FIELDS = [
+        'acquisition_date', 'delivery_date', 'useful_life', 'serial_number', 'brand', 'model', 'characteristics', 'observations',
+        'previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class',
+        'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68',
+        'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value',
+        'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type',
+        'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason',
+        'discharge_document', 'discharge_observations',
+    ];
+    private const FLAG_FIELDS = ['is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
+    private const DATE_FIELDS = ['acquisition_date', 'delivery_date', 'last_depreciation_date', 'discharge_date'];
+    private const PHOTO_ERROR = 'La fotografía no es válida: debe ser una imagen JPG, PNG o WebP de hasta 5 MB (máx. 8000 px por lado).';
+
+    /**
+     * Fase 3 · Datos del bien desde la petición, comunes al alta y a la edición.
+     * En edición ($current), un campo que NO se envía conserva su valor actual (antes pasaba a NULL / 0);
+     * un campo enviado vacío se guarda como NULL. Las fechas 0000-00-00 heredadas (hallazgo de la Fase 2) no se
+     * convierten en NULL por el solo hecho de editar el bien: el navegador las muestra vacías y se conservan.
+     */
+    private function collectAssetData(?array $current = null): array
+    {
+        $in = fn(string $f) => $this->request->input($f);   // null si no se envió
+        $data = [
+            'custom_code'       => (string)($in('custom_code') ?? ''),
+            'subgroup_id'       => (int)$in('subgroup_id'),
+            'type'              => (string)($in('type') ?? ''),
+            'entry_date'        => (string)($in('entry_date') ?? ''),
+            'asset_status'      => (string)($in('asset_status') ?? ($current['asset_status'] ?? 'Bueno')),
+            'responsible_id'    => (int)$in('responsible_id'),
+            'office_id'         => (int)$in('office_id'),
+            'location_id'       => (int)$in('location_id'),
+            'funding_source_id' => (int)$in('funding_source_id'),
+        ];
+        foreach (self::OPTIONAL_FIELDS as $f) {
+            $v = $in($f);
+            if ($v === null) {
+                $v = $current[$f] ?? null;
+            } elseif (is_string($v) && $v === '') {
+                $v = (in_array($f, self::DATE_FIELDS, true) && ($current[$f] ?? null) === '0000-00-00') ? '0000-00-00' : null;
+            }
+            $data[$f] = $v;
+        }
+        foreach (self::FLAG_FIELDS as $f) {
+            $v = $in($f);
+            $data[$f] = $v === null ? (int)($current[$f] ?? 0) : ($v ? 1 : 0);
+        }
+        return $data;
     }
 
     /**
@@ -475,33 +541,18 @@ class AssetController extends Controller
     {
         $this->authorize('ASSET_CREATE');
 
-        $customCode      = $this->request->input('custom_code', '');
-        $subgroupId      = (int)$this->request->input('subgroup_id', 0);
-        $type            = $this->request->input('type', '');
-        $entryDate       = $this->request->input('entry_date', '');
-        $acquisitionDate = $this->request->input('acquisition_date', '');
-        $deliveryDate    = $this->request->input('delivery_date', '');
-        $usefulLife      = (int)$this->request->input('useful_life', 0);
-        $assetStatus     = $this->request->input('asset_status', 'Bueno');
-        $serialNumber    = $this->request->input('serial_number', '');
-        $brand           = $this->request->input('brand', '');
-        $model           = $this->request->input('model', '');
-        $characteristics = $this->request->input('characteristics', '');
-        $responsibleId   = (int)$this->request->input('responsible_id', 0);
-        $officeId        = (int)$this->request->input('office_id', 0);
-        $locationId      = (int)$this->request->input('location_id', 0);
-        $fundingSourceId = (int)$this->request->input('funding_source_id', 0);
-        $observations    = $this->request->input('observations', '');
+        $assetData = $this->collectAssetData();
 
         // Validaciones básicas
-        if (empty($customCode) || $subgroupId <= 0 || empty($type) || empty($entryDate) || $responsibleId <= 0 || $officeId <= 0 || $locationId <= 0 || $fundingSourceId <= 0) {
+        if ($assetData['custom_code'] === '' || $assetData['subgroup_id'] <= 0 || $assetData['type'] === '' || $assetData['entry_date'] === ''
+            || $assetData['responsible_id'] <= 0 || $assetData['office_id'] <= 0 || $assetData['location_id'] <= 0 || $assetData['funding_source_id'] <= 0) {
             $this->response->error('Por favor, complete todos los campos obligatorios marcados con (*).');
             return;
         }
 
         // Validar código patrimonial único (incluye bienes dados de baja: el código no se reutiliza)
         $db = \App\Core\Database::getConnection();
-        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $customCode]);
+        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $assetData['custom_code']]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
                 ? 'El código patrimonial ingresado ya existió y fue dado de baja; no puede reutilizarse.'
@@ -509,40 +560,11 @@ class AssetController extends Controller
             return;
         }
 
-        // Insertar el bien
-        $extraFields = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
-        $extraData = [];
-        foreach ($extraFields as $field) {
-            $val = $this->request->input($field, null);
-            if ($val === '') $val = null;
-            if (in_array($field, ['is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'])) {
-                $val = $this->request->input($field, 0) ? 1 : 0;
-            }
-            $extraData[$field] = $val;
-        }
-
-        $assetData = array_merge([
-            'custom_code'       => $customCode,
-            'subgroup_id'       => $subgroupId,
-            'type'              => $type,
-            'entry_date'        => $entryDate,
-            'acquisition_date'  => !empty($acquisitionDate) ? $acquisitionDate : null,
-            'delivery_date'     => !empty($deliveryDate) ? $deliveryDate : null,
-            'useful_life'       => $usefulLife,
-            'asset_status'      => $assetStatus,
-            'serial_number'     => !empty($serialNumber) ? $serialNumber : null,
-            'brand'             => !empty($brand) ? $brand : null,
-            'model'             => !empty($model) ? $model : null,
-            'characteristics'   => !empty($characteristics) ? $characteristics : null,
-            'responsible_id'    => $responsibleId,
-            'office_id'         => $officeId,
-            'location_id'       => $locationId,
-            'funding_source_id' => $fundingSourceId,
-            'observations'      => !empty($observations) ? $observations : null,
-            'main_photo'        => null,
-            'created_by'        => Session::get('user_id'),
-            'status'            => 1
-        ], $extraData);
+        $assetData += [
+            'main_photo' => null,
+            'created_by' => Session::get('user_id'),
+            'status'     => 1,
+        ];
 
         // §3.5: validación de servidor antes de tocar disco o BD
         if (($invalid = $this->validateAssetInput($assetData)) !== null) {
@@ -551,23 +573,21 @@ class AssetController extends Controller
         }
 
         // Fotos (se validan y guardan antes; si la transacción falla se borran)
-        $newFiles = [];
-        if (isset($_FILES['main_photo']) && $_FILES['main_photo']['error'] === UPLOAD_ERR_OK) {
-            $assetData['main_photo'] = $this->uploadPhoto($_FILES['main_photo']);
-            $assetData['main_photo'] && $newFiles[] = $assetData['main_photo'];
+        [$mainPhoto, $additionalPhotos, $photoError] = $this->collectPhotos();
+        if ($photoError !== null) {
+            $this->response->error($photoError, 422);
+            return;
         }
-        $additionalPhotos = isset($_FILES['photos']) ? $this->uploadMultiplePhotos($_FILES['photos']) : [];
-        $newFiles = array_merge($newFiles, $additionalPhotos);
+        $assetData['main_photo'] = $mainPhoto;
+        $newFiles = array_merge($mainPhoto ? [$mainPhoto] : [], $additionalPhotos);
 
-        // §3.4: alta + QR + fotos + movimiento de alta, todo o nada
+        // §3.4: alta + fotos + movimiento de alta, todo o nada
         $db->beginTransaction();
         try {
             $assetId = $this->assetModel->create($assetData);
             if ($assetId <= 0) {
                 throw new \RuntimeException('create() no devolvió id');
             }
-            $qrCodePath = $this->generateAndSaveQr($assetId, $customCode);
-            $this->assetModel->update($assetId, ['qr_code' => $qrCodePath]);
             if ($additionalPhotos) {
                 $this->assetModel->savePhotos($assetId, $additionalPhotos);
             }
@@ -576,10 +596,10 @@ class AssetController extends Controller
                 VALUES ('Alta', :asset_id, :resp_id, :office_id, :loc_id, :entry_date, 'Registro inicial de alta del bien patrimonial', :user_id)
             ")->execute([
                 'asset_id'   => $assetId,
-                'resp_id'    => $responsibleId,
-                'office_id'  => $officeId,
-                'loc_id'     => $locationId,
-                'entry_date' => $entryDate,
+                'resp_id'    => $assetData['responsible_id'],
+                'office_id'  => $assetData['office_id'],
+                'loc_id'     => $assetData['location_id'],
+                'entry_date' => $assetData['entry_date'],
                 'user_id'    => Session::get('user_id')
             ]);
             $db->commit();
@@ -589,6 +609,16 @@ class AssetController extends Controller
             error_log('AssetController::ajaxSave: ' . $e->getMessage());
             $this->response->error("Ocurrió un error al registrar el bien patrimonial.");
             return;
+        }
+
+        // Fase 3: el QR se genera DESPUÉS de confirmar el alta y con el servicio común. Antes se descargaba dentro
+        // de la transacción (hasta 6 s de red con la transacción abierta) y, si ésta fallaba, el PNG quedaba huérfano.
+        // Si la API externa no responde, QrService::ensureQr lo genera al abrir el detalle, la ficha o la etiqueta.
+        try {
+            $qrAsset = ['id' => $assetId, 'custom_code' => $assetData['custom_code'], 'qr_code' => ''];
+            QrService::ensureQr($qrAsset);
+        } catch (\Throwable $e) {
+            error_log('AssetController::ajaxSave (QR): ' . $e->getMessage());
         }
 
         $this->response->success("Bien patrimonial registrado exitosamente.");
@@ -613,44 +643,29 @@ class AssetController extends Controller
         $this->authorize('ASSET_EDIT');
 
         $id = (int)$params['id'];
-        $asset = $this->assetModel->findWithRelations($id);
+        $asset = $this->assetModel->find($id);   // fila real de assets (sin columnas de relaciones)
 
         if (!$asset) {
             $this->response->error("El bien patrimonial solicitado no existe.", 404);
             return;
         }
 
-        if (Session::get('user_role_id') !== 1 && (int)$asset['created_by'] !== (int)Session::get('user_id')) {
+        if (!$this->canAccess($asset)) {
             $this->response->error("No cuenta con permisos para modificar este bien patrimonial.", 403);
             return;
         }
 
-        $customCode      = $this->request->input('custom_code', '');
-        $subgroupId      = (int)$this->request->input('subgroup_id', 0);
-        $type            = $this->request->input('type', '');
-        $entryDate       = $this->request->input('entry_date', '');
-        $acquisitionDate = $this->request->input('acquisition_date', '');
-        $deliveryDate    = $this->request->input('delivery_date', '');
-        $usefulLife      = (int)$this->request->input('useful_life', 0);
-        $assetStatus     = $this->request->input('asset_status', 'Bueno');
-        $serialNumber    = $this->request->input('serial_number', '');
-        $brand           = $this->request->input('brand', '');
-        $model           = $this->request->input('model', '');
-        $characteristics = $this->request->input('characteristics', '');
-        $responsibleId   = (int)$this->request->input('responsible_id', 0);
-        $officeId        = (int)$this->request->input('office_id', 0);
-        $locationId      = (int)$this->request->input('location_id', 0);
-        $fundingSourceId = (int)$this->request->input('funding_source_id', 0);
-        $observations    = $this->request->input('observations', '');
+        $assetData = $this->collectAssetData($asset);
 
-        if (empty($customCode) || $subgroupId <= 0 || empty($type) || empty($entryDate) || $responsibleId <= 0 || $officeId <= 0 || $locationId <= 0 || $fundingSourceId <= 0) {
+        if ($assetData['custom_code'] === '' || $assetData['subgroup_id'] <= 0 || $assetData['type'] === '' || $assetData['entry_date'] === ''
+            || $assetData['responsible_id'] <= 0 || $assetData['office_id'] <= 0 || $assetData['location_id'] <= 0 || $assetData['funding_source_id'] <= 0) {
             $this->response->error('Por favor, complete todos los campos obligatorios.');
             return;
         }
 
         // Validar que el código patrimonial no pertenezca a otro bien (activo o dado de baja)
         $db = \App\Core\Database::getConnection();
-        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $customCode], $id);
+        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $assetData['custom_code']], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
                 ? 'El código patrimonial ingresado ya existió en un bien dado de baja; no puede reutilizarse.'
@@ -658,38 +673,10 @@ class AssetController extends Controller
             return;
         }
 
-        // Actualizar datos del bien
-        $extraFields = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
-        $extraData = [];
-        foreach ($extraFields as $field) {
-            $val = $this->request->input($field, null);
-            if ($val === '') $val = null;
-            if (in_array($field, ['is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'])) {
-                $val = $this->request->input($field, 0) ? 1 : 0;
-            }
-            $extraData[$field] = $val;
-        }
-
-        $assetData = array_merge([
-            'custom_code'       => $customCode,
-            'subgroup_id'       => $subgroupId,
-            'type'              => $type,
-            'entry_date'        => $entryDate,
-            'acquisition_date'  => !empty($acquisitionDate) ? $acquisitionDate : null,
-            'delivery_date'     => !empty($deliveryDate) ? $deliveryDate : null,
-            'useful_life'       => $usefulLife,
-            'asset_status'      => $assetStatus,
-            'serial_number'     => !empty($serialNumber) ? $serialNumber : null,
-            'brand'             => !empty($brand) ? $brand : null,
-            'model'             => !empty($model) ? $model : null,
-            'characteristics'   => !empty($characteristics) ? $characteristics : null,
-            'responsible_id'    => $responsibleId,
-            'office_id'         => $officeId,
-            'location_id'       => $locationId,
-            'funding_source_id' => $fundingSourceId,
-            'observations'      => !empty($observations) ? $observations : null,
-            'main_photo'        => $asset['main_photo']
-        ], $extraData);
+        $assetData['main_photo'] = $asset['main_photo'];
+        $responsibleId = $assetData['responsible_id'];
+        $officeId = $assetData['office_id'];
+        $locationId = $assetData['location_id'];
 
         // §3.5: validación de servidor antes de tocar disco o BD
         if (($invalid = $this->validateAssetInput($assetData, $asset)) !== null) {
@@ -697,24 +684,24 @@ class AssetController extends Controller
             return;
         }
 
-        // Fotos nuevas (se validan y guardan antes; si la transacción falla se borran)
-        $newFiles = [];
-        if (isset($_FILES['main_photo']) && $_FILES['main_photo']['error'] === UPLOAD_ERR_OK) {
-            $uploaded = $this->uploadPhoto($_FILES['main_photo']);
-            if ($uploaded) {
-                $assetData['main_photo'] = $uploaded;
-                $newFiles[] = $uploaded;
-            }
+        // Fotos nuevas (se validan y guardan antes; si la transacción falla se borran).
+        // La foto principal anterior no se borra del disco: queda como respaldo y la lista el diagnóstico de archivos.
+        [$mainPhoto, $additionalPhotos, $photoError] = $this->collectPhotos();
+        if ($photoError !== null) {
+            $this->response->error($photoError, 422);
+            return;
         }
-        $additionalPhotos = isset($_FILES['photos']) ? $this->uploadMultiplePhotos($_FILES['photos']) : [];
-        $newFiles = array_merge($newFiles, $additionalPhotos);
+        if ($mainPhoto) {
+            $assetData['main_photo'] = $mainPhoto;
+        }
+        $newFiles = array_merge($mainPhoto ? [$mainPhoto] : [], $additionalPhotos);
 
         // §3.4: movimientos + actualización + fotos, todo o nada (antes el movimiento quedaba aunque fallara el UPDATE)
         $db->beginTransaction();
         try {
             if ($asset['responsible_id'] != $responsibleId) {
                 $db->prepare("
-                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`) 
+                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`)
                     VALUES ('Cambio Responsable', :asset_id, :origin_id, :target_id, CURDATE(), 'Reasignación de custodia de bienes patrimoniales', :user_id)
                 ")->execute([
                     'asset_id'  => $id,
@@ -723,10 +710,10 @@ class AssetController extends Controller
                     'user_id'   => Session::get('user_id')
                 ]);
             }
-    
+
             if ($asset['office_id'] != $officeId || $asset['location_id'] != $locationId) {
                 $db->prepare("
-                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`) 
+                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`)
                     VALUES ('Cambio Ubicacion', :asset_id, :origin_off, :target_off, :origin_loc, :target_loc, CURDATE(), 'Traslado físico del bien patrimonial', :user_id)
                 ")->execute([
                     'asset_id'   => $id,
@@ -759,20 +746,22 @@ class AssetController extends Controller
     /**
      * §3.5 / Fase 2 · Validación de servidor de un bien (alta y edición). Devuelve el primer error o null.
      * $current: fila actual en edición. Las reglas nuevas que podrían chocar con datos ya existentes
-     * (referencias inactivas, coherencia de fechas) sólo se aplican a los valores que cambian.
+     * (referencias inactivas, coherencia de fechas, códigos de catálogo) sólo se aplican a los valores que cambian.
      */
     private function validateAssetInput(array $data, ?array $current = null): ?string
     {
         $changed = fn(string $f) => $current === null || (string)($current[$f] ?? '') !== (string)($data[$f] ?? '');
+        // Fase 3: una fecha que no cambia se conserva tal cual (incluye 0000-00-00 heredadas, pendientes de saneamiento)
+        $date = fn(string $f, string $label, bool $required = false) => $changed($f) ? Validator::date($data[$f] ?? null, $label, $required, true) : null;
 
         $err = Validator::first(
             Validator::maxLengths('assets', $data),
             Validator::inList($data['asset_status'], Asset::CONDITIONS, 'estado de conservación'),
-            Validator::date($data['entry_date'], 'ingreso', true, $changed('entry_date')),
-            Validator::date($data['acquisition_date'] ?? null, 'adquisición', false, $changed('acquisition_date')),
-            Validator::date($data['delivery_date'] ?? null, 'entrega', false, $changed('delivery_date')),
-            Validator::date($data['last_depreciation_date'] ?? null, 'última depreciación', false, $changed('last_depreciation_date')),
-            Validator::date($data['discharge_date'] ?? null, 'baja', false, $changed('discharge_date'))
+            $date('entry_date', 'ingreso', true),
+            $date('acquisition_date', 'adquisición'),
+            $date('delivery_date', 'entrega'),
+            $date('last_depreciation_date', 'última depreciación'),
+            $date('discharge_date', 'baja')
         );
         if ($err !== null) {
             return $err;
@@ -782,15 +771,18 @@ class AssetController extends Controller
         $acq = $data['acquisition_date'] ?? null;
         $del = $data['delivery_date'] ?? null;
         $dis = $data['discharge_date'] ?? null;
-        if ($acq && $del && $del < $acq && ($changed('acquisition_date') || $changed('delivery_date'))) {
+        $real = fn($d) => $d && $d !== '0000-00-00';
+        if ($real($acq) && $real($del) && $del < $acq && ($changed('acquisition_date') || $changed('delivery_date'))) {
             return 'La fecha de entrega no puede ser anterior a la de adquisición.';
         }
-        if ($dis && $dis < $data['entry_date'] && ($changed('discharge_date') || $changed('entry_date'))) {
+        if ($real($dis) && $dis < $data['entry_date'] && ($changed('discharge_date') || $changed('entry_date'))) {
             return 'La fecha de baja no puede ser anterior a la de ingreso.';
         }
 
-        if ($data['useful_life'] < 0 || $data['useful_life'] > 100) {
-            return 'La vida útil debe estar entre 0 y 100 años.';
+        // Fase 3: vida útil entera (antes "abc" se convertía en 0 sin aviso); vacía = sin dato
+        $life = $data['useful_life'] ?? null;
+        if ($life !== null && $life !== '' && (!preg_match('/^\d{1,3}$/', (string)$life) || (int)$life > 100)) {
+            return 'La vida útil debe ser un número entero entre 0 y 100 años.';
         }
         // DECIMAL(15,2): máximo 2 decimales. El valor neto puede ser negativo (existe en el padrón); los demás no.
         foreach (['historical_cost', 'improvements', 'book_value', 'residual_value', 'accumulated_depreciation_prior', 'current_depreciation', 'net_value'] as $f) {
@@ -811,62 +803,80 @@ class AssetController extends Controller
                 return $e;
             }
         }
+
+        // Fase 3: códigos de catálogo guardados como texto. Se validan sólo si cambian: los valores históricos que hoy
+        // no están en el catálogo (p.ej. clase SUNASS "0", hallazgo de la Fase 2) no bloquean la edición del bien.
+        $codes = ['cost_center_code' => ['cost_centers', 'centro de costo'], 'asset_account' => ['accounting_accounts', 'cuenta del activo'],
+                  'depreciation_account_39' => ['accounting_accounts', 'cuenta 39'], 'depreciation_account_68' => ['accounting_accounts', 'cuenta 68'],
+                  'sunass_class' => ['sunass_classes', 'clase SUNASS'], 'discharge_reason' => ['discharge_reasons', 'causal de baja']];
+        foreach ($codes as $f => [$table, $label]) {
+            if ($changed($f) && ($e = Validator::code($table, $data[$f] ?? null, $label)) !== null) {
+                return $e;
+            }
+        }
         return null;
     }
 
     /**
-     * Generar y guardar la imagen QR a nivel local
+     * Fase 3 · Fotos del formulario (main_photo y photos[]). Si se envió un archivo y no es una imagen válida
+     * (contenido real, tipo, tamaño, error de subida) se devuelve el error para responder 422; antes el bien se
+     * guardaba sin la foto y sin aviso. Ante un error se borran las fotos de esta petición que ya se guardaron.
+     *
+     * @return array{0: ?string, 1: string[], 2: ?string} [foto principal, fotos adicionales, error]
      */
-    private function generateAndSaveQr(int $assetId, string $customCode): string
+    private function collectPhotos(): array
     {
-        $qrData = BASE_URL . "/bienes/ficha/" . $assetId;
-        $qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" . urlencode($qrData);
+        $saved = [];
+        $fail = function (string $msg) use (&$saved): array {
+            $this->deleteUploadedFiles($saved);
+            return [null, [], $msg];
+        };
 
-        // Crear directorios si no existen
-        $uploadDir = PUBLIC_DIR . '/assets/uploads/qrs';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        $main = null;
+        $f = $_FILES['main_photo'] ?? null;
+        if (is_array($f) && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $main = ImageUploadService::fromUpload($f, 'asset');   // §2.8: contenido real, re-codificado, nombre aleatorio
+            if ($main === null) {
+                return $fail('Foto principal: ' . self::PHOTO_ERROR);
+            }
+            $saved[] = $main;
         }
 
-        $fileName = 'qr_' . $assetId . '_' . time() . '.png';
-        $savePath = $uploadDir . '/' . $fileName;
-
-        // Descargar la imagen
-        $imgContent = @file_get_contents($qrUrl);
-        if ($imgContent !== false) {
-            file_put_contents($savePath, $imgContent);
-            return ASSET_URL_PREFIX . '/assets/uploads/qrs/' . $fileName;
-        }
-
-        return '';
-    }
-
-    /**
-     * Auxiliar de carga de archivos (foto principal)
-     */
-    private function uploadPhoto(array $file): ?string
-    {
-        // §2.8: se valida el contenido (no la extensión) y se guarda una copia re-codificada
-        return ImageUploadService::fromUpload($file, 'asset');
-    }
-
-    /**
-     * Auxiliar de carga de múltiples fotos adicionales
-     */
-    private function uploadMultiplePhotos(array $files): array
-    {
-        $uploadedPaths = [];
-        $count = is_array($files['name'] ?? null) ? count($files['name']) : 0;
-        for ($i = 0; $i < min($count, 10); $i++) {
-            $path = ImageUploadService::fromUpload([
-                'name' => $files['name'][$i], 'tmp_name' => $files['tmp_name'][$i],
-                'error' => $files['error'][$i], 'size' => $files['size'][$i],
-            ], 'asset_extra');
-            if ($path !== null) {
-                $uploadedPaths[] = $path;
+        $extras = [];
+        $p = $_FILES['photos'] ?? null;
+        if (is_array($p) && is_array($p['name'] ?? null)) {
+            $idx = array_keys(array_filter($p['error'], fn($e) => $e !== UPLOAD_ERR_NO_FILE));
+            if (count($idx) > 10) {
+                return $fail('Puede adjuntar como máximo 10 fotografías adicionales por vez.');
+            }
+            foreach ($idx as $i) {
+                $path = ImageUploadService::fromUpload([
+                    'name' => $p['name'][$i], 'tmp_name' => $p['tmp_name'][$i],
+                    'error' => $p['error'][$i], 'size' => $p['size'][$i],
+                ], 'asset_extra');
+                if ($path === null) {
+                    return $fail('Fotografía adicional ' . ($i + 1) . ': ' . self::PHOTO_ERROR);
+                }
+                $saved[] = $path;
+                $extras[] = $path;
             }
         }
-        return $uploadedPaths;
+        return [$main, $extras, null];
+    }
+
+    /**
+     * Fase 3 · Aislamiento de registros: el rol 1 accede a todo; los demás, sólo a los bienes que registraron.
+     * Comparación entera (el id de rol puede llegar como texto según el origen de la sesión).
+     */
+    private function canAccess(array $asset): bool
+    {
+        return (int)Session::get('user_role_id') === 1 || (int)($asset['created_by'] ?? 0) === (int)Session::get('user_id');
+    }
+
+    /** null para el rol 1 (ve todo); el id del usuario para los demás */
+    private function scopeUserId(): ?int
+    {
+        return (int)Session::get('user_role_id') === 1 ? null : (int)Session::get('user_id');
     }
 
     /**
