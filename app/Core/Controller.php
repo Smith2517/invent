@@ -54,6 +54,18 @@ abstract class Controller
     }
 
     /**
+     * Fase 2 · Validación común de catálogos: longitudes según el esquema real y `status` ∈ {0,1}.
+     * Devuelve el primer error o null.
+     */
+    protected function validateCatalogData(string $table, array $data): ?string
+    {
+        return Validator::first(
+            Validator::maxLengths($table, $data),
+            array_key_exists('status', $data) ? Validator::inList($data['status'], Validator::STATUS_FLAGS, 'estado') : null
+        );
+    }
+
+    /**
      * Validar permiso o abortar la petición con código 403
      */
     protected function authorize(string $permissionCode)

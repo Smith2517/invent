@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Session;
+use App\Core\Validator;
 use App\Models\User;
 use App\Models\Role;
 
@@ -93,6 +94,15 @@ class UserController extends Controller
             $this->response->error($invalid, 422);
             return;
         }
+        // Fase 2: formato de correo y longitudes según el esquema
+        $invalid = Validator::first(
+            Validator::email($email, true),
+            Validator::maxLengths('users', ['username' => $username, 'full_name' => $fullName])
+        );
+        if ($invalid !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
 
         
         // Validar username único
@@ -171,6 +181,15 @@ class UserController extends Controller
             return;
         }
         if (($invalid = $this->validateRoleAndStatus($roleId, $status)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        // Fase 2: formato de correo (sólo si cambia, para no bloquear registros previos) y longitudes
+        $invalid = Validator::first(
+            $email !== (string)$user['email'] ? Validator::email($email, true) : null,
+            Validator::maxLengths('users', ['username' => $username, 'full_name' => $fullName])
+        );
+        if ($invalid !== null) {
             $this->response->error($invalid, 422);
             return;
         }

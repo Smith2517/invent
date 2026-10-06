@@ -75,12 +75,18 @@ class LocationController extends Controller
             return;
         }
 
-        $locationId = $this->locationModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'address' => !empty($address) ? $address : null,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('locations', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $locationId = $this->locationModel->create($record);
 
         if ($locationId > 0) {
             $this->response->success("Local / Sede registrado correctamente.");
@@ -122,12 +128,18 @@ class LocationController extends Controller
             return;
         }
 
-        $updated = $this->locationModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'address' => !empty($address) ? $address : null,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('locations', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->locationModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Local / Sede actualizado correctamente.");

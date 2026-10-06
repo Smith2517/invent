@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Models\AssetAccount;
 use App\Core\Database;
+use App\Core\Validator;
 
 class AssetAccountController extends Controller
 {
@@ -89,6 +90,16 @@ class AssetAccountController extends Controller
             $this->response->error("Complete los campos obligatorios: Código de Cuenta y Descripción.");
             return;
         }
+        // Fase 2: listas cerradas (coinciden con los valores existentes en accounting_accounts)
+        $err = Validator::first(
+            Validator::inList($balance_type, Validator::BALANCE_TYPES, 'tipo de saldo'),
+            Validator::inList($account_type, Validator::ACCOUNT_TYPES, 'tipo de cuenta'),
+            Validator::inList($requires_cost_center, Validator::YES_NO, 'requiere centro de costo')
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
 
         // Si no se proporcionó elemento, calcular del primer dígito
         if (empty($element)) {
@@ -104,7 +115,7 @@ class AssetAccountController extends Controller
             return;
         }
 
-        $id = $this->accountModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'element' => $element,
@@ -116,7 +127,13 @@ class AssetAccountController extends Controller
             'requires_cost_center' => $requires_cost_center,
             'is_active' => 1,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('accounting_accounts', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $id = $this->accountModel->create($record);
 
         if ($id > 0) {
             $this->response->success("Cuenta contable registrada correctamente.");
@@ -142,8 +159,9 @@ class AssetAccountController extends Controller
         $code = trim($this->request->input('code', ''));
         $name = trim($this->request->input('name', ''));
         $element = trim($this->request->input('element', ''));
-        $element_desc = trim($this->request->input('element_desc', ''));
-        $level = (int)$this->request->input('level', 1);
+        // Fase 2: el formulario no envía level ni element_desc; antes se sobrescribían con 1 / NULL en cada edición
+        $element_desc = $this->request->input('element_desc') !== null ? trim($this->request->input('element_desc')) : (string)($account['element_desc'] ?? '');
+        $level = $this->request->input('level') !== null ? (int)$this->request->input('level') : (int)$account['level'];
         $parent_code = trim($this->request->input('parent_code', ''));
         $balance_type = trim($this->request->input('balance_type', 'D'));
         $account_type = trim($this->request->input('account_type', 'Movimiento'));
@@ -152,6 +170,16 @@ class AssetAccountController extends Controller
 
         if (empty($code) || empty($name)) {
             $this->response->error("Complete los campos obligatorios: Código de Cuenta y Descripción.");
+            return;
+        }
+        // Fase 2: listas cerradas (coinciden con los valores existentes en accounting_accounts)
+        $err = Validator::first(
+            Validator::inList($balance_type, Validator::BALANCE_TYPES, 'tipo de saldo'),
+            Validator::inList($account_type, Validator::ACCOUNT_TYPES, 'tipo de cuenta'),
+            Validator::inList($requires_cost_center, Validator::YES_NO, 'requiere centro de costo')
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
             return;
         }
 
@@ -164,7 +192,7 @@ class AssetAccountController extends Controller
             return;
         }
 
-        $updated = $this->accountModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'element' => $element ?: substr($code, 0, 1),
@@ -175,7 +203,13 @@ class AssetAccountController extends Controller
             'account_type' => $account_type,
             'requires_cost_center' => $requires_cost_center,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('accounting_accounts', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->accountModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Cuenta contable actualizada correctamente.");

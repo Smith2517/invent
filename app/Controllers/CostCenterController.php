@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Models\CostCenter;
 use App\Core\Database;
+use App\Core\Validator;
 
 class CostCenterController extends Controller
 {
@@ -75,6 +76,11 @@ class CostCenterController extends Controller
             $this->response->error("Complete los campos obligatorios: Código y Nombre/Descripción.");
             return;
         }
+        // Fase 2: tipo de costo dentro de la lista cerrada I/D/R (valores existentes)
+        if ($cost_type !== '' && ($err = Validator::inList($cost_type, Validator::COST_TYPES, 'tipo de costo')) !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
 
         // Validar unicidad de código
         $conflict = $this->costCenterModel->uniqueConflict(['code' => $code]);
@@ -85,7 +91,7 @@ class CostCenterController extends Controller
             return;
         }
 
-        $id = $this->costCenterModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'status' => $status,
@@ -101,7 +107,13 @@ class CostCenterController extends Controller
             'sunass_class' => $sunass_class ?: null,
             'branch' => $branch ?: null,
             'is_in_use' => 0
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('cost_centers', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $id = $this->costCenterModel->create($record);
 
         if ($id > 0) {
             $this->response->success("Centro de costo registrado correctamente.");
@@ -143,6 +155,11 @@ class CostCenterController extends Controller
             $this->response->error("Complete los campos obligatorios: Código y Nombre/Descripción.");
             return;
         }
+        // Fase 2: tipo de costo dentro de la lista cerrada I/D/R (valores existentes)
+        if ($cost_type !== '' && ($err = Validator::inList($cost_type, Validator::COST_TYPES, 'tipo de costo')) !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
 
         // Validar duplicado de código en otros registros
         $conflict = $this->costCenterModel->uniqueConflict(['code' => $code], $id);
@@ -153,7 +170,7 @@ class CostCenterController extends Controller
             return;
         }
 
-        $updated = $this->costCenterModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'status' => $status,
@@ -168,7 +185,13 @@ class CostCenterController extends Controller
             'credit_account_desc' => $credit_account_desc ?: null,
             'sunass_class' => $sunass_class ?: null,
             'branch' => $branch ?: null
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('cost_centers', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->costCenterModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Centro de costo actualizado correctamente.");

@@ -74,11 +74,17 @@ class OfficeController extends Controller
             return;
         }
 
-        $officeId = $this->officeModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('offices', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $officeId = $this->officeModel->create($record);
 
         if ($officeId > 0) {
             $this->response->success("Oficina / Área registrada correctamente.");
@@ -119,11 +125,17 @@ class OfficeController extends Controller
             return;
         }
 
-        $updated = $this->officeModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('offices', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->officeModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Oficina / Área actualizada correctamente.");

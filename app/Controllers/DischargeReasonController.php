@@ -75,12 +75,18 @@ class DischargeReasonController extends Controller
             return;
         }
 
-        $id = $this->reasonModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'correlative' => $correlative ?: null,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('discharge_reasons', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $id = $this->reasonModel->create($record);
 
         if ($id > 0) {
             $this->response->success("Causal de baja registrada correctamente.");
@@ -122,12 +128,18 @@ class DischargeReasonController extends Controller
             return;
         }
 
-        $updated = $this->reasonModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'correlative' => $correlative ?: null,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('discharge_reasons', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->reasonModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Causal de baja actualizada correctamente.");

@@ -88,11 +88,17 @@ class GroupController extends Controller
             return;
         }
 
-        $groupId = $this->groupModel->create([
+        $record = [
             'code' => $code,
             'description' => $description,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('groups', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $groupId = $this->groupModel->create($record);
 
         if ($groupId > 0) {
             $this->response->success("Grupo registrado correctamente.");
@@ -133,11 +139,17 @@ class GroupController extends Controller
             return;
         }
 
-        $updated = $this->groupModel->update($id, [
+        $record = [
             'code' => $code,
             'description' => $description,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('groups', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->groupModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Grupo actualizado correctamente.");

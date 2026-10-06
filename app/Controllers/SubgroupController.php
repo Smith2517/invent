@@ -81,12 +81,18 @@ class SubgroupController extends Controller
             return;
         }
 
-        $subgroupId = $this->subgroupModel->create([
+        $record = [
             'group_id' => $groupId,
             'code' => $code,
             'description' => $description,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('subgroups', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $subgroupId = $this->subgroupModel->create($record);
 
         if ($subgroupId > 0) {
             $this->response->success("Subgrupo registrado correctamente.");
@@ -135,12 +141,18 @@ class SubgroupController extends Controller
             return;
         }
 
-        $updated = $this->subgroupModel->update($id, [
+        $record = [
             'group_id' => $groupId,
             'code' => $code,
             'description' => $description,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('subgroups', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->subgroupModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Subgrupo actualizado correctamente.");

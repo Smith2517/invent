@@ -75,12 +75,18 @@ class FundingSourceController extends Controller
             return;
         }
 
-        $sourceId = $this->fundingSourceModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'source_type' => $sourceType,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('funding_sources', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $sourceId = $this->fundingSourceModel->create($record);
 
         if ($sourceId > 0) {
             $this->response->success("Fuente de financiamiento registrada correctamente.");
@@ -122,12 +128,18 @@ class FundingSourceController extends Controller
             return;
         }
 
-        $updated = $this->fundingSourceModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'source_type' => $sourceType,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('funding_sources', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->fundingSourceModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Fuente de financiamiento actualizada correctamente.");

@@ -72,7 +72,8 @@ class InventoryCampaign extends Model
                 SUM(CASE WHEN found = 0 THEN 1 ELSE 0 END) as missing_count,
                 SUM(CASE WHEN asset_status = 'Bueno' AND found = 1 THEN 1 ELSE 0 END) as status_bueno,
                 SUM(CASE WHEN asset_status = 'Regular' AND found = 1 THEN 1 ELSE 0 END) as status_regular,
-                SUM(CASE WHEN asset_status = 'Malo' AND found = 1 THEN 1 ELSE 0 END) as status_malo
+                SUM(CASE WHEN asset_status = 'Malo' AND found = 1 THEN 1 ELSE 0 END) as status_malo,
+                SUM(CASE WHEN asset_status = 'Chatarra' AND found = 1 THEN 1 ELSE 0 END) as status_chatarra
             FROM `inventory_verifications`
             WHERE `campaign_id` = :campaign_id
         ");
@@ -95,6 +96,7 @@ class InventoryCampaign extends Model
             'status_bueno'   => (int)($verif['status_bueno'] ?? 0),
             'status_regular' => (int)($verif['status_regular'] ?? 0),
             'status_malo'    => (int)($verif['status_malo'] ?? 0),
+            'status_chatarra' => (int)($verif['status_chatarra'] ?? 0),   // HA-04 / §1.7
         ];
     }
 }

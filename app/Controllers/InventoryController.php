@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Session;
+use App\Core\Validator;
 use App\Models\Asset;
 use App\Models\InventoryCampaign;
 use App\Models\InventoryVerification;
@@ -67,7 +68,8 @@ class InventoryController extends Controller
             'progress_pct'   => 0,
             'status_bueno'   => 0,
             'status_regular' => 0,
-            'status_malo'    => 0
+            'status_malo'    => 0,
+            'status_chatarra' => 0
         ];
 
         // Catálogos para filtros rápidos y reasignación en campo
@@ -128,6 +130,15 @@ class InventoryController extends Controller
 
         if ($year < 2000 || $year > 2100) {
             $this->response->error('Por favor especifique un año válido (ej. 2026).');
+            return;
+        }
+        // Fase 2: fecha de inicio real y longitudes según el esquema
+        $err = Validator::first(
+            Validator::date((string)$startDate, 'inicio de la campaña', true),
+            Validator::maxLengths('inventory_campaigns', ['title' => $title])
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
             return;
         }
 
@@ -375,20 +386,36 @@ class InventoryController extends Controller
             $this->response->error('El bien patrimonial no existe.');
             return;
         }
+        // §3.2: sólo se registra en una campaña existente y abierta
+        if (!$this->isCampaignOpen($campaignId)) {
+            $this->response->error('La campaña de inventario no existe o está cerrada.', 422);
+            return;
+        }
 
         $officeId      = (int)$this->request->input('office_id');
         $responsibleId = (int)$this->request->input('responsible_id');
         $assetStatus   = $this->request->input('asset_status') ?: ($asset['asset_status'] ?? 'Bueno');
-        $found         = (int)$this->request->input('found', 1);
+        $foundRaw      = (string)$this->request->input('found', '1');
+        $found         = (int)$foundRaw;
         $observations  = trim((string)$this->request->input('observations', ''));
 
         // Lista blanca: mismos valores que assets.asset_status / inventory_verifications.asset_status
-        if (!in_array($assetStatus, ['Bueno', 'Regular', 'Malo', 'Chatarra'], true)) {
+        if (!in_array($assetStatus, Asset::CONDITIONS, true)) {
             $this->response->error('Estado de conservación no válido.', 422);
             return;
         }
-        if (!in_array($found, [0, 1], true)) {
+        // Fase 2: antes un valor no numérico se convertía en 0 (Faltante) en silencio
+        if (!in_array($foundRaw, ['0', '1'], true)) {
             $this->response->error('Valor de constatación no válido.', 422);
+            return;
+        }
+        // Fase 2: oficina y custodio constatados deben existir y estar activos (salvo que sean los que ya tiene el bien)
+        $err = Validator::first(
+            $officeId > 0 ? Validator::reference('offices', $officeId, 'oficina', true, $asset['office_id']) : null,
+            $responsibleId > 0 ? Validator::reference('responsibles', $responsibleId, 'custodio', true, $asset['responsible_id']) : null
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
             return;
         }
 
@@ -419,23 +446,36 @@ class InventoryController extends Controller
         ];
 
         $userId = (int)Session::get('user_id');
-        $success = $this->verificationModel->verify($campaignId, $assetId, $data, $userId);
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $success = $this->verificationModel->verify($campaignId, $assetId, $data, $userId);
+            // Un bien FALTANTE no se encontró: no se modifica su estado, custodio ni ubicación en el padrón
+            if ($success && $found === 1) {
+                // Actualizar datos del bien (estado de conservación, oficina, responsable y foto constatados en campo)
+                $updAsset = [
+                    'asset_status' => $assetStatus
+                ];
+                if ($officeId > 0) {
+                    $updAsset['office_id'] = $officeId;
+                }
+                if ($responsibleId > 0) {
+                    $updAsset['responsible_id'] = $responsibleId;
+                }
+                if ($newPhotoPath) {
+                    $updAsset['main_photo'] = $newPhotoPath;
+                }
+                $this->registerFieldMovements($asset, $responsibleId, $officeId, $campaignId, $userId);
+                $this->assetModel->update($assetId, $updAsset);
+            }
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            error_log('InventoryController::ajaxVerify: ' . $e->getMessage());
+            $success = false;
+        }
 
         if ($success) {
-            // Actualizar datos del bien (estado de conservación, oficina, responsable y foto constatados en campo)
-            $updAsset = [
-                'asset_status' => $assetStatus
-            ];
-            if ($officeId > 0) {
-                $updAsset['office_id'] = $officeId;
-            }
-            if ($responsibleId > 0) {
-                $updAsset['responsible_id'] = $responsibleId;
-            }
-            if ($newPhotoPath) {
-                $updAsset['main_photo'] = $newPhotoPath;
-            }
-            $this->assetModel->update($assetId, $updAsset);
 
             // Generar y asegurar físicamente el código QR para el bien
             $freshAsset = $this->assetModel->findWithRelations($assetId);
@@ -479,6 +519,10 @@ class InventoryController extends Controller
             $this->response->error('Parámetros insuficientes.');
             return;
         }
+        if (!$this->isCampaignOpen($campaignId)) {
+            $this->response->error('La campaña de inventario no existe o está cerrada.', 422);
+            return;
+        }
 
         $success = $this->verificationModel->revert($campaignId, $assetId);
 
@@ -508,8 +552,10 @@ class InventoryController extends Controller
             }
 
             $draw       = (int)$this->request->input('draw', 1);
-            $start      = (int)$this->request->input('start', 0);
+            // §3.2: DataTables envía -1 para "Todos"; se acota a 1–500 y start ≥ 0 (antes: LIMIT -1 → error SQL)
+            $start      = max(0, (int)$this->request->input('start', 0));
             $length     = (int)$this->request->input('length', 25);
+            $length     = ($length < 1 || $length > 500) ? 500 : $length;
             
             $searchRaw = $this->request->input('search');
             $search = is_array($searchRaw) ? ($searchRaw['value'] ?? '') : (string)($searchRaw ?? '');
@@ -611,6 +657,41 @@ class InventoryController extends Controller
     /**
      * Registro auxiliar en log de auditoría
      */
+    /** §3.2: la campaña existe y está abierta (status = 'OPEN') */
+    private function isCampaignOpen(int $campaignId): bool
+    {
+        $campaign = $campaignId > 0 ? $this->campaignModel->find($campaignId) : null;
+        return $campaign && ($campaign['status'] ?? '') === 'OPEN';
+    }
+
+    /**
+     * §3.2: un cambio de custodio u oficina constatado en campo deja su movimiento, igual que la edición
+     * del bien (AssetController::ajaxUpdate). Se llama dentro de la transacción de ajaxVerify.
+     */
+    private function registerFieldMovements(array $asset, int $responsibleId, int $officeId, int $campaignId, int $userId): void
+    {
+        $db = Database::getConnection();
+        $note = "Constatado en toma de inventario (campaña {$campaignId})";
+        if ($responsibleId > 0 && (int)$asset['responsible_id'] !== $responsibleId) {
+            $db->prepare("
+                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`)
+                VALUES ('Cambio Responsable', :asset_id, :origin_id, :target_id, CURDATE(), :obs, :user_id)
+            ")->execute([
+                'asset_id' => $asset['id'], 'origin_id' => $asset['responsible_id'], 'target_id' => $responsibleId,
+                'obs' => $note, 'user_id' => $userId,
+            ]);
+        }
+        if ($officeId > 0 && (int)$asset['office_id'] !== $officeId) {
+            $db->prepare("
+                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`)
+                VALUES ('Cambio Ubicacion', :asset_id, :origin_off, :target_off, :loc, :loc2, CURDATE(), :obs, :user_id)
+            ")->execute([
+                'asset_id' => $asset['id'], 'origin_off' => $asset['office_id'], 'target_off' => $officeId,
+                'loc' => $asset['location_id'], 'loc2' => $asset['location_id'], 'obs' => $note, 'user_id' => $userId,
+            ]);
+        }
+    }
+
     private function logAudit(string $action, string $table, int $recordId, string $details): void
     {
         try {

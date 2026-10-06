@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Session;
+use App\Core\Validator;
 use App\Models\Asset;
 use App\Models\Group;
 use App\Models\Responsible;
@@ -199,11 +200,16 @@ class AssetController extends Controller
             return;
         }
 
-        if ($this->assetModel->delete($id)) {
-            // Registrar movimiento de Baja
-            $db = \App\Core\Database::getConnection();
+        // Fase 2: eliminación lógica + movimiento de Baja como una sola unidad (antes, si fallaba el movimiento,
+        // el bien quedaba eliminado sin rastro de la baja)
+        $db = \App\Core\Database::getConnection();
+        $db->beginTransaction();
+        try {
+            if (!$this->assetModel->delete($id)) {
+                throw new \RuntimeException('delete() devolvió false');
+            }
             $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `origin_office_id`, `origin_location_id`, `movement_date`, `observations`, `created_by`) 
+                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `origin_office_id`, `origin_location_id`, `movement_date`, `observations`, `created_by`)
                 VALUES ('Baja', :asset_id, :resp_id, :office_id, :loc_id, CURDATE(), 'Baja del sistema por eliminación lógica', :user_id)
             ")->execute([
                 'asset_id'  => $id,
@@ -212,11 +218,15 @@ class AssetController extends Controller
                 'loc_id'    => $asset['location_id'],
                 'user_id'   => Session::get('user_id')
             ]);
-
-            $this->response->success("Bien patrimonial eliminado correctamente.");
-        } else {
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            error_log('AssetController::delete: ' . $e->getMessage());
             $this->response->error("No se pudo eliminar el bien.");
+            return;
         }
+
+        $this->response->success("Bien patrimonial eliminado correctamente.");
     }
 
     /**
@@ -499,12 +509,6 @@ class AssetController extends Controller
             return;
         }
 
-        // Cargar foto principal
-        $mainPhotoPath = null;
-        if (isset($_FILES['main_photo']) && $_FILES['main_photo']['error'] === UPLOAD_ERR_OK) {
-            $mainPhotoPath = $this->uploadPhoto($_FILES['main_photo']);
-        }
-
         // Insertar el bien
         $extraFields = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
         $extraData = [];
@@ -535,31 +539,40 @@ class AssetController extends Controller
             'location_id'       => $locationId,
             'funding_source_id' => $fundingSourceId,
             'observations'      => !empty($observations) ? $observations : null,
-            'main_photo'        => $mainPhotoPath,
+            'main_photo'        => null,
             'created_by'        => Session::get('user_id'),
             'status'            => 1
         ], $extraData);
 
-        $assetId = $this->assetModel->create($assetData);
+        // §3.5: validación de servidor antes de tocar disco o BD
+        if (($invalid = $this->validateAssetInput($assetData)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
 
-        if ($assetId > 0) {
-            // Generar y descargar el código QR
-            $qrCodePath = $this->generateAndSaveQr($assetId, $customCode);
-            $this->assetModel->update($assetId, [
-                'qr_code' => $qrCodePath
-            ]);
+        // Fotos (se validan y guardan antes; si la transacción falla se borran)
+        $newFiles = [];
+        if (isset($_FILES['main_photo']) && $_FILES['main_photo']['error'] === UPLOAD_ERR_OK) {
+            $assetData['main_photo'] = $this->uploadPhoto($_FILES['main_photo']);
+            $assetData['main_photo'] && $newFiles[] = $assetData['main_photo'];
+        }
+        $additionalPhotos = isset($_FILES['photos']) ? $this->uploadMultiplePhotos($_FILES['photos']) : [];
+        $newFiles = array_merge($newFiles, $additionalPhotos);
 
-            // Cargar fotografías adicionales si existen
-            if (isset($_FILES['photos'])) {
-                $additionalPhotos = $this->uploadMultiplePhotos($_FILES['photos']);
-                if (!empty($additionalPhotos)) {
-                    $this->assetModel->savePhotos($assetId, $additionalPhotos);
-                }
+        // §3.4: alta + QR + fotos + movimiento de alta, todo o nada
+        $db->beginTransaction();
+        try {
+            $assetId = $this->assetModel->create($assetData);
+            if ($assetId <= 0) {
+                throw new \RuntimeException('create() no devolvió id');
             }
-
-            // Registrar movimiento inicial de alta
+            $qrCodePath = $this->generateAndSaveQr($assetId, $customCode);
+            $this->assetModel->update($assetId, ['qr_code' => $qrCodePath]);
+            if ($additionalPhotos) {
+                $this->assetModel->savePhotos($assetId, $additionalPhotos);
+            }
             $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `target_responsible_id`, `target_office_id`, `target_location_id`, `movement_date`, `observations`, `created_by`) 
+                INSERT INTO `movements` (`movement_type`, `asset_id`, `target_responsible_id`, `target_office_id`, `target_location_id`, `movement_date`, `observations`, `created_by`)
                 VALUES ('Alta', :asset_id, :resp_id, :office_id, :loc_id, :entry_date, 'Registro inicial de alta del bien patrimonial', :user_id)
             ")->execute([
                 'asset_id'   => $assetId,
@@ -569,11 +582,26 @@ class AssetController extends Controller
                 'entry_date' => $entryDate,
                 'user_id'    => Session::get('user_id')
             ]);
-
-
-            $this->response->success("Bien patrimonial registrado exitosamente.");
-        } else {
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            $this->deleteUploadedFiles($newFiles);
+            error_log('AssetController::ajaxSave: ' . $e->getMessage());
             $this->response->error("Ocurrió un error al registrar el bien patrimonial.");
+            return;
+        }
+
+        $this->response->success("Bien patrimonial registrado exitosamente.");
+    }
+
+    /** Borra archivos recién subidos (rutas públicas /…/assets/uploads/…) cuando la transacción no se confirmó */
+    private function deleteUploadedFiles(array $publicPaths): void
+    {
+        foreach ($publicPaths as $p) {
+            $file = PUBLIC_DIR . '/assets/uploads/' . basename((string)$p);
+            if ($p && is_file($file)) {
+                @unlink($file);
+            }
         }
     }
 
@@ -630,42 +658,6 @@ class AssetController extends Controller
             return;
         }
 
-        // Cargar foto principal si se subió una nueva
-        $mainPhotoPath = $asset['main_photo'];
-        if (isset($_FILES['main_photo']) && $_FILES['main_photo']['error'] === UPLOAD_ERR_OK) {
-            $uploaded = $this->uploadPhoto($_FILES['main_photo']);
-            if ($uploaded) {
-                $mainPhotoPath = $uploaded;
-            }
-        }
-
-        // Evaluar cambios para historial de movimientos
-        if ($asset['responsible_id'] != $responsibleId) {
-            $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`) 
-                VALUES ('Cambio Responsable', :asset_id, :origin_id, :target_id, CURDATE(), 'Reasignación de custodia de bienes patrimoniales', :user_id)
-            ")->execute([
-                'asset_id'  => $id,
-                'origin_id' => $asset['responsible_id'],
-                'target_id' => $responsibleId,
-                'user_id'   => Session::get('user_id')
-            ]);
-        }
-
-        if ($asset['office_id'] != $officeId || $asset['location_id'] != $locationId) {
-            $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`) 
-                VALUES ('Cambio Ubicacion', :asset_id, :origin_off, :target_off, :origin_loc, :target_loc, CURDATE(), 'Traslado físico del bien patrimonial', :user_id)
-            ")->execute([
-                'asset_id'   => $id,
-                'origin_off' => $asset['office_id'],
-                'target_off' => $officeId,
-                'origin_loc' => $asset['location_id'],
-                'target_loc' => $locationId,
-                'user_id'    => Session::get('user_id')
-            ]);
-        }
-
         // Actualizar datos del bien
         $extraFields = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
         $extraData = [];
@@ -696,20 +688,130 @@ class AssetController extends Controller
             'location_id'       => $locationId,
             'funding_source_id' => $fundingSourceId,
             'observations'      => !empty($observations) ? $observations : null,
-            'main_photo'        => $mainPhotoPath
+            'main_photo'        => $asset['main_photo']
         ], $extraData);
 
-        $this->assetModel->update($id, $assetData);
+        // §3.5: validación de servidor antes de tocar disco o BD
+        if (($invalid = $this->validateAssetInput($assetData, $asset)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
 
-        // Fotos adicionales (opcional en edición)
-        if (isset($_FILES['photos'])) {
-            $additionalPhotos = $this->uploadMultiplePhotos($_FILES['photos']);
-            if (!empty($additionalPhotos)) {
+        // Fotos nuevas (se validan y guardan antes; si la transacción falla se borran)
+        $newFiles = [];
+        if (isset($_FILES['main_photo']) && $_FILES['main_photo']['error'] === UPLOAD_ERR_OK) {
+            $uploaded = $this->uploadPhoto($_FILES['main_photo']);
+            if ($uploaded) {
+                $assetData['main_photo'] = $uploaded;
+                $newFiles[] = $uploaded;
+            }
+        }
+        $additionalPhotos = isset($_FILES['photos']) ? $this->uploadMultiplePhotos($_FILES['photos']) : [];
+        $newFiles = array_merge($newFiles, $additionalPhotos);
+
+        // §3.4: movimientos + actualización + fotos, todo o nada (antes el movimiento quedaba aunque fallara el UPDATE)
+        $db->beginTransaction();
+        try {
+            if ($asset['responsible_id'] != $responsibleId) {
+                $db->prepare("
+                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`) 
+                    VALUES ('Cambio Responsable', :asset_id, :origin_id, :target_id, CURDATE(), 'Reasignación de custodia de bienes patrimoniales', :user_id)
+                ")->execute([
+                    'asset_id'  => $id,
+                    'origin_id' => $asset['responsible_id'],
+                    'target_id' => $responsibleId,
+                    'user_id'   => Session::get('user_id')
+                ]);
+            }
+    
+            if ($asset['office_id'] != $officeId || $asset['location_id'] != $locationId) {
+                $db->prepare("
+                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`) 
+                    VALUES ('Cambio Ubicacion', :asset_id, :origin_off, :target_off, :origin_loc, :target_loc, CURDATE(), 'Traslado físico del bien patrimonial', :user_id)
+                ")->execute([
+                    'asset_id'   => $id,
+                    'origin_off' => $asset['office_id'],
+                    'target_off' => $officeId,
+                    'origin_loc' => $asset['location_id'],
+                    'target_loc' => $locationId,
+                    'user_id'    => Session::get('user_id')
+                ]);
+            }
+
+            if (!$this->assetModel->update($id, $assetData)) {
+                throw new \RuntimeException('update() devolvió false');
+            }
+            if ($additionalPhotos) {
                 $this->assetModel->savePhotos($id, $additionalPhotos);
             }
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            $this->deleteUploadedFiles($newFiles);
+            error_log('AssetController::ajaxUpdate: ' . $e->getMessage());
+            $this->response->error("Ocurrió un error al actualizar el bien patrimonial.");
+            return;
         }
 
         $this->response->success("Bien patrimonial actualizado correctamente.");
+    }
+
+    /**
+     * §3.5 / Fase 2 · Validación de servidor de un bien (alta y edición). Devuelve el primer error o null.
+     * $current: fila actual en edición. Las reglas nuevas que podrían chocar con datos ya existentes
+     * (referencias inactivas, coherencia de fechas) sólo se aplican a los valores que cambian.
+     */
+    private function validateAssetInput(array $data, ?array $current = null): ?string
+    {
+        $changed = fn(string $f) => $current === null || (string)($current[$f] ?? '') !== (string)($data[$f] ?? '');
+
+        $err = Validator::first(
+            Validator::maxLengths('assets', $data),
+            Validator::inList($data['asset_status'], Asset::CONDITIONS, 'estado de conservación'),
+            Validator::date($data['entry_date'], 'ingreso', true, $changed('entry_date')),
+            Validator::date($data['acquisition_date'] ?? null, 'adquisición', false, $changed('acquisition_date')),
+            Validator::date($data['delivery_date'] ?? null, 'entrega', false, $changed('delivery_date')),
+            Validator::date($data['last_depreciation_date'] ?? null, 'última depreciación', false, $changed('last_depreciation_date')),
+            Validator::date($data['discharge_date'] ?? null, 'baja', false, $changed('discharge_date'))
+        );
+        if ($err !== null) {
+            return $err;
+        }
+
+        // Coherencia entre fechas relacionadas (0 casos contrarios en los datos existentes al 06/10/2026)
+        $acq = $data['acquisition_date'] ?? null;
+        $del = $data['delivery_date'] ?? null;
+        $dis = $data['discharge_date'] ?? null;
+        if ($acq && $del && $del < $acq && ($changed('acquisition_date') || $changed('delivery_date'))) {
+            return 'La fecha de entrega no puede ser anterior a la de adquisición.';
+        }
+        if ($dis && $dis < $data['entry_date'] && ($changed('discharge_date') || $changed('entry_date'))) {
+            return 'La fecha de baja no puede ser anterior a la de ingreso.';
+        }
+
+        if ($data['useful_life'] < 0 || $data['useful_life'] > 100) {
+            return 'La vida útil debe estar entre 0 y 100 años.';
+        }
+        // DECIMAL(15,2): máximo 2 decimales. El valor neto puede ser negativo (existe en el padrón); los demás no.
+        foreach (['historical_cost', 'improvements', 'book_value', 'residual_value', 'accumulated_depreciation_prior', 'current_depreciation', 'net_value'] as $f) {
+            if (($e = Validator::money($data[$f] ?? null, $f, $f === 'net_value')) !== null) {
+                return $e;
+            }
+        }
+        if (($e = Validator::percentage($data['depreciation_percentage'] ?? null, 'porcentaje de depreciación')) !== null) {
+            return $e;
+        }
+
+        // Referencias: deben existir, no estar dadas de baja y estar activas (salvo que sean las que el bien ya tiene)
+        $refs = ['subgroup_id' => ['subgroups', 'subgrupo'], 'responsible_id' => ['responsibles', 'responsable'],
+                 'office_id' => ['offices', 'oficina'], 'location_id' => ['locations', 'local'],
+                 'funding_source_id' => ['funding_sources', 'fuente de financiamiento']];
+        foreach ($refs as $f => [$table, $label]) {
+            if (($e = Validator::reference($table, $data[$f], $label, true, $current[$f] ?? null)) !== null) {
+                return $e;
+            }
+        }
+        return null;
     }
 
     /**

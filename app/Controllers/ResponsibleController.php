@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Session;
+use App\Core\Validator;
 use App\Models\Responsible;
 use App\Models\Office;
 
@@ -75,6 +76,16 @@ class ResponsibleController extends Controller
             $this->response->error("Complete todos los campos obligatorios (DNI, Nombres y Apellidos).");
             return;
         }
+        // Fase 2: formato de DNI/código, correo y oficina existente y activa
+        $err = Validator::first(
+            Validator::dni($dni),
+            Validator::email($email),
+            $office_id ? Validator::reference('offices', $office_id, 'oficina') : null
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
 
         // Validar unicidad del DNI
         $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni]);
@@ -85,7 +96,7 @@ class ResponsibleController extends Controller
             return;
         }
 
-        $responsibleId = $this->responsibleModel->create([
+        $record = [
             'dni' => $dni,
             'names' => $names,
             'surnames' => $surnames,
@@ -94,7 +105,13 @@ class ResponsibleController extends Controller
             'email' => !empty($email) ? $email : null,
             'phone' => !empty($phone) ? $phone : null,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('responsibles', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $responsibleId = $this->responsibleModel->create($record);
 
         if ($responsibleId > 0) {
             $this->response->success("Responsable de custodio registrado correctamente.");
@@ -131,6 +148,16 @@ class ResponsibleController extends Controller
             $this->response->error("Complete todos los campos obligatorios (DNI, Nombres y Apellidos).");
             return;
         }
+        // Fase 2: las reglas se aplican a los valores que cambian (hay códigos internos y oficinas históricas)
+        $err = Validator::first(
+            $dni !== (string)$responsible['dni'] ? Validator::dni($dni) : null,
+            $email !== (string)$responsible['email'] ? Validator::email($email) : null,
+            $office_id ? Validator::reference('offices', $office_id, 'oficina', true, $responsible['office_id']) : null
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
 
         // Validar unicidad del DNI excluyendo al actual
         $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni], $id);
@@ -141,7 +168,7 @@ class ResponsibleController extends Controller
             return;
         }
 
-        $updated = $this->responsibleModel->update($id, [
+        $record = [
             'dni' => $dni,
             'names' => $names,
             'surnames' => $surnames,
@@ -150,7 +177,13 @@ class ResponsibleController extends Controller
             'email' => !empty($email) ? $email : null,
             'phone' => !empty($phone) ? $phone : null,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('responsibles', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->responsibleModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Responsable de custodio actualizado correctamente.");

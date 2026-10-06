@@ -7,6 +7,12 @@ use PDO;
 
 class Asset extends Model
 {
+    /**
+     * Condición física del bien (assets.asset_status e inventory_verifications.asset_status).
+     * No representa el estado patrimonial (vigente / dado de baja), que hoy se deduce de deleted_at y discharge_*.
+     */
+    public const CONDITIONS = ['Bueno', 'Regular', 'Malo', 'Chatarra'];
+
     protected string $table = 'assets';
 
     /**

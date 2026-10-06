@@ -74,12 +74,18 @@ class SunassClassController extends Controller
             return;
         }
 
-        $id = $this->sunassModel->create([
+        $record = [
             'code' => $code,
             'name' => $name,
             'status' => $status,
             'is_in_use' => 0
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('sunass_classes', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $id = $this->sunassModel->create($record);
 
         if ($id > 0) {
             $this->response->success("Clase SUNASS registrada correctamente.");
@@ -120,11 +126,17 @@ class SunassClassController extends Controller
             return;
         }
 
-        $updated = $this->sunassModel->update($id, [
+        $record = [
             'code' => $code,
             'name' => $name,
             'status' => $status
-        ]);
+        ];
+        // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
+        if (($invalid = $this->validateCatalogData('sunass_classes', $record)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+        $updated = $this->sunassModel->update($id, $record);
 
         if ($updated) {
             $this->response->success("Clase SUNASS actualizada correctamente.");

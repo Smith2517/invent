@@ -90,7 +90,7 @@ CREATE TABLE `assets` (
   `previous_code` varchar(100) DEFAULT NULL,
   `correlative` varchar(20) DEFAULT NULL,
   `subgroup_id` int(10) unsigned NOT NULL,
-  `type` varchar(50) NOT NULL,
+  `type` varchar(255) NOT NULL,
   `entry_date` date NOT NULL,
   `acquisition_date` date DEFAULT NULL,
   `delivery_date` date DEFAULT NULL,
@@ -156,11 +156,13 @@ CREATE TABLE `assets` (
   KEY `idx_asset_custom_code` (`custom_code`),
   KEY `idx_asset_status` (`status`),
   KEY `idx_asset_deleted` (`deleted_at`),
+  KEY `idx_created_by` (`created_by`),
   CONSTRAINT `assets_ibfk_1` FOREIGN KEY (`subgroup_id`) REFERENCES `subgroups` (`id`),
   CONSTRAINT `assets_ibfk_2` FOREIGN KEY (`responsible_id`) REFERENCES `responsibles` (`id`),
   CONSTRAINT `assets_ibfk_3` FOREIGN KEY (`office_id`) REFERENCES `offices` (`id`),
   CONSTRAINT `assets_ibfk_4` FOREIGN KEY (`location_id`) REFERENCES `locations` (`id`),
-  CONSTRAINT `assets_ibfk_5` FOREIGN KEY (`funding_source_id`) REFERENCES `funding_sources` (`id`)
+  CONSTRAINT `assets_ibfk_5` FOREIGN KEY (`funding_source_id`) REFERENCES `funding_sources` (`id`),
+  CONSTRAINT `fk_assets_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `audit_logs`;
@@ -282,11 +284,13 @@ CREATE TABLE `inventory_campaigns` (
   `start_date` date NOT NULL,
   `end_date` date DEFAULT NULL,
   `status` enum('OPEN','CLOSED') NOT NULL DEFAULT 'OPEN',
-  `created_by` int(11) DEFAULT NULL,
+  `created_by` int(10) unsigned DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `year` (`year`)
+  UNIQUE KEY `year` (`year`),
+  KEY `idx_created_by` (`created_by`),
+  CONSTRAINT `fk_campaigns_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `inventory_verifications`;
@@ -295,20 +299,28 @@ DROP TABLE IF EXISTS `inventory_verifications`;
 CREATE TABLE `inventory_verifications` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `campaign_id` int(11) NOT NULL,
-  `asset_id` int(11) NOT NULL,
+  `asset_id` int(10) unsigned NOT NULL,
   `found` tinyint(1) NOT NULL DEFAULT 1,
-  `asset_status` enum('Bueno','Regular','Malo') NOT NULL DEFAULT 'Bueno',
-  `office_id` int(11) DEFAULT NULL,
-  `responsible_id` int(11) DEFAULT NULL,
+  `asset_status` enum('Bueno','Regular','Malo','Chatarra') NOT NULL DEFAULT 'Bueno',
+  `office_id` int(10) unsigned DEFAULT NULL,
+  `responsible_id` int(10) unsigned DEFAULT NULL,
   `observations` text DEFAULT NULL,
-  `verified_by` int(11) DEFAULT NULL,
+  `verified_by` int(10) unsigned DEFAULT NULL,
   `verified_at` datetime DEFAULT current_timestamp(),
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_campaign_asset` (`campaign_id`,`asset_id`),
   KEY `idx_camp_found` (`campaign_id`,`found`),
-  KEY `idx_asset` (`asset_id`)
+  KEY `idx_asset` (`asset_id`),
+  KEY `idx_office` (`office_id`),
+  KEY `idx_responsible` (`responsible_id`),
+  KEY `idx_verified_by` (`verified_by`),
+  CONSTRAINT `fk_verif_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`),
+  CONSTRAINT `fk_verif_campaign` FOREIGN KEY (`campaign_id`) REFERENCES `inventory_campaigns` (`id`),
+  CONSTRAINT `fk_verif_office` FOREIGN KEY (`office_id`) REFERENCES `offices` (`id`),
+  CONSTRAINT `fk_verif_responsible` FOREIGN KEY (`responsible_id`) REFERENCES `responsibles` (`id`),
+  CONSTRAINT `fk_verif_verified_by` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `locations`;
