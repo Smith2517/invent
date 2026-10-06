@@ -837,12 +837,12 @@ document.addEventListener("DOMContentLoaded", function() {
                 if (res.success) {
                     location.reload();
                 } else {
-                    Swal.fire('Error', res.message, 'error');
+                    Swal.fire({ titleText: 'Error', text: res.message, icon: 'error' });
                 }
             },
             error: function() {
                 hideLoader();
-                Swal.fire('Error', 'No se pudo cambiar la campaña activa.', 'error');
+                Swal.fire({ titleText: 'Error', text: 'No se pudo cambiar la campaña activa.', icon: 'error' });
             }
         });
     });
@@ -859,16 +859,16 @@ document.addEventListener("DOMContentLoaded", function() {
             success: function(res) {
                 hideLoader();
                 if (res.success) {
-                    Swal.fire('¡Campaña Creada!', res.message, 'success').then(() => {
+                    Swal.fire({ titleText: '¡Campaña Creada!', text: res.message, icon: 'success' }).then(() => {
                         location.reload();
                     });
                 } else {
-                    Swal.fire('Error', res.message, 'error');
+                    Swal.fire({ titleText: 'Error', text: res.message, icon: 'error' });
                 }
             },
             error: function(xhr) {
                 hideLoader();
-                Swal.fire('Error', xhr.responseJSON?.message || 'Error al crear campaña.', 'error');
+                Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'Error al crear campaña.', icon: 'error' });
             }
         });
     });
@@ -910,7 +910,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     }
                 } else {
                     if (assetId) {
-                        Swal.fire('No encontrado', res.message || 'No se encontró el bien seleccionado.', 'warning');
+                        Swal.fire({ titleText: 'No encontrado', text: res.message || 'No se encontró el bien seleccionado.', icon: 'warning' });
                     } else {
                         promptCatalogSearch(query);
                     }
@@ -919,7 +919,7 @@ document.addEventListener("DOMContentLoaded", function() {
             error: function(xhr) {
                 hideLoader();
                 if (assetId) {
-                    Swal.fire('Error', xhr.responseJSON?.message || 'No se pudo cargar el bien seleccionado.', 'error');
+                    Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'No se pudo cargar el bien seleccionado.', icon: 'error' });
                 } else {
                     promptCatalogSearch(query);
                 }
@@ -1080,11 +1080,11 @@ document.addEventListener("DOMContentLoaded", function() {
                 const item = $(`
                     <div class="d-flex align-items-center justify-content-between py-1.5 px-2 mb-1.5 bg-white rounded-2 border">
                         <div>
-                            <span class="badge bg-secondary-subtle text-secondary border me-1.5 font-monospace">AÑO ${h.campaign_year}</span>
-                            <strong class="text-dark">${h.asset_status}</strong>
+                            <span class="badge bg-secondary-subtle text-secondary border me-1.5 font-monospace">AÑO ${esc(h.campaign_year)}</span>
+                            <strong class="text-dark">${esc(h.asset_status)}</strong>
                             ${h.found == 1 ? '<span class="text-success ms-1.5 fs-9">✓ Hallado</span>' : '<span class="text-danger ms-1.5 fs-9">✗ Faltante</span>'}
                         </div>
-                        <span class="text-muted fs-9">${fmtDateTime(h.verified_at)}</span>
+                        <span class="text-muted fs-9">${esc(fmtDateTime(h.verified_at))}</span>
                     </div>
                 `);
                 historyContainer.append(item);
@@ -1124,11 +1124,11 @@ document.addEventListener("DOMContentLoaded", function() {
                     video.srcObject = stream;
                 })
                 .catch(err => {
-                    Swal.fire('Cámara no detectada', 'No se pudo acceder a la webcam en este equipo. Puede usar el botón "Tomar / Subir Foto" para cargar una imagen desde su dispositivo.', 'warning');
+                    Swal.fire({ titleText: 'Cámara no detectada', text: 'No se pudo acceder a la webcam en este equipo. Puede usar el botón "Tomar / Subir Foto" para cargar una imagen desde su dispositivo.', icon: 'warning' });
                     $('#webcamModal').modal('hide');
                 });
         } else {
-            Swal.fire('No compatible', 'El navegador no soporta captura de webcam nativa. Use "Tomar / Subir Foto".', 'info');
+            Swal.fire({ titleText: 'No compatible', text: 'El navegador no soporta captura de webcam nativa. Use "Tomar / Subir Foto".', icon: 'info' });
             $('#webcamModal').modal('hide');
         }
     });
@@ -1208,13 +1208,13 @@ document.addEventListener("DOMContentLoaded", function() {
                         html: `
                             <div class="p-3 bg-light rounded-3 border text-start mb-3 fs-8">
                                 <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
-                                    <span class="font-monospace fw-bold text-primary fs-7">${assetCode}</span>
+                                    <span class="font-monospace fw-bold text-primary fs-7">${esc(assetCode)}</span>
                                     <span class="badge bg-success py-1 px-2.5 rounded-pill">✓ Inventariado ${activeYear}</span>
                                 </div>
-                                <div class="text-dark fw-bold mb-1">${assetType}</div>
-                                <div class="text-secondary mb-1"><i class="fa-solid fa-building me-1.5 text-primary"></i> <strong>Oficina:</strong> ${officeName}</div>
-                                <div class="text-secondary mb-1"><i class="fa-solid fa-user-shield me-1.5 text-success"></i> <strong>Custodio:</strong> ${respName}</div>
-                                <div class="text-secondary"><i class="fa-solid fa-circle-check me-1.5 text-info"></i> <strong>Estado:</strong> ${assetStatus}</div>
+                                <div class="text-dark fw-bold mb-1">${esc(assetType)}</div>
+                                <div class="text-secondary mb-1"><i class="fa-solid fa-building me-1.5 text-primary"></i> <strong>Oficina:</strong> ${esc(officeName)}</div>
+                                <div class="text-secondary mb-1"><i class="fa-solid fa-user-shield me-1.5 text-success"></i> <strong>Custodio:</strong> ${esc(respName)}</div>
+                                <div class="text-secondary"><i class="fa-solid fa-circle-check me-1.5 text-info"></i> <strong>Estado:</strong> ${esc(assetStatus)}</div>
                             </div>
                             <p class="fw-bold text-dark mb-0 fs-7">
                                 ¿Desea imprimir la etiqueta térmica (1x1) con su código QR ahora?
@@ -1235,12 +1235,12 @@ document.addEventListener("DOMContentLoaded", function() {
                         clearScanCard();
                     });
                 } else {
-                    Swal.fire('Error', res.message, 'error');
+                    Swal.fire({ titleText: 'Error', text: res.message, icon: 'error' });
                 }
             },
             error: function(xhr) {
                 hideLoader();
-                Swal.fire('Error', xhr.responseJSON?.message || 'Error al guardar verificación.', 'error');
+                Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'Error al guardar verificación.', icon: 'error' });
             }
         });
     });
@@ -1274,7 +1274,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     success: function(res) {
                         hideLoader();
                         if (res.success) {
-                            Swal.fire('Revertido', res.message, 'success');
+                            Swal.fire({ titleText: 'Revertido', text: res.message, icon: 'success' });
                             if (res.data?.stats) {
                                 updateKpis(res.data.stats);
                             }
@@ -1282,12 +1282,12 @@ document.addEventListener("DOMContentLoaded", function() {
                             // Recargar tarjeta del bien reflejando estado Pendiente
                             searchAsset(null, assetId);
                         } else {
-                            Swal.fire('Error', res.message, 'error');
+                            Swal.fire({ titleText: 'Error', text: res.message, icon: 'error' });
                         }
                     },
                     error: function(xhr) {
                         hideLoader();
-                        Swal.fire('Error', xhr.responseJSON?.message || 'No se pudo revertir la verificación.', 'error');
+                        Swal.fire({ titleText: 'Error', text: xhr.responseJSON?.message || 'No se pudo revertir la verificación.', icon: 'error' });
                     }
                 });
             }
@@ -1401,7 +1401,7 @@ document.addEventListener("DOMContentLoaded", function() {
                             <div class="card border rounded-3 p-3 transition-all hover-shadow ${isVerified ? 'border-success border-opacity-25 bg-success bg-opacity-10' : 'bg-white'}">
                                 <div class="d-flex align-items-start gap-3">
                                     <div class="border rounded-3 p-1 bg-white text-center shadow-xs" style="width: 65px; height: 65px; flex-shrink: 0;">
-                                        <img src="${photoUrl}" 
+                                        <img src="${esc(photoUrl)}" 
                                              class="img-fluid rounded-2" 
                                              style="max-height: 100%; max-width: 100%; object-fit: cover;" 
                                              alt="Foto"
@@ -1412,10 +1412,10 @@ document.addEventListener("DOMContentLoaded", function() {
                                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-1">
                                             <div class="d-flex align-items-center gap-2">
                                                 <span class="font-monospace fw-bold text-primary fs-7 bg-primary bg-opacity-10 px-2 py-0.5 rounded-2">
-                                                    ${escapeHtml(item.custom_code || 'S/C')}
+                                                    ${esc(item.custom_code || 'S/C')}
                                                 </span>
                                                 <span class="badge ${statusBadgeClass} py-1 px-2 rounded-pill fs-8">
-                                                    ${escapeHtml(item.asset_status || 'Bueno')}
+                                                    ${esc(item.asset_status || 'Bueno')}
                                                 </span>
                                             </div>
 
@@ -1432,26 +1432,26 @@ document.addEventListener("DOMContentLoaded", function() {
                                             </div>
                                         </div>
 
-                                        <h6 class="fw-bold text-dark mb-1 fs-7">${escapeHtml(item.type || 'Sin Denominación')}</h6>
+                                        <h6 class="fw-bold text-dark mb-1 fs-7">${esc(item.type || 'Sin Denominación')}</h6>
 
                                         <div class="text-secondary fs-8 mb-2 d-flex flex-wrap gap-x-3 gap-y-1">
-                                            <span><strong>Marca:</strong> ${escapeHtml(item.brand || 'S/M')}</span>
+                                            <span><strong>Marca:</strong> ${esc(item.brand || 'S/M')}</span>
                                             <span class="mx-1">•</span>
-                                            <span><strong>Modelo:</strong> ${escapeHtml(item.model || 'S/M')}</span>
+                                            <span><strong>Modelo:</strong> ${esc(item.model || 'S/M')}</span>
                                             <span class="mx-1">•</span>
-                                            <span><strong>Serie:</strong> <span class="font-monospace">${escapeHtml(item.serial_number || 'S/N')}</span></span>
-                                            ${item.color ? `<span class="mx-1">•</span><span><strong>Color:</strong> ${escapeHtml(item.color)}</span>` : ''}
+                                            <span><strong>Serie:</strong> <span class="font-monospace">${esc(item.serial_number || 'S/N')}</span></span>
+                                            ${item.color ? `<span class="mx-1">•</span><span><strong>Color:</strong> ${esc(item.color)}</span>` : ''}
                                         </div>
 
                                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 border-top border-light fs-8">
                                             <div class="text-muted text-truncate" style="max-width: 60%;">
-                                                <i class="fa-solid fa-building text-secondary me-1"></i> <strong>${escapeHtml(item.office_name || 'Sin Área')}</strong>
+                                                <i class="fa-solid fa-building text-secondary me-1"></i> <strong>${esc(item.office_name || 'Sin Área')}</strong>
                                                 <span class="mx-1">•</span>
-                                                <i class="fa-solid fa-user-shield text-success me-1"></i> ${escapeHtml(item.responsible_name || 'Sin Asignar')}
+                                                <i class="fa-solid fa-user-shield text-success me-1"></i> ${esc(item.responsible_name || 'Sin Asignar')}
                                             </div>
 
                                             <div class="d-flex align-items-center gap-2">
-                                                <a href="<?= BASE_URL ?>/bienes/etiqueta/${item.id}?print=true&year=${activeYear}" 
+                                                <a href="<?= BASE_URL ?>/bienes/etiqueta/${esc(item.id)}?print=true&year=${esc(activeYear)}" 
                                                    target="_blank" 
                                                    class="btn btn-sm btn-outline-dark rounded-pill px-2.5 py-1 fs-8" 
                                                    title="Imprimir Etiqueta Térmica 1x1">
@@ -1459,8 +1459,8 @@ document.addEventListener("DOMContentLoaded", function() {
                                                 </a>
                                                 <button type="button" 
                                                         class="btn btn-sm btn-primary rounded-pill px-3 py-1 fs-8 fw-bold btn-select-catalog-asset" 
-                                                        data-id="${item.id}"
-                                                        data-code="${escapeHtml(item.custom_code)}">
+                                                        data-id="${esc(item.id)}"
+                                                        data-code="${esc(item.custom_code)}">
                                                     <i class="fa-solid fa-check me-1"></i> Seleccionar
                                                 </button>
                                             </div>
@@ -1562,16 +1562,6 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    function escapeHtml(text) {
-        if (!text) return '';
-        return String(text)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
-    }
-
     // Auxiliares
     function updateKpis(stats) {
         $('#kpiTotalAssets').text(Number(stats.total_assets).toLocaleString());
@@ -1595,7 +1585,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
     function showLoader(msg = 'Cargando...') {
         Swal.fire({
-            title: msg,
+            titleText: msg,
             allowOutsideClick: false,
             didOpen: () => {
                 Swal.showLoading();

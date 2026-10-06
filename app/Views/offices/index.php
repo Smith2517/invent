@@ -12,7 +12,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
                 <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-building me-2 text-secondary"></i> Listado de Oficinas / Áreas</h6>
-                <?php if (in_array('ROLE_CREATE', $userPermissions)): ?>
+                <?php if (in_array('CATALOG_CREATE', $userPermissions)): ?>
                     <button type="button" class="btn btn-primary rounded-3 btn-create-office">
                         <i class="fa-solid fa-plus me-1"></i> Registrar Oficina
                     </button>
@@ -41,12 +41,12 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="d-flex justify-content-center gap-1">
-                                            <?php if (in_array('ROLE_EDIT', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_EDIT', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-office" data-id="<?= $office['id'] ?>" title="Editar">
                                                     <i class="fa-solid fa-pen"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            <?php if (in_array('ROLE_DELETE', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_DELETE', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-office" data-id="<?= $office['id'] ?>" data-code="<?= htmlspecialchars($office['code']) ?>" data-name="<?= htmlspecialchars($office['name']) ?>" title="Eliminar">
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
@@ -150,12 +150,12 @@
                         actionUrl = `<?= BASE_URL ?>/api/offices/actualizar/${id}`;
                         officeModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información de la oficina.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información de la oficina.', icon: 'error' });
                 }
             });
         });
@@ -186,7 +186,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -195,7 +195,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -238,7 +238,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -247,7 +247,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', errorMsg, 'error');
+                            Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                         }
                     });
                 }

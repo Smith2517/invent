@@ -15,7 +15,7 @@ $auth = [\App\Middlewares\AuthMiddleware::class];
 // -----------------------------------------------------
 $router->get('/login', 'AuthController@login');
 $router->post('/login', 'AuthController@loginPost');
-$router->get('/logout', 'AuthController@logout', [], $auth);
+$router->post('/logout', 'AuthController@logout', [], $auth);   // §2.11: POST + CSRF
 $router->get('/forbidden', 'AuthController@forbidden');
 
 // -----------------------------------------------------
@@ -66,92 +66,92 @@ $router->get('/api/bienes/buscar-por-codigo', 'AssetController@ajaxGetIdByCode',
 // Rutas de Gestión de Parámetros de Bienes (Grupos y Subgrupos)
 // -----------------------------------------------------
 // Rutas de Grupos
-$router->get('/groups', 'GroupController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/groups/detalle/{id}', 'GroupController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/groups/guardar', 'GroupController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/groups/actualizar/{id}', 'GroupController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/groups/eliminar/{id}', 'GroupController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/groups', 'GroupController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/groups/detalle/{id}', 'GroupController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/groups/guardar', 'GroupController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/groups/actualizar/{id}', 'GroupController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/groups/eliminar/{id}', 'GroupController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // Rutas de Subgrupos
-$router->get('/api/subgroups/detalle/{id}', 'SubgroupController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/subgroups/guardar', 'SubgroupController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/subgroups/actualizar/{id}', 'SubgroupController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/subgroups/eliminar/{id}', 'SubgroupController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/api/subgroups/detalle/{id}', 'SubgroupController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/subgroups/guardar', 'SubgroupController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/subgroups/actualizar/{id}', 'SubgroupController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/subgroups/eliminar/{id}', 'SubgroupController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Responsables de Custodio
 // -----------------------------------------------------
-$router->get('/responsibles', 'ResponsibleController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/responsibles/detalle/{id}', 'ResponsibleController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/responsibles/guardar', 'ResponsibleController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/responsibles/actualizar/{id}', 'ResponsibleController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/responsibles/eliminar/{id}', 'ResponsibleController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/responsibles', 'ResponsibleController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/responsibles/detalle/{id}', 'ResponsibleController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/responsibles/guardar', 'ResponsibleController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/responsibles/actualizar/{id}', 'ResponsibleController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/responsibles/eliminar/{id}', 'ResponsibleController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 $router->get('/api/responsibles/lookup', 'ResponsibleController@ajaxLookup', ['ASSET_VIEW'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Oficinas / Áreas
 // -----------------------------------------------------
-$router->get('/offices', 'OfficeController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/offices/detalle/{id}', 'OfficeController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/offices/guardar', 'OfficeController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/offices/actualizar/{id}', 'OfficeController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/offices/eliminar/{id}', 'OfficeController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/offices', 'OfficeController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/offices/detalle/{id}', 'OfficeController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/offices/guardar', 'OfficeController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/offices/actualizar/{id}', 'OfficeController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/offices/eliminar/{id}', 'OfficeController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Fuentes de Financiamiento
 // -----------------------------------------------------
-$router->get('/funding-sources', 'FundingSourceController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/funding-sources/detalle/{id}', 'FundingSourceController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/funding-sources/guardar', 'FundingSourceController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/funding-sources/actualizar/{id}', 'FundingSourceController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/funding-sources/eliminar/{id}', 'FundingSourceController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/funding-sources', 'FundingSourceController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/funding-sources/detalle/{id}', 'FundingSourceController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/funding-sources/guardar', 'FundingSourceController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/funding-sources/actualizar/{id}', 'FundingSourceController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/funding-sources/eliminar/{id}', 'FundingSourceController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Locales / Localidades
 // -----------------------------------------------------
-$router->get('/locations', 'LocationController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/locations/detalle/{id}', 'LocationController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/locations/guardar', 'LocationController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/locations/actualizar/{id}', 'LocationController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/locations/eliminar/{id}', 'LocationController@ajaxDelete', ['ROLE_EDIT'], $auth);
+$router->get('/locations', 'LocationController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/locations/detalle/{id}', 'LocationController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/locations/guardar', 'LocationController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/locations/actualizar/{id}', 'LocationController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/locations/eliminar/{id}', 'LocationController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Catálogos Contables y Regulatorios
 // -----------------------------------------------------
 // Centros de Costo
-$router->get('/cost-centers', 'CostCenterController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/cost-centers/detalle/{id}', 'CostCenterController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/cost-centers/guardar', 'CostCenterController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/cost-centers/actualizar/{id}', 'CostCenterController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/cost-centers/eliminar/{id}', 'CostCenterController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/cost-centers', 'CostCenterController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/cost-centers/detalle/{id}', 'CostCenterController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/cost-centers/guardar', 'CostCenterController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/cost-centers/actualizar/{id}', 'CostCenterController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/cost-centers/eliminar/{id}', 'CostCenterController@ajaxDelete', ['CATALOG_DELETE'], $auth);
 $router->get('/api/cost-centers/lookup', 'CostCenterController@ajaxLookup', ['ASSET_VIEW'], $auth);
 
 // Cuentas Contables del Activo
-$router->get('/asset-accounts', 'AssetAccountController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/asset-accounts/detalle/{id}', 'AssetAccountController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/asset-accounts/guardar', 'AssetAccountController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/asset-accounts/actualizar/{id}', 'AssetAccountController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/asset-accounts/eliminar/{id}', 'AssetAccountController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/asset-accounts', 'AssetAccountController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/asset-accounts/detalle/{id}', 'AssetAccountController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/asset-accounts/guardar', 'AssetAccountController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/asset-accounts/actualizar/{id}', 'AssetAccountController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/asset-accounts/eliminar/{id}', 'AssetAccountController@ajaxDelete', ['CATALOG_DELETE'], $auth);
 $router->get('/api/asset-accounts/lookup', 'AssetAccountController@ajaxLookup', ['ASSET_VIEW'], $auth);
-$router->post('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['ROLE_VIEW'], $auth);
-$router->get('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['ROLE_VIEW'], $auth);
+$router->post('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['CATALOG_VIEW'], $auth);
+$router->get('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['CATALOG_VIEW'], $auth);
 $router->post('/api/asset-accounts/lookup-datatable', 'AssetAccountController@ajaxLookupDatatable', ['ASSET_VIEW'], $auth);
 $router->get('/api/asset-accounts/lookup-datatable', 'AssetAccountController@ajaxLookupDatatable', ['ASSET_VIEW'], $auth);
 
 // Clases SUNASS
-$router->get('/sunass-classes', 'SunassClassController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/sunass-classes/detalle/{id}', 'SunassClassController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/sunass-classes/guardar', 'SunassClassController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/sunass-classes/actualizar/{id}', 'SunassClassController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/sunass-classes/eliminar/{id}', 'SunassClassController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/sunass-classes', 'SunassClassController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/sunass-classes/detalle/{id}', 'SunassClassController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/sunass-classes/guardar', 'SunassClassController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/sunass-classes/actualizar/{id}', 'SunassClassController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/sunass-classes/eliminar/{id}', 'SunassClassController@ajaxDelete', ['CATALOG_DELETE'], $auth);
 $router->get('/api/sunass-classes/lookup', 'SunassClassController@ajaxLookup', ['ASSET_VIEW'], $auth);
 
 // Causales de Baja
-$router->get('/discharge-reasons', 'DischargeReasonController@index', ['ROLE_VIEW'], $auth);
-$router->get('/api/discharge-reasons/detalle/{id}', 'DischargeReasonController@ajaxDetail', ['ROLE_VIEW'], $auth);
-$router->post('/api/discharge-reasons/guardar', 'DischargeReasonController@ajaxSave', ['ROLE_EDIT'], $auth);
-$router->post('/api/discharge-reasons/actualizar/{id}', 'DischargeReasonController@ajaxUpdate', ['ROLE_EDIT'], $auth);
-$router->post('/api/discharge-reasons/eliminar/{id}', 'DischargeReasonController@ajaxDelete', ['ROLE_DELETE'], $auth);
+$router->get('/discharge-reasons', 'DischargeReasonController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/discharge-reasons/detalle/{id}', 'DischargeReasonController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/discharge-reasons/guardar', 'DischargeReasonController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/discharge-reasons/actualizar/{id}', 'DischargeReasonController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/discharge-reasons/eliminar/{id}', 'DischargeReasonController@ajaxDelete', ['CATALOG_DELETE'], $auth);
 $router->get('/api/discharge-reasons/lookup', 'DischargeReasonController@ajaxLookup', ['ASSET_VIEW'], $auth);
 
 

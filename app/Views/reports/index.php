@@ -272,18 +272,18 @@
                         
                         assets.forEach(asset => {
                             const badgeClass = getBadgeClass(asset.asset_status);
-                            const statusBadge = `<span class="badge bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8 ${badgeClass}">${asset.asset_status}</span>`;
+                            const statusBadge = `<span class="badge bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8 ${badgeClass}">${esc(asset.asset_status)}</span>`;
                             const cleanBrand = asset.brand || 'N/A';
                             const cleanModel = asset.model || 'N/A';
 
                             resultsTable.row.add([
-                                `<span class="fw-bold text-primary">${asset.custom_code}</span>`,
-                                `<span class="fw-semibold text-dark">${asset.type}</span>`,
-                                `${cleanBrand} / ${cleanModel}`,
-                                formatDate(asset.entry_date),
-                                htmlspecialchars(asset.office_name),
-                                htmlspecialchars(asset.location_name),
-                                htmlspecialchars(asset.responsible_name),
+                                `<span class="fw-bold text-primary">${esc(asset.custom_code)}</span>`,
+                                `<span class="fw-semibold text-dark">${esc(asset.type)}</span>`,
+                                `${esc(cleanBrand)} / ${esc(cleanModel)}`,
+                                esc(formatDate(asset.entry_date)),
+                                esc(asset.office_name),
+                                esc(asset.location_name),
+                                esc(asset.responsible_name),
                                 statusBadge
                             ]);
                         });
@@ -319,11 +319,11 @@
                                 conservationHtml += `
                                 <div>
                                     <div class="d-flex justify-content-between align-items-center fs-7 lh-1 mb-1">
-                                        <span class="text-secondary small fw-medium">${status}</span>
-                                        <span class="text-dark fw-bold small">${count} (${pct}%)</span>
+                                        <span class="text-secondary small fw-medium">${esc(status)}</span>
+                                        <span class="text-dark fw-bold small">${esc(count)} (${esc(pct)}%)</span>
                                     </div>
                                     <div class="progress rounded-pill" style="height: 4px;">
-                                        <div class="progress-bar ${progressClass} rounded-pill" role="progressbar" style="width: ${pct}%"></div>
+                                        <div class="progress-bar ${progressClass} rounded-pill" role="progressbar" style="width: ${Number(pct) || 0}%"></div>
                                     </div>
                                 </div>`;
                             }
@@ -342,7 +342,7 @@
                             });
                         }
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -351,7 +351,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -384,14 +384,5 @@
             return Math.round(value);
         }
 
-        function htmlspecialchars(str) {
-            if (typeof str !== 'string') return '';
-            return str
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
-        }
     });
 </script>

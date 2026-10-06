@@ -1,0 +1,13 @@
+# §2.8 · Carpeta de subidas: sólo se sirven imágenes; nada se ejecuta.
+Options -Indexes -ExecCGI
+<IfModule php_module>
+    php_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .pl .py .cgi .shtml
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+<FilesMatch "(?i)\.(php\d?|phtml|phar|pl|py|cgi|sh|shtml|asp|aspx|jsp|htaccess|htpasswd)$">
+    Require all denied
+</FilesMatch>
+<IfModule headers_module>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

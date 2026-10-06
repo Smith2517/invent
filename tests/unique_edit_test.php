@@ -5,7 +5,7 @@
  *   php tests/unique_edit_test.php
  *
  * Para cada módulo, contra db_patrimonio_test:
- *   1. toma un registro activo cuyos campos enviados no tengan & < > " ' (Request los re-escaparía: §2.6);
+ *   1. toma un registro activo, PREFIRIENDO uno con & < > " ' en los campos enviados (desde §2.6 la entrada\n *      se guarda tal cual, así que reenviar el mismo valor no debe alterarlo);
  *   2. envía su edición con exactamente los valores actuales → debe responder success=true;
  *   3. compara la fila completa antes/después (excepto updated_at) → debe ser idéntica;
  *   4. control negativo: cambia el código por el de OTRO registro activo → debe rechazarse sin escribir.
@@ -82,8 +82,10 @@ $fails = 0;
 $movementsBefore = (int)$pdo->query('SELECT COUNT(*) FROM movements')->fetchColumn();
 
 foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]) {
-    $noSpecial = implode(' AND ', array_map(fn($f) => "(`{$f}` IS NULL OR `{$f}` NOT REGEXP '[&<>\"\\']')", $fields));
-    $row = $pdo->query("SELECT * FROM `{$table}` WHERE deleted_at IS NULL AND {$noSpecial} {$extraWhere} ORDER BY id LIMIT 1")->fetch();
+    $hasSpecial = implode(' OR ', array_map(fn($f) => "IFNULL(`{$f}` REGEXP '[&<>\"\\']', 0)", $fields));
+    $row = $pdo->query("SELECT *, ({$hasSpecial}) AS zz_special FROM `{$table}` WHERE deleted_at IS NULL {$extraWhere} ORDER BY zz_special DESC, id LIMIT 1")->fetch();
+    $special = (int)$row['zz_special'] === 1;
+    unset($row['zz_special']);
     if (!$row) {
         printf("OMITIDO %-17s sin registro apto\n", $name);
         continue;
@@ -106,7 +108,7 @@ foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]
             restore($pdo, $table, $id, $before);
         }
     }
-    printf("%-6s %-17s id=%-5d mismo %s → %s%s\n", $ok ? 'OK' : 'FALLA', $name, $id, $uniqueCol,
+    printf("%-6s %-17s id=%-5d%s mismo %s → %s%s\n", $ok ? 'OK' : 'FALLA', $name, $id, $special ? ' [con & < > " \']' : '', $uniqueCol,
         mb_substr((string)($res['message'] ?? ''), 0, 60), $diff ? ' · cambió: ' . implode(',', $diff) . ' (restaurado)' : '');
 
     // 2) Control negativo: código de OTRO registro activo
@@ -121,6 +123,54 @@ foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]
             restore($pdo, $table, $id, $before);
         }
         printf("%-6s %-17s id=%-5d %s de otro → %s\n", $ok2 ? 'OK' : 'FALLA', '', $id, $uniqueCol, mb_substr((string)($res2['message'] ?? ''), 0, 60));
+    }
+}
+
+// 3) Registros SEMBRADOS con & < > " ' en TODOS los módulos (§2.6): se clona un registro, se le pone un texto
+//    especial guardado en crudo, se edita con los mismos valores y se verifica que no cambie. Luego se elimina.
+$special = 'ZZ Prueba "comillas" & <b>negrita</b> O\'Neil';
+$textCol = ['Bienes' => 'type', 'Responsables' => 'names', 'Usuarios' => 'full_name', 'Grupos' => 'description',
+    'Subgrupos' => 'description', 'Oficinas' => 'name', 'Locales' => 'name', 'Fuentes' => 'name', 'Centros de costo' => 'name',
+    'Clases SUNASS' => 'name', 'Causales de baja' => 'name', 'Cuentas' => 'name'];
+echo "\nRegistros sembrados con caracteres especiales:\n";
+foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]) {
+    $src = $pdo->query("SELECT * FROM `{$table}` WHERE deleted_at IS NULL {$extraWhere} ORDER BY id LIMIT 1")->fetch();
+    unset($src['id'], $src['created_at'], $src['updated_at'], $src['deleted_at']);
+    $tag = 'ZZESP' . substr(bin2hex(random_bytes(3)), 0, 5);
+    $src[$uniqueCol] = $tag;
+    if ($table === 'users') {
+        $src['email'] = strtolower($tag) . '@prueba.invalid';
+    }
+    if (isset($src['qr_code'])) {
+        $src['qr_code'] = '/public/assets/uploads/qrs/qr_10_1790883602.png';   // evita que se genere un QR (red bloqueada)
+    }
+    // Causales: el controlador normaliza código y nombre con strtoupper() (regla de negocio, no escape)
+    $expected = $table === 'discharge_reasons' ? strtoupper($special) : $special;
+    if ($table === 'discharge_reasons') {
+        $src[$uniqueCol] = strtoupper($tag);
+    }
+    $src[$textCol[$name]] = $expected;
+    $cols = array_keys($src);
+    $pdo->prepare("INSERT INTO `{$table}` (`" . implode('`,`', $cols) . "`) VALUES (:" . implode(',:', $cols) . ")")->execute($src);
+    $newId = (int)$pdo->lastInsertId();
+    try {
+        $row = $pdo->query("SELECT * FROM `{$table}` WHERE id = {$newId}")->fetch();
+        $before = snapshot($pdo, $table, $newId);
+        $post = [];
+        foreach ($fields as $f) {
+            $post[$f] = $row[$f] === null ? '' : (string)$row[$f];
+        }
+        $res = request(sprintf($route, $newId), $post);
+        $after = snapshot($pdo, $table, $newId);
+        $diff = array_keys(array_diff_assoc(array_map('strval', $before), array_map('strval', $after)));
+        $ok = ($res['success'] ?? null) === true && $diff === [] && $after[$textCol[$name]] === $expected;
+        $ok || $fails++;
+        printf("%-6s %-17s id=%-5d %s=%s → %s%s\n", $ok ? 'OK' : 'FALLA', $name, $newId, $textCol[$name],
+            json_encode($after[$textCol[$name]], JSON_UNESCAPED_UNICODE), mb_substr((string)($res['message'] ?? ''), 0, 40),
+            $diff ? ' · cambió: ' . implode(',', $diff) : '');
+    } finally {
+        $pdo->exec("DELETE FROM audit_logs WHERE affected_table = '{$table}' AND affected_record_id = {$newId}");
+        $pdo->exec("DELETE FROM `{$table}` WHERE id = {$newId}");
     }
 }
 

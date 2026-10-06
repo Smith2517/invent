@@ -12,13 +12,13 @@
 
                 <?php if (!empty($error)): ?>
                     <div class="alert alert-danger border-0 rounded-3 text-center py-2" role="alert">
-                        <i class="fa-solid fa-circle-exclamation me-2"></i> <?= $error ?>
+                        <i class="fa-solid fa-circle-exclamation me-2"></i> <?= htmlspecialchars($error) ?>
                     </div>
                 <?php endif; ?>
 
                 <?php if (!empty($success)): ?>
                     <div class="alert alert-success border-0 rounded-3 text-center py-2" role="alert">
-                        <i class="fa-solid fa-circle-check me-2"></i> <?= $success ?>
+                        <i class="fa-solid fa-circle-check me-2"></i> <?= htmlspecialchars($success) ?>
                     </div>
                 <?php endif; ?>
 

@@ -9,6 +9,8 @@ abstract class Model
     protected string $table;
     protected string $primaryKey = 'id';
     protected bool $useSoftDelete = true;
+    /** §2.5 · Columnas que nunca se copian a audit_logs (p.ej. hashes de contraseña) */
+    protected array $hiddenInLog = [];
     protected PDO $db;
 
     public function __construct()
@@ -179,6 +181,19 @@ abstract class Model
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
         $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
         
+        // §2.5: excluir columnas sensibles; se deja constancia de que cambiaron sin guardar su valor
+        foreach ($this->hiddenInLog as $hidden) {
+            $changed = ($oldData[$hidden] ?? null) !== ($newData[$hidden] ?? null);
+            foreach (['oldData', 'newData'] as $var) {
+                if (is_array($$var) && array_key_exists($hidden, $$var)) {
+                    unset($$var[$hidden]);
+                }
+            }
+            if ($changed && is_array($newData)) {
+                $newData[$hidden . '_changed'] = true;
+            }
+        }
+
         // Estructurar detalles de cambios
         $details = null;
         if ($oldData !== null || $newData !== null) {

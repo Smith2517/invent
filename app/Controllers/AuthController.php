@@ -8,6 +8,9 @@ use App\Models\User;
 
 class AuthController extends Controller
 {
+    /** §2.7: un único mensaje para usuario inexistente, clave errónea, cuenta desactivada o bloqueada */
+    private const GENERIC_LOGIN_ERROR = 'Credenciales de acceso incorrectas.';
+
     private User $userModel;
 
     public function __construct($request, $response)
@@ -51,9 +54,16 @@ class AuthController extends Controller
         }
 
         $user = $this->userModel->findByUsername($username);
+        // §2.6 (transición): usuarios creados cuando la entrada se guardaba escapada (p.ej. "a&b" → "a&amp;b")
+        // RETIRAR EN 2C (con la compatibilidad de contraseña de más abajo) una vez desplegado 2B y aplicada
+        // decode_entidades.php: a partir de ahí ningún usuario queda guardado escapado.
+        $legacyUsername = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
+        if (!$user && $legacyUsername !== $username) {
+            $user = $this->userModel->findByUsername($legacyUsername);
+        }
 
         if (!$user) {
-            Session::setFlash('error', 'Credenciales de acceso incorrectas.');
+            Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
             $this->response->redirect('/login');
             return;
         }
@@ -61,19 +71,25 @@ class AuthController extends Controller
         // Cuenta desactivada (status = 0): rechazar antes de verificar la contraseña,
         // con el mismo mensaje genérico que credenciales incorrectas
         if ((int)$user['status'] === 0) {
-            Session::setFlash('error', 'Credenciales de acceso incorrectas.');
+            Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
             $this->response->redirect('/login');
             return;
         }
 
         // Validar si la cuenta está bloqueada temporalmente (status = 2)
         if ($user['status'] == 2) {
+            // Bloqueo manual de un administrador (blocked_until NULL): indefinido, no se levanta solo.
+            // Antes strtotime(NULL) se tomaba como "vencido" y el usuario quedaba desbloqueado al intentar entrar.
+            if (empty($user['blocked_until'])) {
+                Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
+                $this->response->redirect('/login');
+                return;
+            }
             $currentTime = time();
             $blockedUntil = strtotime($user['blocked_until']);
 
             if ($blockedUntil > $currentTime) {
-                $timeDiff = ceil(($blockedUntil - $currentTime) / 60);
-                Session::setFlash('error', "Cuenta bloqueada temporalmente. Intente en {$timeDiff} minutos.");
+                Session::setFlash('error', self::GENERIC_LOGIN_ERROR);   // §2.7: sin revelar que la cuenta existe y está bloqueada
                 $this->response->redirect('/login');
                 return;
             } else {
@@ -84,7 +100,16 @@ class AuthController extends Controller
         }
 
         // Verificar la contraseña
-        if (password_verify($password, $user['password'])) {
+        // §2.6 (transición, RETIRAR EN 2C): hasta ahora la contraseña se escapaba antes de calcular el hash. Si coincide la
+        // forma escapada, se acepta y se vuelve a calcular el hash con la contraseña real (migración silenciosa).
+        $passwordOk = password_verify($password, $user['password']);
+        $legacyPassword = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
+        if (!$passwordOk && $legacyPassword !== $password && password_verify($legacyPassword, $user['password'])) {
+            $passwordOk = true;
+            $this->userModel->update($user['id'], ['password' => password_hash($password, PASSWORD_BCRYPT)]);
+        }
+
+        if ($passwordOk) {
             // Reiniciar intentos fallidos tras inicio exitoso
             $this->userModel->resetAttempts($user['id']);
             
@@ -114,25 +139,21 @@ class AuthController extends Controller
         } else {
             // Incrementar los intentos fallidos
             $this->userModel->incrementAttempts($user['id'], $user['login_attempts']);
-            
-            $attemptsLeft = 5 - ($user['login_attempts'] + 1);
-            if ($attemptsLeft <= 0) {
-                Session::setFlash('error', 'Su cuenta ha sido bloqueada temporalmente por 10 minutos debido a demasiados intentos fallidos.');
-            } else {
-                Session::setFlash('error', "Credenciales incorrectas. Le quedan {$attemptsLeft} intentos.");
-            }
+            // §2.7: el mismo mensaje que para un usuario inexistente (sin "le quedan N intentos")
+            Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
             $this->response->redirect('/login');
         }
     }
 
     /**
-     * Cerrar sesión del usuario
+     * Cerrar sesión del usuario (§2.11: sólo por POST, con CSRF)
      */
     public function logout()
     {
         $reason = $this->request->input('reason', '');
         Session::destroy();
         Session::init();
+        session_regenerate_id(true);   // HA-05: ID nuevo también al cerrar sesión
         if ($reason === 'timeout') {
             Session::setFlash('error', 'Su sesión ha expirado por inactividad. Por favor, ingrese de nuevo.');
         } else {

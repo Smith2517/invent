@@ -34,6 +34,15 @@ function login(string $user, string $pass): array
     return json_decode(substr($out, strrpos($out, '@@SMOKE@@') + 9), true) ?: [];
 }
 
+function runAs(string $method, string $uri, string $user): array
+{
+    $cmd = [PHP_BINARY, __DIR__ . '/smoke_runner.php', $method, $uri, '{}', $user];
+    $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $out = stream_get_contents($pipes[1]);
+    proc_close($p);
+    return json_decode(substr($out, strrpos($out, '@@SMOKE@@') + 9), true) ?: [];
+}
+
 $fails = 0;
 function check(string $label, bool $ok, string $detail = ''): void
 {
@@ -69,10 +78,55 @@ try {
     check('§2.1 usuario desactivado NO inicia sesión', ($r['session_user_id'] ?? null) === null);
     check('§2.1 rechazo no suma intentos fallidos', $attempts === 0, "intentos={$attempts}");
 
+    // §2.6 (transición): contraseña y usuario guardados en su forma escapada (como hacía Request::sanitize)
+    $specialPass = 'Clave&<2026>"x\'';
+    $legacyHash = password_hash(htmlspecialchars($specialPass, ENT_QUOTES, 'UTF-8'), PASSWORD_BCRYPT);
+    $pdo->prepare('UPDATE users SET password = :p, status = 1, login_attempts = 0 WHERE id = 2')->execute(['p' => $legacyHash]);
+    check('§2.6 (precondición) el hash heredado NO valida la clave real', !password_verify($specialPass, $legacyHash));
+    $r = login($orig['username'], $specialPass);
+    $newHash = $pdo->query('SELECT password FROM users WHERE id = 2')->fetchColumn();
+    check('§2.6 contraseña heredada (escapada) sigue funcionando', ($r['session_user_id'] ?? null) == 2);
+    check('§2.6 el login re-hashea: el hash guardado cambió', $newHash !== $legacyHash);
+    check('§2.6 hash migrado a la contraseña real', password_verify($specialPass, $newHash));
+    check('§2.6 la forma escapada ya no valida contra el hash nuevo', !password_verify(htmlspecialchars($specialPass, ENT_QUOTES, 'UTF-8'), $newHash));
+    $r = login($orig['username'], 'Clave&amp;<2026>');
+    check('§2.6 control: una clave distinta sigue rechazada', ($r['session_user_id'] ?? null) === null);
+    $pdo->exec('UPDATE users SET login_attempts = 0 WHERE id = 2');
+    $r = login($orig['username'], $specialPass);
+    check('§2.6 login con el hash migrado', ($r['session_user_id'] ?? null) == 2);
+
+    $pdo->exec("UPDATE users SET username = 'zz&amp;usuario', login_attempts = 0 WHERE id = 2");
+    $r = login('zz&usuario', $specialPass);
+    check('§2.6 usuario heredado (guardado escapado) inicia sesión', ($r['session_user_id'] ?? null) == 2);
+    $pdo->prepare('UPDATE users SET username = :u WHERE id = 2')->execute(['u' => $orig['username']]);
+
     // Contraseña incorrecta (control)
     $pdo->exec('UPDATE users SET status = 1, login_attempts = 0 WHERE id = 2');
     $r = login($orig['username'], 'incorrecta');
     check('control: contraseña incorrecta no inicia sesión', ($r['session_user_id'] ?? null) === null);
+
+    // §2.7: el mismo mensaje en todos los rechazos (no se puede saber si el usuario existe ni si está bloqueado)
+    $msgs = [];
+    $pdo->exec('UPDATE users SET status = 1, login_attempts = 0, blocked_until = NULL WHERE id = 2');
+    $msgs['usuario inexistente'] = login('zz_no_existe_' . bin2hex(random_bytes(3)), 'x')['flash']['error'] ?? null;
+    $msgs['clave errónea (1.er intento)'] = login($orig['username'], 'incorrecta')['flash']['error'] ?? null;
+    $pdo->exec('UPDATE users SET login_attempts = 4 WHERE id = 2');
+    $msgs['clave errónea que bloquea la cuenta'] = login($orig['username'], 'incorrecta')['flash']['error'] ?? null;
+    $pdo->exec('UPDATE users SET status = 2, blocked_until = NOW() + INTERVAL 10 MINUTE WHERE id = 2');
+    $msgs['cuenta bloqueada'] = login($orig['username'], $specialPass)['flash']['error'] ?? null;
+    $pdo->exec('UPDATE users SET status = 0, blocked_until = NULL, login_attempts = 0 WHERE id = 2');
+    $msgs['cuenta desactivada'] = login($orig['username'], $specialPass)['flash']['error'] ?? null;
+    $distinct = array_unique($msgs);
+    check('§2.7 mensaje idéntico en los 5 rechazos', count($distinct) === 1 && reset($distinct) !== null, json_encode($distinct, JSON_UNESCAPED_UNICODE));
+    check('§2.7 sin "intentos" ni "bloqueada" en el mensaje', !preg_match('/intento|bloquead/i', (string)reset($distinct)));
+
+    // §2.11: logout sólo por POST (con CSRF); GET /logout ya no cierra la sesión
+    $pdo->exec('UPDATE users SET status = 1, login_attempts = 0 WHERE id = 2');
+    $r = runAs('GET', '/logout', '2');
+    check('§2.11 GET /logout NO cierra la sesión', ($r['session_user_id'] ?? null) == 2);
+    $r = runAs('POST', '/logout', '2');
+    check('§2.11 POST /logout cierra la sesión', ($r['session_user_id'] ?? null) === null);
+    check('HA-05 ID de sesión nuevo al cerrar sesión', ($r['session_id_changed'] ?? false) === true);
 } finally {
     $pdo->prepare('UPDATE users SET password = :p, status = :s, login_attempts = :a, blocked_until = :b WHERE id = 2')
         ->execute(['p' => $orig['password'], 's' => $orig['status'], 'a' => $orig['login_attempts'], 'b' => $orig['blocked_until']]);

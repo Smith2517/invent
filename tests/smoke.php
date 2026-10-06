@@ -79,6 +79,9 @@ $cases = [
 
     // Control de acceso
     ['Sin sesión → redirige',     'GET', '/bienes', [], 'redirect', null, 'anon'],
+    ['Inventariador: Grupos sin CATALOG_VIEW → redirige', 'GET', '/groups', [], 'redirect', '§2.2', '2'],
+    ['Inventariador: búsqueda de responsables (ASSET_VIEW)', 'GET', '/api/responsibles/lookup?q=a', [], 'json_any', '§2.2', '2'],
+    ['Inventariador: guardar grupo → rechazo', 'POST', '/api/groups/guardar', ['code' => 'ZZ', 'description' => 'ZZ'], 'json_rejected', '§2.2', '2'],
 ];
 
 function runCase(string $runner, string $method, string $uri, array $post, string $user): array

@@ -219,12 +219,12 @@
                         actionUrl = `<?= BASE_URL ?>/api/users/actualizar/${id}`;
                         userModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del usuario.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del usuario.', icon: 'error' });
                 }
             });
         });
@@ -255,7 +255,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -264,7 +264,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -276,7 +276,7 @@
 
             // Validación de seguridad frontend: No eliminarse a sí mismo
             if (id === parseInt(currentUserId)) {
-                Swal.fire('Acción Denegada', 'No puede dar de baja su propia cuenta de usuario en sesión.', 'error');
+                Swal.fire({ titleText: 'Acción Denegada', text: 'No puede dar de baja su propia cuenta de usuario en sesión.', icon: 'error' });
                 return;
             }
 
@@ -312,7 +312,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -321,7 +321,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', errorMsg, 'error');
+                            Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                         }
                     });
                 }

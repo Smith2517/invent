@@ -16,7 +16,7 @@ class View
         $viewFile = ROOT_DIR . '/app/Views/' . str_replace('.', '/', $view) . '.php';
 
         if (!file_exists($viewFile)) {
-            die("Error: La vista {$view} no existe en el directorio de vistas.");
+            throw new \RuntimeException("La vista {$view} no existe en el directorio de vistas.");
         }
 
         // Iniciar el búfer de salida para capturar la vista renderizada
@@ -30,7 +30,7 @@ class View
             if (file_exists($layoutFile)) {
                 include $layoutFile;
             } else {
-                die("Error: El layout {$layout} no existe en la carpeta de layouts.");
+                throw new \RuntimeException("El layout {$layout} no existe en la carpeta de layouts.");
             }
         } else {
             // Si no hay layout, imprimir el contenido directamente

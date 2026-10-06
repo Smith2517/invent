@@ -58,7 +58,7 @@
                     <i class="fa-solid fa-list-check me-2 text-secondary"></i>
                     Maestro General de Cuentas Contables (Procesamiento en Servidor)
                 </h6>
-                <?php if (in_array('ROLE_CREATE', $userPermissions) || in_array('ROLE_EDIT', $userPermissions)): ?>
+                <?php if (in_array('CATALOG_CREATE', $userPermissions) || in_array('CATALOG_EDIT', $userPermissions)): ?>
                     <button type="button" class="btn btn-primary rounded-3 btn-create-account">
                         <i class="fa-solid fa-plus me-1"></i> Registrar Cuenta Contable
                     </button>
@@ -255,12 +255,12 @@
                         actionUrl = `<?= BASE_URL ?>/api/asset-accounts/actualizar/${id}`;
                         accountModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información.', icon: 'error' });
                 }
             });
         });
@@ -290,7 +290,7 @@
                         });
                         accountsTable.ajax.reload(null, false);
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -299,7 +299,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         msg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', msg, 'error');
+                    Swal.fire({ titleText: 'Error', text: msg, icon: 'error' });
                 }
             });
         });
@@ -341,7 +341,7 @@
                                 });
                                 accountsTable.ajax.reload(null, false);
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -350,7 +350,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 msg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', msg, 'error');
+                            Swal.fire({ titleText: 'Error', text: msg, icon: 'error' });
                         }
                     });
                 }

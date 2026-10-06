@@ -109,6 +109,10 @@ if ($userArg !== 'anon') {
     $_SESSION['user_role_id']     = $user['role_id'];
     $_SESSION['user_role_name']   = $user['role_name'];
     $_SESSION['user_permissions'] = (new App\Models\User())->getPermissions((int)$user['role_id']);
+    // Simula una sesión con permisos viejos (§2.4): SMOKE_SESSION_PERMS="CODE1,CODE2"
+    if (($stale = getenv('SMOKE_SESSION_PERMS')) !== false) {
+        $_SESSION['user_permissions'] = array_values(array_filter(explode(',', $stale)));
+    }
     $_SESSION['last_activity']    = time();
 }
 $_SESSION['csrf_token'] = bin2hex(random_bytes(16));
@@ -133,6 +137,7 @@ register_shutdown_function(function () {
         'session_user_id' => $_SESSION['user_id'] ?? null,
         'qr_generated' => (int)App\Core\Database::getConnection()->query("SELECT COUNT(*) FROM assets WHERE qr_code IS NOT NULL AND qr_code <> ''")->fetchColumn() !== $GLOBALS['smokeQrBefore'],
         'session_id_changed' => session_id() !== $GLOBALS['smokeSessionIdBefore'],
+        'flash' => $_SESSION['flash'] ?? null,
         'session_ini' => [
             'use_strict_mode'  => ini_get('session.use_strict_mode'),
             'use_only_cookies' => ini_get('session.use_only_cookies'),

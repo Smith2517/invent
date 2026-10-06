@@ -11,6 +11,7 @@ use App\Models\Office;
 use App\Models\Location;
 use App\Models\FundingSource;
 use App\Services\QrService;
+use App\Services\ImageUploadService;
 
 class AssetController extends Controller
 {
@@ -273,9 +274,14 @@ class AssetController extends Controller
         // Asegurar la existencia física del código QR antes de imprimir etiqueta
         QrService::ensureQr($asset);
 
+        // §5.2: el año de la etiqueta se valida aquí como entero (antes la vista leía $_GET directamente)
+        $year = filter_var($this->request->query('year'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+
         $this->render('assets/label', [
-            'title' => 'Etiqueta: ' . htmlspecialchars($asset['custom_code']),
-            'asset' => $asset
+            'title'     => 'Etiqueta: ' . $asset['custom_code'],
+            'asset'     => $asset,
+            'year'      => $year !== false ? $year : (int)date('Y'),
+            'autoPrint' => $this->request->query('print') === 'true'
         ], ''); // Renderizar sin layout
     }
 
@@ -439,7 +445,7 @@ class AssetController extends Controller
         $row = $stmt->fetch();
         
         if (!$row) {
-            $this->response->error("No se encontró ningún bien con el código escaneado: " . htmlspecialchars($code));
+            $this->response->error("No se encontró ningún bien con el código escaneado: " . $code);
             return;
         }
 
@@ -738,26 +744,8 @@ class AssetController extends Controller
      */
     private function uploadPhoto(array $file): ?string
     {
-        $uploadDir = PUBLIC_DIR . '/assets/uploads';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-
-        $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-        $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-
-        if (!in_array(strtolower($ext), $allowed)) {
-            return null;
-        }
-
-        $fileName = 'asset_' . uniqid() . '_' . time() . '.' . $ext;
-        $target = $uploadDir . '/' . $fileName;
-
-        if (move_uploaded_file($file['tmp_name'], $target)) {
-            return ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
-        }
-
-        return null;
+        // §2.8: se valida el contenido (no la extensión) y se guarda una copia re-codificada
+        return ImageUploadService::fromUpload($file, 'asset');
     }
 
     /**
@@ -766,28 +754,16 @@ class AssetController extends Controller
     private function uploadMultiplePhotos(array $files): array
     {
         $uploadedPaths = [];
-        $uploadDir = PUBLIC_DIR . '/assets/uploads';
-        
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-
-        $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-
-        for ($i = 0; $i < count($files['name']); $i++) {
-            if ($files['error'][$i] === UPLOAD_ERR_OK) {
-                $ext = pathinfo($files['name'][$i], PATHINFO_EXTENSION);
-                if (in_array(strtolower($ext), $allowed)) {
-                    $fileName = 'asset_extra_' . uniqid() . '_' . $i . '_' . time() . '.' . $ext;
-                    $target = $uploadDir . '/' . $fileName;
-
-                    if (move_uploaded_file($files['tmp_name'][$i], $target)) {
-                        $uploadedPaths[] = ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
-                    }
-                }
+        $count = is_array($files['name'] ?? null) ? count($files['name']) : 0;
+        for ($i = 0; $i < min($count, 10); $i++) {
+            $path = ImageUploadService::fromUpload([
+                'name' => $files['name'][$i], 'tmp_name' => $files['tmp_name'][$i],
+                'error' => $files['error'][$i], 'size' => $files['size'][$i],
+            ], 'asset_extra');
+            if ($path !== null) {
+                $uploadedPaths[] = $path;
             }
         }
-
         return $uploadedPaths;
     }
 

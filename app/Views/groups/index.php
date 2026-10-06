@@ -30,7 +30,7 @@
                 <div class="card border-0 shadow-sm">
                     <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
                         <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-table-list me-2 text-secondary"></i> Catálogo de Grupos</h6>
-                        <?php if (in_array('ROLE_CREATE', $userPermissions)): ?>
+                        <?php if (in_array('CATALOG_CREATE', $userPermissions)): ?>
                             <button type="button" class="btn btn-primary rounded-3 btn-create-group">
                                 <i class="fa-solid fa-plus me-1"></i> Registrar Grupo
                             </button>
@@ -59,12 +59,12 @@
                                             </td>
                                             <td class="text-center">
                                                 <div class="d-flex justify-content-center gap-1">
-                                                    <?php if (in_array('ROLE_EDIT', $userPermissions)): ?>
+                                                    <?php if (in_array('CATALOG_EDIT', $userPermissions)): ?>
                                                         <button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-group" data-id="<?= $group['id'] ?>" title="Editar">
                                                             <i class="fa-solid fa-pen"></i>
                                                         </button>
                                                     <?php endif; ?>
-                                                    <?php if (in_array('ROLE_DELETE', $userPermissions)): ?>
+                                                    <?php if (in_array('CATALOG_DELETE', $userPermissions)): ?>
                                                         <button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-group" data-id="<?= $group['id'] ?>" data-code="<?= htmlspecialchars($group['code']) ?>" title="Eliminar">
                                                             <i class="fa-solid fa-trash-can"></i>
                                                         </button>
@@ -85,7 +85,7 @@
                 <div class="card border-0 shadow-sm">
                     <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
                         <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-table-list me-2 text-secondary"></i> Catálogo de Subgrupos</h6>
-                        <?php if (in_array('ROLE_CREATE', $userPermissions)): ?>
+                        <?php if (in_array('CATALOG_CREATE', $userPermissions)): ?>
                             <button type="button" class="btn btn-primary rounded-3 btn-create-subgroup">
                                 <i class="fa-solid fa-plus me-1"></i> Registrar Subgrupo
                             </button>
@@ -116,12 +116,12 @@
                                             </td>
                                             <td class="text-center">
                                                 <div class="d-flex justify-content-center gap-1">
-                                                    <?php if (in_array('ROLE_EDIT', $userPermissions)): ?>
+                                                    <?php if (in_array('CATALOG_EDIT', $userPermissions)): ?>
                                                         <button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-subgroup" data-id="<?= $sub['id'] ?>" title="Editar">
                                                             <i class="fa-solid fa-pen"></i>
                                                         </button>
                                                     <?php endif; ?>
-                                                    <?php if (in_array('ROLE_DELETE', $userPermissions)): ?>
+                                                    <?php if (in_array('CATALOG_DELETE', $userPermissions)): ?>
                                                         <button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-subgroup" data-id="<?= $sub['id'] ?>" data-code="<?= htmlspecialchars($sub['code']) ?>" title="Eliminar">
                                                             <i class="fa-solid fa-trash-can"></i>
                                                         </button>
@@ -292,12 +292,12 @@
                         groupActionUrl = `<?= BASE_URL ?>/api/groups/actualizar/${id}`;
                         groupModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del grupo.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del grupo.', icon: 'error' });
                 }
             });
         });
@@ -328,7 +328,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -337,7 +337,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -379,7 +379,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -388,7 +388,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', errorMsg, 'error');
+                            Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                         }
                     });
                 }
@@ -433,12 +433,12 @@
                         subgroupActionUrl = `<?= BASE_URL ?>/api/subgroups/actualizar/${id}`;
                         subgroupModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del subgrupo.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del subgrupo.', icon: 'error' });
                 }
             });
         });
@@ -469,7 +469,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -478,7 +478,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -520,7 +520,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -529,7 +529,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', errorMsg, 'error');
+                            Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                         }
                     });
                 }

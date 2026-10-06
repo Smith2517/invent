@@ -36,7 +36,7 @@ class SubgroupController extends Controller
      */
     public function ajaxDetail(array $params)
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
         $id = (int)$params['id'];
         $subgroup = $this->subgroupModel->find($id);
 
@@ -53,7 +53,7 @@ class SubgroupController extends Controller
      */
     public function ajaxSave()
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
 
         $groupId = (int)$this->request->input('group_id', 0);
         $code = $this->request->input('code', '');
@@ -100,7 +100,7 @@ class SubgroupController extends Controller
      */
     public function ajaxUpdate(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $subgroup = $this->subgroupModel->find($id);
@@ -154,7 +154,7 @@ class SubgroupController extends Controller
      */
     public function ajaxDelete(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $subgroup = $this->subgroupModel->find($id);

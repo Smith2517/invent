@@ -12,6 +12,7 @@ use App\Models\Office;
 use App\Models\Responsible;
 use App\Models\Location;
 use App\Services\QrService;
+use App\Services\ImageUploadService;
 use PDO;
 
 class InventoryController extends Controller
@@ -161,7 +162,8 @@ class InventoryController extends Controller
                 'year'        => $year
             ]);
         } catch (\Exception $e) {
-            $this->response->error("Error al crear la campaña: " . $e->getMessage());
+            error_log('InventoryController::createCampaign: ' . $e->getMessage());   // §2.12
+            $this->response->error("No se pudo crear la campaña. Intente nuevamente o contacte al administrador.");
         }
     }
 
@@ -392,40 +394,18 @@ class InventoryController extends Controller
 
         // Manejar foto tomada en campo (subida de archivo o captura de cámara/webcam)
         $newPhotoPath = null;
-        if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-            $file = $_FILES['photo'];
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-            if (in_array($ext, $allowed)) {
-                $uploadDir = PUBLIC_DIR . '/assets/uploads';
-                if (!is_dir($uploadDir)) {
-                    @mkdir($uploadDir, 0755, true);
-                }
-                $fileName = 'asset_field_' . $assetId . '_' . time() . '.' . $ext;
-                $target = $uploadDir . '/' . $fileName;
-                if (@move_uploaded_file($file['tmp_name'], $target)) {
-                    $newPhotoPath = ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
-                }
+        // §2.8: se valida el contenido real de la imagen (no la extensión) y se guarda re-codificada
+        if (isset($_FILES['photo']) && $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE) {
+            $newPhotoPath = ImageUploadService::fromUpload($_FILES['photo'], 'asset_field_' . $assetId);
+            if ($newPhotoPath === null) {
+                $this->response->error('La foto no es una imagen JPG, PNG o WebP válida de hasta 5 MB.', 422);
+                return;
             }
         } elseif (!empty($_POST['photo_base64'])) {
-            $base64Data = $_POST['photo_base64'];
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-                $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
-                $type = strtolower($type[1]);
-                if (in_array($type, ['jpeg', 'jpg', 'png', 'webp'])) {
-                    $decoded = base64_decode($base64Data);
-                    if ($decoded !== false) {
-                        $uploadDir = PUBLIC_DIR . '/assets/uploads';
-                        if (!is_dir($uploadDir)) {
-                            @mkdir($uploadDir, 0755, true);
-                        }
-                        $fileName = 'asset_cam_' . $assetId . '_' . time() . '.' . ($type === 'jpeg' ? 'jpg' : $type);
-                        $target = $uploadDir . '/' . $fileName;
-                        if (@file_put_contents($target, $decoded)) {
-                            $newPhotoPath = ASSET_URL_PREFIX . '/assets/uploads/' . $fileName;
-                        }
-                    }
-                }
+            $newPhotoPath = ImageUploadService::fromDataUri((string)$_POST['photo_base64'], 'asset_cam_' . $assetId);
+            if ($newPhotoPath === null) {
+                $this->response->error('La captura no es una imagen JPG, PNG o WebP válida de hasta 5 MB.', 422);
+                return;
             }
         }
 
@@ -617,12 +597,13 @@ class InventoryController extends Controller
             'data'            => $data
         ]);
         } catch (\Exception $e) {
+            error_log('InventoryController::ajaxDatatable: ' . $e->getMessage());   // §2.12
             $this->response->json([
                 'draw'            => (int)($this->request->input('draw', 1)),
                 'recordsTotal'    => 0,
                 'recordsFiltered' => 0,
                 'data'            => [],
-                'error'           => 'Error al cargar datos: ' . $e->getMessage()
+                'error'           => 'No se pudieron cargar los datos.'
             ]);
         }
     }

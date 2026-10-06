@@ -248,15 +248,14 @@
         <!-- Columna Derecha: Año, Código QR y Fecha -->
         <div class="label-qr-column">
             <!-- Año de Inventario / Impresión Destacado sobre el QR -->
-            <?php $year = !empty($_GET['year']) ? htmlspecialchars($_GET['year']) : date('Y'); ?>
-            <div class="label-year-badge">AÑO: <?= $year ?></div>
+            <div class="label-year-badge">AÑO: <?= (int)$year ?></div>
 
             <!-- Código QR Garantizado -->
             <div class="label-qr-container">
                 <?php 
                 $qrImgUrl = \App\Services\QrService::getQrImageUrl($asset);
                 ?>
-                <img src="<?= $qrImgUrl ?>" alt="QR <?= htmlspecialchars($asset['custom_code']) ?>">
+                <img src="<?= htmlspecialchars($qrImgUrl) ?>" alt="QR <?= htmlspecialchars($asset['custom_code']) ?>">
             </div>
 
             <!-- Fecha de Registro debajo del QR -->
@@ -266,7 +265,7 @@
         </div>
     </div>
 
-    <?php if (isset($_GET['print']) && $_GET['print'] === 'true'): ?>
+    <?php if (!empty($autoPrint)): ?>
         <script>
             window.onload = function() {
                 window.print();

@@ -24,7 +24,7 @@ class ResponsibleController extends Controller
      */
     public function index()
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
 
         $responsibles = $this->responsibleModel->allWithOffice();
         $offices = $this->officeModel->all();
@@ -41,7 +41,7 @@ class ResponsibleController extends Controller
      */
     public function ajaxDetail(array $params)
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
         $id = (int)$params['id'];
 
         $responsible = $this->responsibleModel->find($id);
@@ -59,7 +59,7 @@ class ResponsibleController extends Controller
      */
     public function ajaxSave()
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
 
         $dni = trim($this->request->input('dni', ''));
         $names = trim($this->request->input('names', ''));
@@ -108,7 +108,7 @@ class ResponsibleController extends Controller
      */
     public function ajaxUpdate(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $responsible = $this->responsibleModel->find($id);
@@ -164,7 +164,7 @@ class ResponsibleController extends Controller
      */
     public function ajaxDelete(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $responsible = $this->responsibleModel->find($id);

@@ -1575,12 +1575,12 @@
                         currentActionUrl = `<?= BASE_URL ?>/api/bienes/actualizar/${assetId}`;
                         assetModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del bien.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del bien.', icon: 'error' });
                 }
             });
         });
@@ -1612,7 +1612,7 @@
                         });
                         assetsTable.ajax.reload(null, false);
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -1621,7 +1621,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -1662,12 +1662,12 @@
                                 });
                                 assetsTable.ajax.reload(null, false);
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function() {
                             hideLoader();
-                            Swal.fire('Error', 'No se pudo completar la solicitud de baja. Verifique sus permisos.', 'error');
+                            Swal.fire({ titleText: 'Error', text: 'No se pudo completar la solicitud de baja. Verifique sus permisos.', icon: 'error' });
                         }
                     });
                 }
@@ -1915,8 +1915,8 @@
                                         col.className = 'col-6 col-md-4 col-lg-3';
                                         col.innerHTML = `
                                             <div class="border rounded-3 p-1 bg-light text-center shadow-xs position-relative">
-                                                <a href="<?= BASE_URL ?>${photo.photo_path}" target="_blank">
-                                                    <img src="<?= BASE_URL ?>${photo.photo_path}" class="img-fluid rounded-2" style="height: 110px; width: 100%; object-fit: cover;" alt="Foto Soporte ${idx + 1}">
+                                                <a href="<?= BASE_URL ?>${esc(photo.photo_path)}" target="_blank">
+                                                    <img src="<?= BASE_URL ?>${esc(photo.photo_path)}" class="img-fluid rounded-2" style="height: 110px; width: 100%; object-fit: cover;" alt="Foto Soporte ${idx + 1}">
                                                 </a>
                                                 <span class="fs-8 text-muted d-block mt-1">Foto #${idx + 1}</span>
                                             </div>
@@ -1964,12 +1964,12 @@
 
                         } else {
                             hideLoader();
-                            Swal.fire('Error', response.message || 'No se pudo cargar el detalle.', 'error');
+                            Swal.fire({ titleText: 'Error', text: response.message || 'No se pudo cargar el detalle.', icon: 'error' });
                         }
                     } catch(jsErr) {
                         hideLoader();
                         console.error('Error al poblar modal de detalle:', jsErr);
-                        Swal.fire('Error', 'Ocurrió un error al mostrar el detalle del bien: ' + jsErr.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: 'Ocurrió un error al mostrar el detalle del bien: ' + jsErr.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -1986,7 +1986,7 @@
                     } else if (xhr.status === 500) {
                         errorMsg = 'Error interno del servidor en Hostinger al intentar generar el QR o procesar los datos.';
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 },
                 complete: function() {
                     // Garantía: siempre ocultar el loader al terminar
@@ -2091,12 +2091,12 @@
                         currentActionUrl = `<?= BASE_URL ?>/api/bienes/actualizar/${assetId}`;
                         assetModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del bien.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del bien.', icon: 'error' });
                 }
             });
         };
@@ -2178,7 +2178,7 @@
                     if (response.success) {
                         openEditAssetModal(response.data.id);
                     } else {
-                        Swal.fire('No encontrado', response.message, 'warning');
+                        Swal.fire({ titleText: 'No encontrado', text: response.message, icon: 'warning' });
                     }
                 },
                 error: function(xhr) {
@@ -2187,7 +2187,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         msg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', msg, 'error');
+                    Swal.fire({ titleText: 'Error', text: msg, icon: 'error' });
                 }
             });
         }
@@ -2287,15 +2287,15 @@
                     columns: [
                         { data: 'code', className: 'fw-bold text-primary font-monospace' },
                         { data: 'name', className: 'fw-semibold text-dark' },
-                        { data: 'element', render: function(d) { return `<span class="badge bg-light text-secondary border font-monospace">Elem ${d}</span>`; } },
+                        { data: 'element', render: function(d) { return `<span class="badge bg-light text-secondary border font-monospace">Elem ${esc(d)}</span>`; } },
                         { data: 'account_type' },
                         { data: 'balance_type', className: 'text-center' },
                         { data: 'action', className: 'text-center', orderable: false, searchable: false }
                     ],
                     createdRow: function(row, data) {
                         $(row).addClass('lookup-row').css('cursor', 'pointer')
-                              .attr('data-code', data.code)
-                              .attr('data-name', data.name)
+                              .attr('data-code', data.raw_code ?? data.code)
+                              .attr('data-name', data.raw_name ?? data.name)
                               .attr('title', 'Haga doble clic para transferir al bien');
                     },
                     order: [[0, 'asc']],
@@ -2339,14 +2339,14 @@
                             data.forEach(item => {
                                 rowsHtml += `
                                     <tr class="lookup-row" style="cursor: pointer;" 
-                                        data-code="${item.code || ''}" 
-                                        data-name="${item.name || ''}" 
+                                        data-code="${esc(item.code || '')}" 
+                                        data-name="${esc(item.name || '')}" 
                                         title="Haga doble clic para transferir al bien">
-                                        <td class="fw-bold text-primary font-monospace">${item.code || ''}</td>
-                                        <td class="fw-semibold text-dark">${item.name || ''}</td>
-                                        <td><span class="badge bg-light text-secondary border">${item.branch || '0101'}</span></td>
-                                        <td><span class="font-monospace small text-dark">${item.debit_account || '-'}</span></td>
-                                        <td><span class="font-monospace small text-dark">${item.credit_account || '-'}</span></td>
+                                        <td class="fw-bold text-primary font-monospace">${esc(item.code || '')}</td>
+                                        <td class="fw-semibold text-dark">${esc(item.name || '')}</td>
+                                        <td><span class="badge bg-light text-secondary border">${esc(item.branch || '0101')}</span></td>
+                                        <td><span class="font-monospace small text-dark">${esc(item.debit_account || '-')}</span></td>
+                                        <td><span class="font-monospace small text-dark">${esc(item.credit_account || '-')}</span></td>
                                         <td class="text-center">
                                             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 btn-select-lookup">
                                                 <i class="fa-solid fa-check me-1"></i>Elegir
@@ -2367,11 +2367,11 @@
                             data.forEach(item => {
                                 rowsHtml += `
                                     <tr class="lookup-row" style="cursor: pointer;" 
-                                        data-code="${item.code || ''}" 
-                                        data-name="${item.name || ''}"
+                                        data-code="${esc(item.code || '')}" 
+                                        data-name="${esc(item.name || '')}"
                                         title="Haga doble clic para transferir al bien">
-                                        <td class="fw-bold text-primary font-monospace">${item.code || ''}</td>
-                                        <td class="fw-semibold text-dark">${item.name || ''}</td>
+                                        <td class="fw-bold text-primary font-monospace">${esc(item.code || '')}</td>
+                                        <td class="fw-semibold text-dark">${esc(item.name || '')}</td>
                                         <td class="text-center">
                                             <span class="badge ${item.is_in_use == 1 ? 'bg-info-subtle text-info border' : 'bg-light text-muted border'} rounded-pill">
                                                 ${item.is_in_use == 1 ? 'Sí' : 'No'}
@@ -2397,12 +2397,12 @@
                             data.forEach(item => {
                                 rowsHtml += `
                                     <tr class="lookup-row" style="cursor: pointer;" 
-                                        data-code="${item.code || ''}" 
-                                        data-name="${item.name || ''}"
+                                        data-code="${esc(item.code || '')}" 
+                                        data-name="${esc(item.name || '')}"
                                         title="Haga doble clic para transferir al bien">
-                                        <td class="fw-bold text-danger font-monospace">${item.code || ''}</td>
-                                        <td class="fw-semibold text-dark">${item.name || ''}</td>
-                                        <td><span class="badge bg-light text-secondary border font-monospace">${item.correlative || '-'}</span></td>
+                                        <td class="fw-bold text-danger font-monospace">${esc(item.code || '')}</td>
+                                        <td class="fw-semibold text-dark">${esc(item.name || '')}</td>
+                                        <td><span class="badge bg-light text-secondary border font-monospace">${esc(item.correlative || '-')}</span></td>
                                         <td class="text-center">
                                             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 btn-select-lookup">
                                                 <i class="fa-solid fa-check me-1"></i>Elegir
@@ -2422,18 +2422,18 @@
                                 </tr>
                             `;
                             data.forEach(item => {
-                                const fullName = `${item.names || ''} ${item.surnames || ''}`.trim();
+                                const fullName = `${item.names || ''} ${item.surnames || ''}`.trim(); // texto plano: se escapa al insertarlo
                                 rowsHtml += `
                                     <tr class="lookup-row" style="cursor: pointer;" 
-                                        data-id="${item.id}"
-                                        data-code="${item.dni || ''}" 
-                                        data-name="${fullName}"
-                                        data-office-id="${item.office_id || ''}"
+                                        data-id="${esc(item.id)}"
+                                        data-code="${esc(item.dni || '')}" 
+                                        data-name="${esc(fullName)}"
+                                        data-office-id="${esc(item.office_id || '')}"
                                         title="Haga doble clic para transferir al bien">
-                                        <td class="fw-bold text-primary font-monospace">${item.dni || 'S/DNI'}</td>
-                                        <td class="fw-semibold text-dark">${fullName}</td>
-                                        <td><span class="badge bg-light text-secondary border font-monospace">${item.position || 'Custodio'}</span></td>
-                                        <td><small class="text-muted">${item.office_name || 'Sin área asignada'}</small></td>
+                                        <td class="fw-bold text-primary font-monospace">${esc(item.dni || 'S/DNI')}</td>
+                                        <td class="fw-semibold text-dark">${esc(fullName)}</td>
+                                        <td><span class="badge bg-light text-secondary border font-monospace">${esc(item.position || 'Custodio')}</span></td>
+                                        <td><small class="text-muted">${esc(item.office_name || 'Sin área asignada')}</small></td>
                                         <td class="text-center">
                                             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 btn-select-lookup">
                                                 <i class="fa-solid fa-check me-1"></i>Elegir
@@ -2457,13 +2457,13 @@
                         });
                     } else {
                         $('#lookupStatusText').text('Error al obtener datos');
-                        Swal.fire('Error', response.message || 'No se pudieron cargar los registros.', 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message || 'No se pudieron cargar los registros.', icon: 'error' });
                     }
                 },
                 error: function() {
                     $('#lookupLoadingState').addClass('d-none');
                     $('#lookupStatusText').text('Fallo de conexión');
-                    Swal.fire('Error', 'No se pudo conectar con el catálogo.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo conectar con el catálogo.', icon: 'error' });
                 }
             });
         });
@@ -2510,7 +2510,7 @@
             });
             Toast.fire({
                 icon: 'success',
-                title: `Asignado: ${code} - ${name}`
+                titleText: `Asignado: ${code} - ${name}`
             });
         }
 

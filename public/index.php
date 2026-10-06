@@ -32,6 +32,10 @@ spl_autoload_register(function ($class) {
     }
 });
 
+// §2.12: errores y excepciones no capturadas → log + respuesta genérica · §2.11: cabeceras de seguridad
+App\Core\ErrorHandler::register();
+App\Core\SecurityHeaders::send();
+
 // Inicializar la sesión de forma segura
 App\Core\Session::init();
 

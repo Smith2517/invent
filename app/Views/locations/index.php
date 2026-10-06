@@ -12,7 +12,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
                 <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-map-location-dot me-2 text-secondary"></i> Listado de Locales / Sedes</h6>
-                <?php if (in_array('ROLE_CREATE', $userPermissions)): ?>
+                <?php if (in_array('CATALOG_CREATE', $userPermissions)): ?>
                     <button type="button" class="btn btn-primary rounded-3 btn-create-location">
                         <i class="fa-solid fa-plus me-1"></i> Registrar Local
                     </button>
@@ -43,12 +43,12 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="d-flex justify-content-center gap-1">
-                                            <?php if (in_array('ROLE_EDIT', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_EDIT', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-location" data-id="<?= $loc['id'] ?>" title="Editar">
                                                     <i class="fa-solid fa-pen"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            <?php if (in_array('ROLE_DELETE', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_DELETE', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-location" data-id="<?= $loc['id'] ?>" data-code="<?= htmlspecialchars($loc['code']) ?>" data-name="<?= htmlspecialchars($loc['name']) ?>" title="Eliminar">
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
@@ -157,12 +157,12 @@
                         actionUrl = `<?= BASE_URL ?>/api/locations/actualizar/${id}`;
                         locationModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del local / sede.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del local / sede.', icon: 'error' });
                 }
             });
         });
@@ -193,7 +193,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -202,7 +202,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -245,7 +245,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -254,7 +254,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', errorMsg, 'error');
+                            Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                         }
                     });
                 }

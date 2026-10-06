@@ -79,8 +79,18 @@ class UserController extends Controller
         $roleId    = (int)$this->request->input('role_id', 0);
         $status    = (int)$this->request->input('status', 1);
 
+        // §2.2: sólo el rol 1 asigna el rol 1 o modifica a un usuario del rol 1
+        if ((int)Session::get('user_role_id') !== 1 && ($roleId === 1)) {
+            $this->response->error("Sólo el Super Administrador puede asignar o modificar ese rol.", 403);
+            return;
+        }
+
         if (empty($username) || empty($email) || empty($password) || empty($fullName) || $roleId <= 0) {
             $this->response->error("Por favor, complete todos los campos obligatorios.");
+            return;
+        }
+        if (($invalid = $this->validateRoleAndStatus($roleId, $status)) !== null) {
+            $this->response->error($invalid, 422);
             return;
         }
 
@@ -143,12 +153,28 @@ class UserController extends Controller
         $roleId    = (int)$this->request->input('role_id', 0);
         $status    = (int)$this->request->input('status', 1);
 
+        // §2.2: sólo el rol 1 asigna el rol 1 o modifica a un usuario del rol 1
+        if ((int)Session::get('user_role_id') !== 1 && ($roleId === 1 || (int)$user['role_id'] === 1)) {
+            $this->response->error("Sólo el Super Administrador puede asignar o modificar ese rol.", 403);
+            return;
+        }
+
         if (empty($username) || empty($email) || empty($fullName) || $roleId <= 0) {
             $this->response->error("Por favor, complete todos los campos obligatorios.");
             return;
         }
 
-        
+        // Fase 1: nadie cambia su propio rol ni su propio estado (evita autoescalamiento y autobloqueo)
+        if ($id === (int)Session::get('user_id')
+            && ($roleId !== (int)$user['role_id'] || $status !== (int)$user['status'])) {
+            $this->response->error("No puede cambiar su propio rol ni su propio estado. Solicítelo a otro administrador.", 403);
+            return;
+        }
+        if (($invalid = $this->validateRoleAndStatus($roleId, $status)) !== null) {
+            $this->response->error($invalid, 422);
+            return;
+        }
+
         // Validar username único excluyendo al actual
         $conflict = $this->userModel->uniqueConflict(['username' => $username], $id);
         if ($conflict !== null) {
@@ -174,6 +200,17 @@ class UserController extends Controller
             'role_id' => $roleId,
             'status' => $status
         ];
+
+        // Bloqueo manual coherente: status 2 puesto por un administrador = bloqueo indefinido (blocked_until NULL);
+        // al reactivar se reinician los intentos. Un bloqueo automático vigente (status 2 sin cambio) se conserva.
+        if ($status !== (int)$user['status']) {
+            if ($status === 2) {
+                $updateData['blocked_until'] = null;
+            } elseif ($status === 1) {
+                $updateData['login_attempts'] = 0;
+                $updateData['blocked_until'] = null;
+            }
+        }
 
         // Hashear password solo si se ingresó uno nuevo
         if (!empty($password)) {
@@ -215,5 +252,19 @@ class UserController extends Controller
         } else {
             $this->response->error("No se pudo eliminar el usuario.");
         }
+    }
+
+    /** Fase 1: el rol debe existir (y no estar dado de baja) y el estado debe ser 0, 1 o 2 */
+    private function validateRoleAndStatus(int $roleId, int $status): ?string
+    {
+        if (!in_array($status, [0, 1, 2], true)) {
+            return "Estado de usuario no válido.";
+        }
+        $st = \App\Core\Database::getConnection()->prepare("SELECT COUNT(*) FROM `roles` WHERE `id` = :id AND `deleted_at` IS NULL");
+        $st->execute(["id" => $roleId]);
+        if ((int)$st->fetchColumn() !== 1) {
+            return "El rol seleccionado no existe.";
+        }
+        return null;
     }
 }

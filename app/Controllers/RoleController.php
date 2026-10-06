@@ -77,6 +77,13 @@ class RoleController extends Controller
             return;
         }
 
+        // §2.2: fuera del rol 1, nadie modifica la matriz de su propio rol ni la del Super Administrador
+        $myRole = (int)Session::get('user_role_id');
+        if ($myRole !== 1 && ($id === $myRole || $id === 1)) {
+            $this->response->error("No puede modificar los permisos de su propio rol ni los del Super Administrador.", 403);
+            return;
+        }
+
         // Capturar los IDs de permisos enviados
         $permissionIds = $this->request->input('permissions', []);
         

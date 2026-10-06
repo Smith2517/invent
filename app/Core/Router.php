@@ -145,10 +145,10 @@ class Router
                 // Pasar parámetros de ruta y de entrada al método de acción
                 call_user_func_array([$controller, $action], [$params]);
             } else {
-                die("Error: El método {$action} no existe en el controlador {$controllerName}.");
+                throw new \RuntimeException("El método {$action} no existe en el controlador {$controllerName}.");
             }
         } else {
-            die("Error: El controlador {$fullControllerName} no existe.");
+            throw new \RuntimeException("El controlador {$fullControllerName} no existe.");
         }
     }
 }

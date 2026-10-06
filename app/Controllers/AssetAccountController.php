@@ -21,7 +21,7 @@ class AssetAccountController extends Controller
      */
     public function index()
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
 
         $db = Database::getConnection();
 
@@ -54,7 +54,7 @@ class AssetAccountController extends Controller
      */
     public function ajaxDetail(array $params)
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
         $id = (int)$params['id'];
 
         $account = $this->accountModel->find($id);
@@ -72,7 +72,7 @@ class AssetAccountController extends Controller
      */
     public function ajaxSave()
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
 
         $code = trim($this->request->input('code', ''));
         $name = trim($this->request->input('name', ''));
@@ -130,7 +130,7 @@ class AssetAccountController extends Controller
      */
     public function ajaxUpdate(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $account = $this->accountModel->find($id);
@@ -189,7 +189,7 @@ class AssetAccountController extends Controller
      */
     public function ajaxDelete(array $params)
     {
-        $this->authorize('ROLE_DELETE');
+        $this->authorize('CATALOG_DELETE');
         $id = (int)$params['id'];
 
         $account = $this->accountModel->find($id);
@@ -230,7 +230,7 @@ class AssetAccountController extends Controller
      */
     public function ajaxDatatable()
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
 
         $draw = (int)$this->request->input('draw', 1);
         $start = (int)$this->request->input('start', 0);
@@ -261,8 +261,8 @@ class AssetAccountController extends Controller
         $result = $this->accountModel->getDatatable($start, $length, $searchValue, $element, $orderCol, $orderDir);
 
         $userPerms = \App\Core\Session::get('user_permissions') ?? [];
-        $canEdit = in_array('ROLE_EDIT', $userPerms);
-        $canDelete = in_array('ROLE_DELETE', $userPerms);
+        $canEdit = in_array('CATALOG_EDIT', $userPerms);
+        $canDelete = in_array('CATALOG_DELETE', $userPerms);
 
         $formattedData = [];
         foreach ($result['data'] as $acc) {
@@ -349,6 +349,10 @@ class AssetAccountController extends Controller
             $formattedData[] = [
                 'code' => htmlspecialchars($item['code']),
                 'name' => htmlspecialchars($item['name']),
+                // §5.2: texto sin escapar para atributos data-* (se asignan con .attr(), que no interpreta HTML);
+                // evita que la descripción escapada se copie al formulario y se acumulen entidades al guardar
+                'raw_code' => $item['code'],
+                'raw_name' => $item['name'],
                 'element' => htmlspecialchars($item['element']),
                 'account_type' => $typeBadge,
                 'balance_type' => $balanceBadge,

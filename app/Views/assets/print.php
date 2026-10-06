@@ -121,7 +121,7 @@
                             <span class="text-secondary fw-semibold">Fecha de Ingreso:</span> <?= date('d/m/Y', strtotime($asset['entry_date'])) ?>
                         </div>
                         <div class="col-6 mb-2">
-                            <span class="text-secondary fw-semibold">Vida Útil Restante:</span> <?= $asset['useful_life'] ?> años
+                            <span class="text-secondary fw-semibold">Vida Útil Restante:</span> <?= (int)$asset['useful_life'] ?> años
                         </div>
                     </div>
                 </div>

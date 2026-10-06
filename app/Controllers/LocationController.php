@@ -21,7 +21,7 @@ class LocationController extends Controller
      */
     public function index()
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
 
         $locations = $this->locationModel->all();
 
@@ -36,7 +36,7 @@ class LocationController extends Controller
      */
     public function ajaxDetail(array $params)
     {
-        $this->authorize('ROLE_VIEW');
+        $this->authorize('CATALOG_VIEW');
         $id = (int)$params['id'];
 
         $location = $this->locationModel->find($id);
@@ -54,7 +54,7 @@ class LocationController extends Controller
      */
     public function ajaxSave()
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
 
         $code = trim($this->request->input('code', ''));
         $name = trim($this->request->input('name', ''));
@@ -94,7 +94,7 @@ class LocationController extends Controller
      */
     public function ajaxUpdate(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $location = $this->locationModel->find($id);
@@ -141,7 +141,7 @@ class LocationController extends Controller
      */
     public function ajaxDelete(array $params)
     {
-        $this->authorize('ROLE_EDIT');
+        $this->authorize('CATALOG_EDIT');
         $id = (int)$params['id'];
 
         $location = $this->locationModel->find($id);

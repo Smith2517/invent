@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $title ?? 'INVENTARIO - EPS RIOJA' ?></title>
+    <title><?= htmlspecialchars($title ?? 'INVENTARIO - EPS RIOJA') ?></title>
     <!-- Google Fonts: Poppins -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Bootstrap 5 CSS -->
@@ -16,6 +16,25 @@
     <link href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <!-- Custom Style -->
     <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/css/style.css" rel="stylesheet">
+    <script>
+        /**
+         * §5.1 · Escapar texto antes de insertarlo como HTML (innerHTML, .html(), plantillas y atributos).
+         * Usar SIEMPRE que un dato del servidor o del usuario se concatene en una cadena HTML.
+         */
+        window.esc = function(value) {
+            if (value === null || value === undefined) {
+                return '';
+            }
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;')
+                .replace(/`/g, '&#096;');
+        };
+
+    </script>
 </head>
 <body>
     <script>
@@ -42,7 +61,7 @@
             <button class="btn btn-link text-dark p-0 me-3 d-md-none shadow-none" id="mobileSidebarToggle" title="Abrir menú">
                 <i class="fa-solid fa-bars fa-lg"></i>
             </button>
-            <h5 class="fw-bold text-dark mb-0 page-layout-title"><?= $title ?? 'Inicio' ?></h5>
+            <h5 class="fw-bold text-dark mb-0 page-layout-title"><?= htmlspecialchars($title ?? 'Inicio') ?></h5>
         </div>
 
         <div class="header-actions">
@@ -51,16 +70,20 @@
                 <a href="#" class="user-profile dropdown-toggle" id="profileDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                     <?php
                         $userInitial = !empty($currentUserFullName) ? mb_strtoupper(mb_substr(trim($currentUserFullName), 0, 1, 'UTF-8'), 'UTF-8') : 'U';
+                        // Sólo una letra o dígito dentro del SVG (una comilla o un < romperían el atributo src)
+                        if (!preg_match('/^[\p{L}\p{N}]$/u', $userInitial)) {
+                            $userInitial = 'U';
+                        }
                         $avatarSvg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='38' height='38' viewBox='0 0 38 38'><circle cx='19' cy='19' r='19' fill='%230d6efd'/><text x='50%25' y='53%25' dy='.35em' fill='%23ffffff' font-family='Arial, sans-serif' font-size='16' font-weight='bold' text-anchor='middle'>{$userInitial}</text></svg>";
                     ?>
-                    <img src="<?= $avatarSvg ?>" class="user-avatar" alt="Avatar" width="36" height="36">
+                    <img src="<?= htmlspecialchars($avatarSvg) ?>" class="user-avatar" alt="Avatar" width="36" height="36">
                     <div class="d-none d-md-block text-start">
                         <div class="fw-semibold small text-dark lh-1"><?= htmlspecialchars($currentUserFullName ?? '') ?></div>
                         <span class="text-muted small fs-7"><?= htmlspecialchars($currentUserRole ?? '') ?></span>
                     </div>
                 </a>
                 <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm rounded-3 mt-2" aria-labelledby="profileDropdown">
-                    <li><a class="dropdown-item py-2" href="<?= BASE_URL ?>/logout"><i class="fa-solid fa-right-from-bracket me-2 text-danger"></i> Cerrar Sesión</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-logout><i class="fa-solid fa-right-from-bracket me-2 text-danger"></i> Cerrar Sesión</a></li>
                 </ul>
             </div>
         </div>
@@ -145,7 +168,7 @@
                 Swal.fire({
                     icon: 'success',
                     title: 'Éxito',
-                    text: '<?= \App\Core\Session::getFlash('success') ?>',
+                    text: <?= json_encode((string)\App\Core\Session::getFlash('success'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
                     timer: 3000,
                     showConfirmButton: false
                 });
@@ -155,7 +178,7 @@
                 Swal.fire({
                     icon: 'error',
                     title: 'Error',
-                    text: '<?= \App\Core\Session::getFlash('error') ?>',
+                    text: <?= json_encode((string)\App\Core\Session::getFlash('error'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
                     confirmButtonColor: '#0d6efd'
                 });
             <?php endif; ?>
@@ -182,11 +205,25 @@
                 idleTime++;
                 if (idleTime >= timeoutSeconds) {
                     clearInterval(interval);
-                    window.location.href = '<?= BASE_URL ?>/logout?reason=timeout';
+                    document.getElementById('logoutReason').value = 'timeout';
+                    document.getElementById('logoutForm').submit();
                 }
             }, 1000);
         })();
         <?php endif; ?>
+    </script>
+    <!-- §2.11: cierre de sesión sólo por POST con token CSRF -->
+    <form id="logoutForm" method="POST" action="<?= BASE_URL ?>/logout" class="d-none">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Core\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="reason" id="logoutReason" value="">
+    </form>
+    <script>
+        document.querySelectorAll('[data-logout]').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                document.getElementById('logoutForm').submit();
+            });
+        });
     </script>
 </body>
 </html>

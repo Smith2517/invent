@@ -12,7 +12,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
                 <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-id-card me-2 text-secondary"></i> Listado de Responsables</h6>
-                <?php if (in_array('ROLE_CREATE', $userPermissions)): ?>
+                <?php if (in_array('CATALOG_CREATE', $userPermissions)): ?>
                     <button type="button" class="btn btn-primary rounded-3 btn-create-responsible">
                         <i class="fa-solid fa-user-plus me-1"></i> Registrar Responsable
                     </button>
@@ -59,12 +59,12 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="d-flex justify-content-center gap-1">
-                                            <?php if (in_array('ROLE_EDIT', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_EDIT', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-responsible" data-id="<?= $resp['id'] ?>" title="Editar">
                                                     <i class="fa-solid fa-pen"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            <?php if (in_array('ROLE_DELETE', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_DELETE', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-responsible" data-id="<?= $resp['id'] ?>" data-name="<?= htmlspecialchars($resp['names'] . ' ' . $resp['surnames']) ?>" title="Eliminar">
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
@@ -207,12 +207,12 @@
                         actionUrl = `<?= BASE_URL ?>/api/responsibles/actualizar/${id}`;
                         responsibleModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información del responsable.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información del responsable.', icon: 'error' });
                 }
             });
         });
@@ -243,7 +243,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -252,7 +252,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });
@@ -294,7 +294,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -303,7 +303,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', errorMsg, 'error');
+                            Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                         }
                     });
                 }

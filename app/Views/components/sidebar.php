@@ -65,7 +65,7 @@ function hasPerm($code, $permissions) {
         <?php endif; ?>
         
         <!-- Configuración y Parametrización -->
-        <?php if (hasPerm('ROLE_VIEW', $permissions) || hasPerm('USER_VIEW', $permissions)): ?>
+        <?php if (hasPerm('ROLE_VIEW', $permissions) || hasPerm('CATALOG_VIEW', $permissions) || hasPerm('USER_VIEW', $permissions)): ?>
             <div class="sidebar-menu-title">Configuración</div>
             
             <?php if (hasPerm('ROLE_VIEW', $permissions)): ?>
@@ -73,6 +73,8 @@ function hasPerm($code, $permissions) {
                     <i class="fa-solid fa-shield-halved"></i>
                     <span>Roles y Permisos</span>
                 </a>
+            <?php endif; ?>
+            <?php if (hasPerm('CATALOG_VIEW', $permissions)): ?>
                 <a href="<?= BASE_URL ?>/groups" class="sidebar-link <?= isActive('/groups', $currentUri) ?>">
                     <i class="fa-solid fa-folder-tree"></i>
                     <span>Grupos y Subgrupos</span>
@@ -96,7 +98,7 @@ function hasPerm($code, $permissions) {
             <?php endif; ?>
 
             <!-- Catálogos y Parámetros Contables -->
-            <?php if (hasPerm('ROLE_VIEW', $permissions)): ?>
+            <?php if (hasPerm('CATALOG_VIEW', $permissions)): ?>
                 <div class="sidebar-menu-title">Catálogos Contables</div>
                 <a href="<?= BASE_URL ?>/cost-centers" class="sidebar-link <?= isActive('/cost-centers', $currentUri) ?>">
                     <i class="fa-solid fa-sitemap"></i>
@@ -127,7 +129,7 @@ function hasPerm($code, $permissions) {
     
     <!-- Footer del Sidebar con info de sesión rápida -->
     <div class="p-3 border-top border-light">
-        <a href="<?= BASE_URL ?>/logout" class="sidebar-link text-danger m-0">
+        <a href="#" data-logout class="sidebar-link text-danger m-0">
             <i class="fa-solid fa-right-from-bracket"></i>
             <span>Cerrar Sesión</span>
         </a>

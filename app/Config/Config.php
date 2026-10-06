@@ -43,12 +43,11 @@ define('SESSION_TIMEOUT', 2700);
 // Nivel de entorno: development o production
 define('APP_ENV', getenv('APP_ENV') ?: 'development');
 
-if (APP_ENV === 'development') {
-    ini_set('display_errors', 1);
-    ini_set('display_startup_errors', 1);
-    error_reporting(E_ALL);
-} else {
-    ini_set('display_errors', 0);
-    ini_set('display_startup_errors', 0);
-    error_reporting(0);
-}
+// §2.12: los errores se registran siempre en el log y NUNCA se muestran al cliente, salvo que se pida
+// explícitamente APP_DEBUG=1 en un entorno de desarrollo (el .env de producción puede decir "development").
+error_reporting(E_ALL);
+ini_set('log_errors', 1);
+$appDebug = APP_ENV === 'development' && getenv('APP_DEBUG') === '1';
+ini_set('display_errors', $appDebug ? 1 : 0);
+ini_set('display_startup_errors', $appDebug ? 1 : 0);
+unset($appDebug);

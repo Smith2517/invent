@@ -107,15 +107,28 @@ class AssetPdfService extends \FPDF
         $this->Cell(76, 4, $this->c("Generado: " . $this->printDate . " | Pág. " . $this->PageNo() . " de {nb}"), 0, 0, 'R');
     }
 
+    /**
+     * §4.15 · Texto UTF-8 → Windows-1252 (codificación de las fuentes estándar de FPDF).
+     * 1) Decodifica entidades HTML (datos guardados escapados por §2.6, incluso escapados varias veces).
+     * 2) Convierte a Windows-1252 (incluye – “ ” € …); lo que no exista se translitera.
+     */
     public function c(?string $str): string
     {
         if ($str === null || $str === '') return '';
-        if (function_exists('mb_convert_encoding')) {
-            return mb_convert_encoding($str, 'ISO-8859-1', 'UTF-8');
-        } elseif (function_exists('iconv')) {
-            return @iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $str) ?: '';
+        for ($i = 0; $i < 3; $i++) {
+            $decoded = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($decoded === $str) {
+                break;
+            }
+            $str = $decoded;
         }
-        return utf8_decode($str);
+        if (function_exists('iconv')) {
+            $out = @iconv('UTF-8', 'Windows-1252//TRANSLIT', $str);
+            if ($out !== false) {
+                return $out;
+            }
+        }
+        return mb_convert_encoding($str, 'Windows-1252', 'UTF-8');
     }
 
     public function drawSectionTitle(string $title, int $y = 0)

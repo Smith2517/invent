@@ -54,9 +54,7 @@ class Role extends Model
             return true;
         } catch (\PDOException $e) {
             $this->db->rollBack();
-            if (APP_ENV === 'development') {
-                die("Error al actualizar permisos de rol: " . $e->getMessage());
-            }
+            error_log('Role::updatePermissions: ' . $e->getMessage());   // §2.12: sin detalle al cliente
             return false;
         }
     }

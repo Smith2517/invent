@@ -8,6 +8,7 @@ use PDO;
 class User extends Model
 {
     protected string $table = 'users';
+    protected array $hiddenInLog = ['password'];
 
     /**
      * Buscar un usuario por su nombre de usuario (username)

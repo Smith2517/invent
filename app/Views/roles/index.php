@@ -114,15 +114,15 @@
             const id = $(this).data('id');
             const name = $(this).data('name');
 
-            document.getElementById('rolePermissionsModalLabel').innerHTML = `<i class="fa-solid fa-shield-halved text-primary me-2"></i> Permisos de Rol: ${name}`;
+            document.getElementById('rolePermissionsModalLabel').innerHTML = `<i class="fa-solid fa-shield-halved text-primary me-2"></i> Permisos de Rol: ${esc(name)}`;
             document.getElementById('rolePermissionsModalSub').innerHTML = 'Configurando matriz de permisos institucionales';
             document.getElementById('permissionsContainer').innerHTML = '<div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary" role="status"></div><p class="text-muted small mt-2 m-0">Obteniendo matriz de accesos...</p></div>';
 
-            updateUrl = `<?= BASE_URL ?>/api/roles/actualizar/${id}`;
+            updateUrl = `<?= BASE_URL ?>/api/roles/actualizar/${encodeURIComponent(id)}`;
             rolePermissionsModal.show();
 
             $.ajax({
-                url: `<?= BASE_URL ?>/api/roles/detalle/${id}`,
+                url: `<?= BASE_URL ?>/api/roles/detalle/${encodeURIComponent(id)}`,
                 type: 'GET',
                 dataType: 'json',
                 success: function(response) {
@@ -138,7 +138,7 @@
                                     <div class="card-header bg-light border-0 py-2.5">
                                         <h6 class="fw-bold text-dark m-0 d-flex align-items-center small">
                                             <i class="fa-solid fa-cubes me-2 text-primary"></i>
-                                            ${module}
+                                            ${esc(module)}
                                         </h6>
                                     </div>
                                     <div class="card-body py-3">
@@ -148,10 +148,10 @@
                                 const checked = data.assignedPermissionIds.includes(parseInt(p.id)) ? 'checked' : '';
                                 html += `
                                 <div class="form-check form-switch">
-                                    <input class="form-check-input perm-checkbox" type="checkbox" name="permissions[]" value="${p.id}" id="perm_${p.id}" ${checked}>
-                                    <label class="form-check-label text-dark small" for="perm_${p.id}">
-                                        <strong>${p.code}</strong>
-                                        <div class="text-muted" style="font-size: 0.75rem; line-height: 1.25;">${p.description}</div>
+                                    <input class="form-check-input perm-checkbox" type="checkbox" name="permissions[]" value="${esc(p.id)}" id="perm_${esc(p.id)}" ${checked}>
+                                    <label class="form-check-label text-dark small" for="perm_${esc(p.id)}">
+                                        <strong>${esc(p.code)}</strong>
+                                        <div class="text-muted" style="font-size: 0.75rem; line-height: 1.25;">${esc(p.description)}</div>
                                     </label>
                                 </div>`;
                             });
@@ -167,12 +167,12 @@
                         document.getElementById('permissionsContainer').innerHTML = html;
                     } else {
                         rolePermissionsModal.hide();
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     rolePermissionsModal.hide();
-                    Swal.fire('Error', 'No se pudo cargar la matriz de permisos.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la matriz de permisos.', icon: 'error' });
                 }
             });
         });
@@ -212,7 +212,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -221,7 +221,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', errorMsg, 'error');
+                    Swal.fire({ titleText: 'Error', text: errorMsg, icon: 'error' });
                 }
             });
         });

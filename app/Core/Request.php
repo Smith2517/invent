@@ -81,7 +81,11 @@ class Request
     }
 
     /**
-     * Sanitizar recursivamente datos para evitar ataques XSS
+     * Normalizar recursivamente la entrada: sólo recorta espacios (trim).
+     *
+     * §2.6: la entrada YA NO se escapa con htmlspecialchars(). Escapar al guardar corrompía los datos
+     * (" → &quot; en BD, PDF y CSV) y daba una falsa sensación de seguridad. La protección contra XSS
+     * se hace al imprimir: htmlspecialchars() en las vistas PHP y esc() en JavaScript.
      */
     private function sanitize($data)
     {
@@ -93,7 +97,7 @@ class Request
         }
         
         if (is_string($data)) {
-            return htmlspecialchars(trim($data), ENT_QUOTES, 'UTF-8');
+            return trim($data);
         }
         
         return $data;

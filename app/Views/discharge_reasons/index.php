@@ -12,7 +12,7 @@
         <div class="card border-0 shadow-sm rounded-4">
             <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
                 <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-list-check me-2 text-secondary"></i> Listado de Causales de Baja (<?= count($reasons) ?>)</h6>
-                <?php if (in_array('ROLE_CREATE', $userPermissions) || in_array('ROLE_EDIT', $userPermissions)): ?>
+                <?php if (in_array('CATALOG_CREATE', $userPermissions) || in_array('CATALOG_EDIT', $userPermissions)): ?>
                     <button type="button" class="btn btn-primary rounded-3 btn-create-reason">
                         <i class="fa-solid fa-plus me-1"></i> Registrar Causal de Baja
                     </button>
@@ -47,12 +47,12 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="d-flex justify-content-center gap-1">
-                                            <?php if (in_array('ROLE_EDIT', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_EDIT', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-reason" data-id="<?= $r['id'] ?>" title="Editar">
                                                     <i class="fa-solid fa-pen"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            <?php if (in_array('ROLE_DELETE', $userPermissions)): ?>
+                                            <?php if (in_array('CATALOG_DELETE', $userPermissions)): ?>
                                                 <button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-reason" data-id="<?= $r['id'] ?>" data-code="<?= htmlspecialchars($r['code']) ?>" data-name="<?= htmlspecialchars($r['name']) ?>" title="Eliminar">
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
@@ -159,12 +159,12 @@
                         actionUrl = `<?= BASE_URL ?>/api/discharge-reasons/actualizar/${id}`;
                         reasonModal.show();
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
                     hideLoader();
-                    Swal.fire('Error', 'No se pudo cargar la información.', 'error');
+                    Swal.fire({ titleText: 'Error', text: 'No se pudo cargar la información.', icon: 'error' });
                 }
             });
         });
@@ -195,7 +195,7 @@
                             location.reload();
                         });
                     } else {
-                        Swal.fire('Error', response.message, 'error');
+                        Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                     }
                 },
                 error: function(xhr) {
@@ -204,7 +204,7 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         msg = xhr.responseJSON.message;
                     }
-                    Swal.fire('Error', msg, 'error');
+                    Swal.fire({ titleText: 'Error', text: msg, icon: 'error' });
                 }
             });
         });
@@ -247,7 +247,7 @@
                                     location.reload();
                                 });
                             } else {
-                                Swal.fire('Error', response.message, 'error');
+                                Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });
                             }
                         },
                         error: function(xhr) {
@@ -256,7 +256,7 @@
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 msg = xhr.responseJSON.message;
                             }
-                            Swal.fire('Error', msg, 'error');
+                            Swal.fire({ titleText: 'Error', text: msg, icon: 'error' });
                         }
                     });
                 }
