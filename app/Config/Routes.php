@@ -44,7 +44,11 @@ $router->get('/reports/pdf/{tipo}', 'ReportController@exportPdf', ['REPORT_VIEW'
 // Rutas de Bienes Patrimoniales (Cambiado de /assets a /bienes para evitar conflicto de carpeta física)
 // -----------------------------------------------------
 $router->get('/bienes', 'AssetController@index', ['ASSET_VIEW'], $auth);
+// Fase 8: la "eliminación" es la BAJA explícita (estado DADO_DE_BAJA + datos de baja + movimiento); se conserva la ruta
 $router->post('/bienes/eliminar/{id}', 'AssetController@delete', ['ASSET_DELETE'], $auth);
+// Fase 8: archivar / reactivar (permiso nuevo ASSET_ARCHIVE, migración 007)
+$router->post('/bienes/archivar/{id}', 'AssetController@archive', ['ASSET_ARCHIVE'], $auth);
+$router->post('/bienes/reactivar/{id}', 'AssetController@reactivate', ['ASSET_ARCHIVE'], $auth);
 $router->get('/bienes/ficha/{id}', 'AssetController@print', ['ASSET_PRINT'], $auth);
 $router->get('/bienes/etiqueta/{id}', 'AssetController@label', ['ASSET_PRINT'], $auth);
 $router->get('/bienes/exportar', 'AssetController@export', ['ASSET_EXPORT'], $auth);
@@ -80,6 +84,10 @@ $router->get('/api/subgroups/by-group/{group_id}', 'SubgroupController@byGroup',
 $router->get('/api/bienes/buscar-por-codigo', 'AssetController@ajaxGetIdByCode', ['ASSET_VIEW'], $auth);
 
 // -----------------------------------------------------
+// Fase 8 · RETIRADAS DEL USO FUNCIONAL (datos administrativos de AVALON): grupos y subgrupos, fuentes de financiamiento,
+// centros de costo, cuentas contables y clases SUNASS ya no figuran en el menú, el formulario de bienes, los filtros, los
+// reportes ni el dashboard. Las rutas y su código se conservan (no destructivo) hasta la fase de limpieza: ver INFORME_FASE_8.
+// -----------------------------------------------------
 // Rutas de Gestión de Parámetros de Bienes (Grupos y Subgrupos)
 // -----------------------------------------------------
 // Rutas de Grupos
@@ -94,6 +102,20 @@ $router->get('/api/subgroups/detalle/{id}', 'SubgroupController@ajaxDetail', ['C
 $router->post('/api/subgroups/guardar', 'SubgroupController@ajaxSave', ['CATALOG_EDIT'], $auth);
 $router->post('/api/subgroups/actualizar/{id}', 'SubgroupController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
 $router->post('/api/subgroups/eliminar/{id}', 'SubgroupController@ajaxDelete', ['CATALOG_EDIT'], $auth);
+
+// -----------------------------------------------------
+// Fase 8: catálogos operativos (categorías de bienes y motivos de archivamiento)
+// -----------------------------------------------------
+$router->get('/asset-categories', 'AssetCategoryController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/asset-categories/detalle/{id}', 'AssetCategoryController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/asset-categories/guardar', 'AssetCategoryController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/asset-categories/actualizar/{id}', 'AssetCategoryController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/asset-categories/eliminar/{id}', 'AssetCategoryController@ajaxDelete', ['CATALOG_DELETE'], $auth);
+$router->get('/archive-reasons', 'ArchiveReasonController@index', ['CATALOG_VIEW'], $auth);
+$router->get('/api/archive-reasons/detalle/{id}', 'ArchiveReasonController@ajaxDetail', ['CATALOG_VIEW'], $auth);
+$router->post('/api/archive-reasons/guardar', 'ArchiveReasonController@ajaxSave', ['CATALOG_EDIT'], $auth);
+$router->post('/api/archive-reasons/actualizar/{id}', 'ArchiveReasonController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
+$router->post('/api/archive-reasons/eliminar/{id}', 'ArchiveReasonController@ajaxDelete', ['CATALOG_DELETE'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Responsables de Custodio

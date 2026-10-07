@@ -345,26 +345,22 @@ class InventoryController extends Controller
         if ($assetId > 0) {
             $asset = $this->assetModel->findWithRelations($assetId);
         } elseif (!empty($query)) {
-            // Si el QR viene con URL completa, extraer el código o ID final
-            if (preg_match('/(?:detalle|bienes|ficha)\/([0-9]+)/i', $query, $matches)) {
-                $asset = $this->assetModel->findWithRelations((int)$matches[1]);
+            // Fase 8: el QR contiene el código patrimonial; los QR anteriores, la URL …/bienes/ficha/{id} (ambos se aceptan)
+            $scanned = $this->assetModel->findByScan($query);
+            if ($scanned) {
+                $asset = $this->assetModel->findWithRelations((int)$scanned['id']);
             } else {
-                // Código patrimonial exacto (único). Fase 4: la serie exacta sólo si identifica a UN bien; antes
-                // "LIMIT 1" elegía uno cualquiera cuando la serie estaba repetida (hay 2 series duplicadas, Fase 2).
+                // Fase 4: la serie exacta sólo si identifica a UN bien; antes "LIMIT 1" elegía uno cualquiera cuando la
+                // serie estaba repetida (hay 2 series duplicadas, Fase 2).
                 $db = Database::getConnection();
-                $stmt = $db->prepare("SELECT id FROM assets WHERE custom_code = :q AND deleted_at IS NULL");
+                $stmt = $db->prepare("SELECT id FROM assets WHERE serial_number = :q AND operational_status IN ('ACTIVO', 'ARCHIVADO') LIMIT 2");
                 $stmt->execute(['q' => $query]);
-                $foundId = $stmt->fetchColumn();
-                if (!$foundId) {
-                    $stmt = $db->prepare("SELECT id FROM assets WHERE serial_number = :q AND deleted_at IS NULL LIMIT 2");
-                    $stmt->execute(['q' => $query]);
-                    $bySerial = $stmt->fetchAll(\PDO::FETCH_COLUMN);
-                    if (count($bySerial) > 1) {
-                        $this->response->success('La serie corresponde a varios bienes', ['multiple' => true, 'count' => count($bySerial), 'query' => $query]);
-                        return;
-                    }
-                    $foundId = $bySerial[0] ?? false;
+                $bySerial = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+                if (count($bySerial) > 1) {
+                    $this->response->success('La serie corresponde a varios bienes', ['multiple' => true, 'count' => count($bySerial), 'query' => $query]);
+                    return;
                 }
+                $foundId = $bySerial[0] ?? false;
 
                 if ($foundId) {
                     $asset = $this->assetModel->findWithRelations((int)$foundId);
@@ -374,7 +370,7 @@ class InventoryController extends Controller
                     $stmtCount = Database::getConnection()->prepare("
                         SELECT COUNT(*) FROM assets 
                         WHERE (custom_code LIKE :q1 OR serial_number LIKE :q2 OR type LIKE :q3 OR brand LIKE :q4 OR model LIKE :q5 OR characteristics LIKE :q6) 
-                          AND deleted_at IS NULL
+                          AND operational_status IN ('ACTIVO', 'ARCHIVADO')
                     ");
                     $stmtCount->execute([
                         'q1' => $likeQ, 'q2' => $likeQ, 'q3' => $likeQ, 
@@ -386,7 +382,7 @@ class InventoryController extends Controller
                         $stmtSingle = Database::getConnection()->prepare("
                             SELECT id FROM assets 
                             WHERE (custom_code LIKE :q1 OR serial_number LIKE :q2 OR type LIKE :q3 OR brand LIKE :q4 OR model LIKE :q5 OR characteristics LIKE :q6) 
-                              AND deleted_at IS NULL 
+                              AND operational_status IN ('ACTIVO', 'ARCHIVADO')
                             LIMIT 1
                         ");
                         $stmtSingle->execute([
@@ -410,6 +406,11 @@ class InventoryController extends Controller
 
         if (!$asset) {
             $this->response->error("No se encontró ningún bien patrimonial que coincida con '{$query}'.", 404);
+            return;
+        }
+        // Fase 8: un bien dado de baja es sólo histórico; no forma parte del padrón inventariable
+        if (($asset['operational_status'] ?? '') === Asset::STATUS_DISCHARGED) {
+            $this->response->error("El bien {$asset['custom_code']} está DADO DE BAJA: no forma parte del padrón inventariable (consúltelo en Bienes o en el reporte de bajas).", 422);
             return;
         }
 
@@ -476,7 +477,7 @@ class InventoryController extends Controller
             LEFT JOIN responsibles r ON a.responsible_id = r.id
             LEFT JOIN inventory_verifications iv ON a.id = iv.asset_id AND iv.campaign_id = :campaign_id
             LEFT JOIN users u ON iv.verified_by = u.id
-            WHERE a.deleted_at IS NULL
+            WHERE a.operational_status IN ('ACTIVO', 'ARCHIVADO')
         ";
 
         $params = ['campaign_id' => $campaignId];
@@ -544,7 +545,12 @@ class InventoryController extends Controller
 
         $asset = $this->assetModel->find($assetId);
         if (!$asset) {
-            $this->response->error('El bien patrimonial no existe o fue dado de baja.', 404);
+            $this->response->error('El bien patrimonial no existe.', 404);
+            return;
+        }
+        // Fase 8: ACTIVO y ARCHIVADO son inventariables; DADO_DE_BAJA, no (antes lo excluía deleted_at)
+        if ($asset['operational_status'] === Asset::STATUS_DISCHARGED) {
+            $this->response->error('El bien patrimonial está dado de baja: no se puede verificar en el inventario.', 422);
             return;
         }
         // §3.2: sólo se registra en una campaña existente y abierta

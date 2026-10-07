@@ -73,7 +73,7 @@ class ResponsibleController extends Controller
         $status = (int)$this->request->input('status', 1);
 
         if (empty($dni) || empty($names) || empty($surnames)) {
-            $this->response->error("Complete todos los campos obligatorios (DNI, Nombres y Apellidos).");
+            $this->response->error("Complete todos los campos obligatorios (Código del responsable, Nombres y Apellidos).");
             return;
         }
         // Fase 2: formato de DNI/código, correo y oficina existente y activa
@@ -91,8 +91,8 @@ class ResponsibleController extends Controller
         $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni]);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
-                ? "El DNI ingresado ya existió y fue dado de baja; no puede reutilizarse."
-                : "El DNI ingresado ya se encuentra registrado.");
+                ? "El código del responsable ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del responsable ya se encuentra registrado.");
             return;
         }
 
@@ -145,7 +145,7 @@ class ResponsibleController extends Controller
         $status = (int)$this->request->input('status', 1);
 
         if (empty($dni) || empty($names) || empty($surnames)) {
-            $this->response->error("Complete todos los campos obligatorios (DNI, Nombres y Apellidos).");
+            $this->response->error("Complete todos los campos obligatorios (Código del responsable, Nombres y Apellidos).");
             return;
         }
         // Fase 2: las reglas se aplican a los valores que cambian (hay códigos internos y oficinas históricas)
@@ -163,8 +163,8 @@ class ResponsibleController extends Controller
         $conflict = $this->responsibleModel->uniqueConflict(['dni' => $dni], $id);
         if ($conflict !== null) {
             $this->response->error($conflict === 'deleted'
-                ? "El DNI ingresado ya existió y fue dado de baja; no puede reutilizarse."
-                : "El DNI ingresado ya está registrado por otro responsable.");
+                ? "El código del responsable ya existió y fue dado de baja; no puede reutilizarse."
+                : "El código del responsable ya está registrado por otro responsable.");
             return;
         }
 
@@ -208,7 +208,7 @@ class ResponsibleController extends Controller
 
         // Validación de integridad relacional: no debe estar asignado a ningún bien patrimonial activo
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `responsible_id` = :id AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `responsible_id` = :id AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['id' => $id]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar el responsable porque tiene bienes patrimoniales asignados bajo su custodia.");

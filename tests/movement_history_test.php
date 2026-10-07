@@ -66,7 +66,7 @@ $u2Role = (int)$one('SELECT role_id FROM users WHERE id = 2');
 $tmpRole = 0;
 
 $tag = 'ZZF5' . strtoupper(bin2hex(random_bytes(2)));
-$base = ['custom_code' => $tag, 'subgroup_id' => $ref['subgroup_id'], 'type' => 'PRUEBA MOVIMIENTOS', 'entry_date' => '2026-10-01',
+$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $tag, 'subgroup_id' => $ref['subgroup_id'], 'type' => 'PRUEBA MOVIMIENTOS', 'entry_date' => '2026-10-01',
          'responsible_id' => $ref['responsible_id'], 'office_id' => $ref['office_id'], 'location_id' => $ref['location_id'],
          'funding_source_id' => $ref['funding_source_id'], 'asset_status' => 'Bueno', 'historical_cost' => '100.00'];
 $idOf = fn(string $code) => (int)$one('SELECT id FROM assets WHERE custom_code = :c', ['c' => $code]);
@@ -126,8 +126,10 @@ try {
     // ── CAMBIOS QUE NO SON MOVIMIENTOS ───────────────────────────────────────────────────────────
     $n = count($movs($id));
     [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($edit, ['responsible_id' => $resp2, 'office_id' => $office2, 'historical_cost' => '250.75', 'asset_status' => 'Regular']));
-    check('CAMBIO ECONÓMICO / DE CONDICIÓN → sin movimiento patrimonial (queda en la auditoría)', ($j['success'] ?? null) === true && count($movs($id)) === $n
-        && (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = {$id} AND action = 'UPDATE' AND JSON_VALUE(details, '$.new.historical_cost') = '250.75'") === 1);
+    check('CAMBIO DE CONDICIÓN → sin movimiento patrimonial (queda en la auditoría)', ($j['success'] ?? null) === true && count($movs($id)) === $n
+        && (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = {$id} AND action = 'UPDATE' AND JSON_VALUE(details, '$.new.asset_status') = 'Regular'") === 1);
+    $hc = $row($id)['historical_cost'];
+    check('Fase 8 · Un dato administrativo enviado (costo) en la edición se ignora: no se modifica', $hc !== '250.75', 'valor ' . var_export($hc, true));
     req('GET', "/api/bienes/detalle/{$id}");
     check('CONSULTA del detalle (y eventual regeneración del QR) → sin movimientos', count($movs($id)) === $n);
 
@@ -187,7 +189,7 @@ try {
     [$st, , $rawOut] = req('GET', "/api/bienes/historial/{$id}", [], 'anon');
     check('HISTORIAL sin sesión → redirige al login, sin datos', $st === 302 && strpos($rawOut, $tag) === false, "status {$st}");
     [$st] = req('GET', "/api/bienes/historial/{$id}", [], '2');
-    check('HISTORIAL de un bien registrado por otro usuario (usuario 2) → 403', $st === 403, "status {$st}");
+    check('Fase 8 · HISTORIAL de un bien registrado por otro usuario (usuario 2, con ASSET_VIEW) → visible (padrón institucional)', $st === 200, "status {$st}");
     $pdo->exec("INSERT INTO roles (name, description, status) VALUES ('ZZ PRUEBA F5', 'temporal', 1)");
     $tmpRole = (int)$pdo->lastInsertId();
     $pdo->exec("INSERT INTO role_permissions (role_id, permission_id) SELECT {$tmpRole}, id FROM permissions WHERE code IN ('DASHBOARD_VIEW')");
@@ -201,23 +203,24 @@ try {
     // ── BAJA ─────────────────────────────────────────────────────────────────────────────────────
     $pdo->exec("CREATE TRIGGER zz_prueba_mov BEFORE INSERT ON movements FOR EACH ROW
                 BEGIN IF NEW.movement_type = 'Baja' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'fallo forzado (prueba)'; END IF; END");
-    [$st, $j] = req('POST', "/bienes/eliminar/{$id}", ['movement_reason' => 'Obsolescencia']);
+    $bajaIn = ['discharge_date' => $one('SELECT CURDATE()'), 'discharge_reason' => 'OB', 'discharge_document' => 'INF-TEC-07', 'discharge_observations' => 'Prueba F5/F8'];
+    [$st, $j] = req('POST', "/bienes/eliminar/{$id}", $bajaIn);
     $pdo->exec('DROP TRIGGER IF EXISTS zz_prueba_mov');
-    check('BAJA con fallo al registrar el movimiento → rollback: el bien sigue vigente', ($j['success'] ?? null) === false && $row($id)['deleted_at'] === null && count($movs($id)) === $n, "status {$st}");
-    [$st, $j] = req('POST', "/bienes/eliminar/{$id}", ['movement_reason' => 'Obsolescencia', 'movement_document' => 'INF-TEC-07']);
+    check('BAJA con fallo al registrar el movimiento → rollback: el bien sigue ACTIVO', ($j['success'] ?? null) === false && $row($id)['operational_status'] === 'ACTIVO' && $row($id)['discharge_reason'] === null && count($movs($id)) === $n, "status {$st}");
+    [$st, $j] = req('POST', "/bienes/eliminar/{$id}", $bajaIn);
     $m = $movs($id);
     $last = end($m);
     $b = json_decode((string)$last['snapshot_before'], true);
     $a = json_decode((string)$last['snapshot_after'], true);
     check('BAJA → movimiento "Baja" con origen, motivo, documento y usuario', ($j['success'] ?? null) === true && $last['movement_type'] === 'Baja'
-        && $last['source'] === 'ADMINISTRATIVO' && $last['reason'] === 'Obsolescencia' && $last['document_reference'] === 'INF-TEC-07'
+        && $last['source'] === 'ADMINISTRATIVO' && $last['reason'] === 'OB - OBSOLESCENCIA' && $last['document_reference'] === 'INF-TEC-07'
         && (int)$last['origin_responsible_id'] === $resp3 && (int)$last['created_by'] === 1, "status {$st}");
     check('BAJA → estado anterior vigente y posterior dado de baja', ($b['dado_de_baja'] ?? true) === false && ($a['dado_de_baja'] ?? false) === true && ($a['responsible']['id'] ?? 0) === $resp3);
-    check('BAJA → auditoría DELETE', (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = {$id} AND action = 'DELETE'") === 1);
+    check('BAJA → auditoría BAJA (Fase 8; antes DELETE)', (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = {$id} AND action = 'BAJA'") === 1);
     [$st, $j] = req('GET', "/api/bienes/historial/{$id}");
     check('HISTORIAL de un bien dado de baja → sigue disponible', ($j['data']['asset']['dado_de_baja'] ?? false) === true && ($j['data']['total'] ?? 0) === count($m));
     [$st] = req('POST', "/bienes/eliminar/{$id}");
-    check('BAJA repetida → 404 sin un segundo movimiento', $st === 404 && count($movs($id)) === count($m), "status {$st}");
+    check('BAJA repetida → 422 sin un segundo movimiento (Fase 8; antes 404)', $st === 422 && count($movs($id)) === count($m), "status {$st}");
 
     // ── INTEGRIDAD: sólo inserción, FK y migración 006 ───────────────────────────────────────────
     $mid = (int)$m[0]['id'];
@@ -254,6 +257,7 @@ try {
         $pdo->exec("DELETE FROM movements WHERE asset_id IN ({$in})");
         $pdo->exec("DELETE FROM asset_photos WHERE asset_id IN ({$in})");
         $pdo->exec("DELETE FROM audit_logs WHERE id > {$maxAudit} AND (affected_table = 'assets' AND affected_record_id IN ({$in}) OR module = 'Inventario')");
+        foreach (explode(",", $in) as $qid) { array_map("unlink", glob(dirname(__DIR__) . "/public/assets/uploads/qrs/qrc_" . (int)$qid . "_*.png") ?: []); }   // Fase 8: QR locales de los bienes de prueba
         $pdo->exec("DELETE FROM assets WHERE id IN ({$in})");
     }
     $pdo->exec("DELETE FROM inventory_verification_history WHERE id > {$maxHist}");

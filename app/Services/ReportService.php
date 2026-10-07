@@ -17,18 +17,21 @@ use PDO;
  * que los tres muestran exactamente el mismo conjunto. Todo se filtra, ordena (lista blanca) y pagina en SQL con
  * parámetros; nada se filtra en PHP. Sólo lectura.
  *
- * Visibilidad: $scopeUserId = null para el rol 1; para los demás, sólo los bienes que registraron (misma regla que
- * Bienes, Dashboard y el reporte anterior). El inventario es institucional (como el módulo de inventario).
+ * Fase 8: visibilidad institucional (todo el padrón para quien tiene los permisos de la consulta; antes, los usuarios
+ * distintos del rol 1 sólo veían los bienes que registraron) y modelo operativo: sin costos, depreciación, grupos,
+ * subgrupos, fuentes ni cuentas (datos de AVALON); estado operativo (ACTIVO / ARCHIVADO / DADO_DE_BAJA) en vez de deleted_at.
  */
 class ReportService
 {
     public const TYPES = ['bienes', 'inventario', 'movimientos', 'bajas'];
     /** Máximo de filas en un PDF (el CSV no tiene límite: se escribe fila a fila) */
     public const PDF_MAX_ROWS = 3000;
+    /** Filtro de estado operativo: OPERATIVOS (activos + archivados, por defecto), un estado o TODOS */
+    public const STATUS_FILTERS = ['OPERATIVOS', 'ACTIVO', 'ARCHIVADO', 'DADO_DE_BAJA', 'TODOS'];
 
     private PDO $db;
 
-    public function __construct(private ?int $scopeUserId)
+    public function __construct()
     {
         $this->db = Database::getConnection();
     }
@@ -102,68 +105,64 @@ class ReportService
     }
 
     // =====================================================================================================
-    // 1. Bienes (consulta general, por oficina, responsable, ubicación, cuenta…)
+    // 1. Bienes (consulta general, por oficina, responsable, ubicación, categoría, estado…)
     // =====================================================================================================
 
     private const ASSET_FROM = "
         FROM `assets` a
-        LEFT JOIN `subgroups` s ON s.id = a.subgroup_id
-        LEFT JOIN `groups` g ON g.id = s.group_id
+        LEFT JOIN `asset_categories` c ON c.id = a.category_id
         LEFT JOIN `offices` o ON o.id = a.office_id
         LEFT JOIN `locations` l ON l.id = a.location_id
         LEFT JOIN `responsibles` r ON r.id = a.responsible_id
-        LEFT JOIN `funding_sources` f ON f.id = a.funding_source_id";
+        LEFT JOIN `discharge_reasons` dr ON dr.code = a.discharge_reason
+        LEFT JOIN `archive_reasons` ar ON ar.id = a.archive_reason_id";
 
     public const ASSET_ORDER = [
-        'custom_code' => 'a.custom_code', 'type' => 'a.type', 'group' => 'g.description', 'office' => 'o.name',
+        'custom_code' => 'a.custom_code', 'type' => 'a.type', 'category' => 'c.name', 'office' => 'o.name',
         'responsible' => 'responsible_name', 'location' => 'l.name', 'asset_status' => 'a.asset_status',
-        'entry_date' => 'a.entry_date', 'acquisition_date' => 'a.acquisition_date', 'historical_cost' => 'a.historical_cost',
-        'net_value' => 'a.net_value', 'asset_account' => 'a.asset_account',
+        'operational_status' => 'a.operational_status', 'entry_date' => 'a.entry_date', 'brand' => 'a.brand',
     ];
 
     /** Agrupaciones permitidas para los totales del conjunto filtrado */
     public const ASSET_GROUP_BY = [
         'office' => ['o.id', "COALESCE(o.name, '(sin oficina)')"],
         'responsible' => ['r.id', "TRIM(CONCAT(COALESCE(r.names, ''), ' ', COALESCE(r.surnames, '')))"],
-        'location' => ['l.id', "COALESCE(l.name, '(sin local)')"],
-        'group' => ['g.id', "COALESCE(g.description, '(sin grupo)')"],
+        'location' => ['l.id', "COALESCE(l.name, '(sin ubicación)')"],
+        'category' => ['c.id', "COALESCE(c.name, 'SIN CATEGORÍA')"],
         'asset_status' => ['a.asset_status', 'a.asset_status'],
-        'asset_account' => ['a.asset_account', "COALESCE(NULLIF(a.asset_account, ''), '(sin cuenta)')"],
-        // Fase 7 (Dashboard): subgrupo y mes de ingreso (el mes sólo tiene sentido junto al filtro de un año)
-        'subgroup' => ['s.id', "COALESCE(s.description, '(sin subgrupo)')"],
+        'operational_status' => ['a.operational_status', "REPLACE(a.operational_status, '_', ' ')"],
+        // Fase 7 (Dashboard): mes de ingreso (sólo tiene sentido junto al filtro de un año)
         'entry_month' => ['MONTH(a.entry_date)', 'MONTH(a.entry_date)'],
     ];
 
     /**
      * Filtros del reporte de bienes. Devuelve [where[], params, error|null, applied(etiqueta => valor legible)].
-     * Nombres compatibles con el formulario anterior: search_text, year, date_from/date_to (ingreso), office_id,
-     * location_id, responsible_id, group_id, funding_source_id, asset_status.
+     * search_text, custom_code, type, brand, model, serial_number, operational_status, category_id ('SIN' = sin categoría),
+     * office_id, location_id, responsible_id, asset_status (condición), year / date_from / date_to (ingreso), photo, qr (CON / SIN).
      */
     public function assetFilters(array $in): array
     {
-        // Fase 7: '1 = 1' garantiza un WHERE válido con "todos" y sin otros filtros (antes, error de SQL)
+        // Fase 7: '1 = 1' garantiza un WHERE válido con "todos" y sin otros filtros
         $w = ['1 = 1'];
         $p = [];
         $applied = [];
         $error = null;
 
-        // Estado del registro: vigentes (por defecto), dados de baja o todos. No es la condición física.
-        $rs = (string)($in['record_status'] ?? 'vigentes');
-        if (!in_array($rs, ['vigentes', 'baja', 'todos'], true)) {
-            $error ??= "El filtro 'estado del registro' no es válido.";
-            $rs = 'vigentes';
+        // Estado operativo (no es la condición física). Por defecto, el padrón operativo: activos y archivados.
+        $st = (string)($in['operational_status'] ?? '');
+        $st = $st === '' ? 'OPERATIVOS' : $st;
+        if (!in_array($st, self::STATUS_FILTERS, true)) {
+            $error ??= "El filtro 'estado operativo' no es válido.";
+            $st = 'OPERATIVOS';
         }
-        if ($rs === 'vigentes') {
-            $w[] = 'a.deleted_at IS NULL';
-        } elseif ($rs === 'baja') {
-            $w[] = 'a.deleted_at IS NOT NULL';
-            $applied['Estado del registro'] = 'Dados de baja';
+        if ($st === 'OPERATIVOS') {
+            $w[] = Asset::SQL_OPERATIONAL;
+        } elseif ($st === 'TODOS') {
+            $applied['Estado operativo'] = 'Todos (incluye dados de baja)';
         } else {
-            $applied['Estado del registro'] = 'Vigentes y dados de baja';
-        }
-        if ($this->scopeUserId !== null) {
-            $w[] = 'a.created_by = :scope_uid';
-            $p['scope_uid'] = $this->scopeUserId;
+            $w[] = 'a.operational_status = :opst';
+            $p['opst'] = $st;
+            $applied['Estado operativo'] = Asset::STATUS_LABELS[$st];
         }
 
         if (($q = self::text($in, 'search_text')) !== '') {
@@ -173,7 +172,7 @@ class ReportService
             }
             $applied['Texto'] = $q;
         }
-        foreach (['custom_code' => ['a.custom_code', 'Código', 'prefix'], 'type' => ['a.type', 'Denominación', 'like'],
+        foreach (['custom_code' => ['a.custom_code', 'Código', 'prefix'], 'type' => ['a.type', 'Nombre del bien', 'like'],
                   'brand' => ['a.brand', 'Marca', 'like'], 'model' => ['a.model', 'Modelo', 'like'],
                   'serial_number' => ['a.serial_number', 'Serie', 'like']] as $k => [$col, $label, $mode]) {
             if (($v = self::text($in, $k)) !== '') {
@@ -182,21 +181,23 @@ class ReportService
                 $applied[$label] = $v;
             }
         }
-        $ids = ['group_id' => ['groups', 'grupo', 's.group_id'], 'subgroup_id' => ['subgroups', 'subgrupo', 'a.subgroup_id'],
-                'office_id' => ['offices', 'oficina', 'a.office_id'], 'responsible_id' => ['responsibles', 'responsable', 'a.responsible_id'],
-                'location_id' => ['locations', 'ubicación', 'a.location_id'], 'funding_source_id' => ['funding_sources', 'fuente de financiamiento', 'a.funding_source_id']];
+        // Categoría: 'SIN' = bienes sin categoría (los 713 heredados no se clasificaron automáticamente)
+        if (strtoupper(trim((string)($in['category_id'] ?? ''))) === 'SIN') {
+            $w[] = 'a.category_id IS NULL';
+            $applied['Categoría'] = 'SIN CATEGORÍA';
+        } elseif (($id = $this->idFilter($in, 'category_id', 'asset_categories', 'categoría', $error)) !== null) {
+            $w[] = 'a.category_id = :i_category_id';
+            $p['i_category_id'] = $id;
+            $applied['Categoría'] = $this->label('asset_categories', $id);
+        }
+        $ids = ['office_id' => ['offices', 'oficina', 'a.office_id'], 'responsible_id' => ['responsibles', 'responsable', 'a.responsible_id'],
+                'location_id' => ['locations', 'ubicación', 'a.location_id']];
         foreach ($ids as $k => [$table, $label, $col]) {
             if (($id = $this->idFilter($in, $k, $table, $label, $error)) !== null) {
                 $w[] = "{$col} = :i_{$k}";
                 $p["i_{$k}"] = $id;
                 $applied[ucfirst($label)] = $this->label($table, $id);
             }
-        }
-        // Cuenta contable: código guardado en assets.asset_account (fuente que hoy usa el módulo de bienes; Fase 2 §6)
-        if (($acc = self::text($in, 'asset_account')) !== '') {
-            $w[] = 'a.asset_account = :acc';
-            $p['acc'] = $acc;
-            $applied['Cuenta contable'] = $acc;
         }
         if (($cond = (string)($in['asset_status'] ?? '')) !== '') {
             if (!in_array($cond, Asset::CONDITIONS, true)) {
@@ -206,6 +207,19 @@ class ReportService
                 $p['cond'] = $cond;
                 $applied['Condición física'] = $cond;
             }
+        }
+        // Foto / QR registrados (CON / SIN)
+        foreach (['photo' => ["NULLIF(a.main_photo, '')", 'Fotografía'], 'qr' => ["NULLIF(a.qr_code, '')", 'QR']] as $k => [$expr, $label]) {
+            $v = strtoupper(trim((string)($in[$k] ?? '')));
+            if ($v === '') {
+                continue;
+            }
+            if (!in_array($v, ['CON', 'SIN'], true)) {
+                $error ??= "El filtro '{$label}' no es válido.";
+                continue;
+            }
+            $w[] = $expr . ($v === 'CON' ? ' IS NOT NULL' : ' IS NULL');
+            $applied[$label] = $v === 'CON' ? 'Con ' . strtolower($label) : 'Sin ' . strtolower($label);
         }
         if (($year = trim((string)($in['year'] ?? ''))) !== '') {
             if (!preg_match('/^\d{4}$/', $year)) {
@@ -218,32 +232,11 @@ class ReportService
             }
         }
         [$ef, $et] = self::dateRange($in, 'date_from', 'date_to', 'ingreso', $error);
-        [$af, $at] = self::dateRange($in, 'acq_from', 'acq_to', 'adquisición', $error);
-        foreach ([[$ef, 'a.entry_date >= :ef', 'ef', 'Ingreso desde'], [$et, 'a.entry_date <= :et', 'et', 'Ingreso hasta'],
-                  [$af, 'a.acquisition_date >= :af', 'af', 'Adquisición desde'], [$at, "a.acquisition_date <= :at AND a.acquisition_date > '0000-00-00'", 'at', 'Adquisición hasta']] as [$v, $cond, $key, $label]) {
+        foreach ([[$ef, 'a.entry_date >= :ef', 'ef', 'Ingreso desde'], [$et, 'a.entry_date <= :et', 'et', 'Ingreso hasta']] as [$v, $cond, $key, $label]) {
             if ($v !== null) {
                 $w[] = $cond;
                 $p[$key] = $v;
                 $applied[$label] = AssetPdfService::fmtDate($v);
-            }
-        }
-        $vmin = trim((string)($in['value_min'] ?? ''));
-        $vmax = trim((string)($in['value_max'] ?? ''));
-        if (($e = Validator::first(Validator::money($vmin !== '' ? $vmin : null, 'valor desde'), Validator::money($vmax !== '' ? $vmax : null, 'valor hasta'))) !== null) {
-            $error ??= $e;
-        } else {
-            if ($vmin !== '' && $vmax !== '' && (float)$vmin > (float)$vmax) {
-                $error ??= 'El rango de valor no es válido: "desde" es mayor que "hasta".';
-            }
-            if ($vmin !== '') {
-                $w[] = 'a.historical_cost >= :vmin';
-                $p['vmin'] = $vmin;
-                $applied['Valor desde'] = number_format((float)$vmin, 2);
-            }
-            if ($vmax !== '') {
-                $w[] = 'a.historical_cost <= :vmax';
-                $p['vmax'] = $vmax;
-                $applied['Valor hasta'] = number_format((float)$vmax, 2);
             }
         }
         return [$w, $p, $error, $applied];
@@ -262,13 +255,15 @@ class ReportService
         return (string)($st->fetchColumn() ?: "#{$id}");
     }
 
-    private const ASSET_COLUMNS = "a.id, a.custom_code, a.type, a.brand, a.model, a.serial_number, a.asset_status,
-        a.entry_date, a.acquisition_date, a.historical_cost, a.accumulated_depreciation_prior, a.current_depreciation,
-        a.net_value, a.asset_account, a.asset_account_desc, a.entry_document, a.entry_document_number, a.deleted_at,
-        g.description AS group_name, s.description AS subgroup_name, o.name AS office_name, l.name AS location_name,
+    /** Columnas operativas del bien (pantalla, PDF y CSV) */
+    private const ASSET_COLUMNS = "a.id, a.custom_code, a.type, a.brand, a.model, a.serial_number, a.characteristics, a.asset_status,
+        a.operational_status, a.entry_date, a.discharge_date, a.discharged_at, a.discharge_reason, a.discharge_document,
+        a.archived_at, a.archive_observations, a.main_photo, a.qr_code, a.observations,
+        c.name AS category_name, o.name AS office_name, l.name AS location_name, r.dni AS responsible_code,
+        dr.name AS discharge_reason_name, ar.name AS archive_reason_name,
         TRIM(CONCAT(COALESCE(r.names, ''), ' ', COALESCE(r.surnames, ''))) AS responsible_name";
 
-    /** Página de bienes + recordsTotal (universo visible) + recordsFiltered */
+    /** Página de bienes + recordsTotal (padrón operativo) + recordsFiltered */
     public function assetsPage(array $in): array
     {
         [$w, $p, $error] = $this->assetFilters($in);
@@ -281,21 +276,7 @@ class ReportService
         $stmt = $this->db->prepare("SELECT " . self::ASSET_COLUMNS . self::ASSET_FROM . " WHERE {$where} ORDER BY {$order}, a.id ASC LIMIT {$length} OFFSET {$start}");
         $stmt->execute($p);
         return ['rows' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'recordsFiltered' => $this->count(self::ASSET_FROM, $where, $p),
-                'recordsTotal' => $this->assetUniverse()];
-    }
-
-    /** Universo visible (sin filtros): bienes vigentes que el usuario puede ver */
-    private function assetUniverse(): int
-    {
-        $p = [];
-        $sql = 'SELECT COUNT(*) FROM `assets` a WHERE a.deleted_at IS NULL';
-        if ($this->scopeUserId !== null) {
-            $sql .= ' AND a.created_by = :u';
-            $p['u'] = $this->scopeUserId;
-        }
-        $st = $this->db->prepare($sql);
-        $st->execute($p);
-        return (int)$st->fetchColumn();
+                'recordsTotal' => $this->count('FROM `assets` a', Asset::SQL_OPERATIONAL, [])];
     }
 
     private function count(string $from, string $where, array $p): int
@@ -306,8 +287,8 @@ class ReportService
     }
 
     /**
-     * Totales del conjunto FILTRADO (no de la página ni del universo): cantidad, valores, condición física,
-     * estado del registro y, opcionalmente, agrupación por oficina / responsable / ubicación / grupo / cuenta.
+     * Totales del conjunto FILTRADO (no de la página ni del universo): cantidad, condición física, estado operativo,
+     * con/sin foto y QR y, opcionalmente, agrupación por oficina / responsable / ubicación / categoría / condición / estado.
      */
     public function assetsTotals(array $in): array
     {
@@ -316,21 +297,22 @@ class ReportService
             return ['error' => $error];
         }
         $where = implode(' AND ', $w);
-        $st = $this->db->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(a.historical_cost), 0) AS historical_cost,
-                COALESCE(SUM(a.net_value), 0) AS net_value,
-                COALESCE(SUM(COALESCE(a.accumulated_depreciation_prior, 0) + COALESCE(a.current_depreciation, 0)), 0) AS depreciation,
-                SUM(a.historical_cost IS NULL) AS sin_costo, SUM(a.net_value IS NULL) AS sin_valor_neto,
+        $st = $this->db->prepare("SELECT COUNT(*) AS total,
                 SUM(a.asset_status = 'Bueno') AS bueno, SUM(a.asset_status = 'Regular') AS regular,
                 SUM(a.asset_status = 'Malo') AS malo, SUM(a.asset_status = 'Chatarra') AS chatarra,
-                SUM(a.deleted_at IS NULL) AS vigentes, SUM(a.deleted_at IS NOT NULL) AS dados_de_baja " . self::ASSET_FROM . " WHERE {$where}");
+                SUM(a.operational_status = 'ACTIVO') AS activos, SUM(a.operational_status = 'ARCHIVADO') AS archivados,
+                SUM(a.operational_status = 'DADO_DE_BAJA') AS bajas, SUM(a.category_id IS NULL) AS sin_categoria,
+                SUM(NULLIF(a.main_photo, '') IS NOT NULL) AS con_foto, SUM(NULLIF(a.qr_code, '') IS NOT NULL) AS con_qr " . self::ASSET_FROM . " WHERE {$where}");
         $st->execute($p);
-        $t = $st->fetch(PDO::FETCH_ASSOC);
+        $t = array_map('intval', $st->fetch(PDO::FETCH_ASSOC));
         $totals = [
-            'total' => (int)$t['total'], 'historical_cost' => round((float)$t['historical_cost'], 2), 'net_value' => round((float)$t['net_value'], 2),
-            'by_condition' => ['Bueno' => (int)$t['bueno'], 'Regular' => (int)$t['regular'], 'Malo' => (int)$t['malo'], 'Chatarra' => (int)$t['chatarra']],
-            'vigentes' => (int)$t['vigentes'], 'dados_de_baja' => (int)$t['dados_de_baja'], 'groups' => [], 'applied' => $applied,
-            // Fase 7: depreciación acumulada registrada (anterior + del ejercicio) y bienes sin importe (NULL se suma como 0)
-            'depreciation' => round((float)$t['depreciation'], 2), 'sin_costo' => (int)$t['sin_costo'], 'sin_valor_neto' => (int)$t['sin_valor_neto'],
+            'total' => $t['total'],
+            'by_condition' => ['Bueno' => $t['bueno'], 'Regular' => $t['regular'], 'Malo' => $t['malo'], 'Chatarra' => $t['chatarra']],
+            'by_operational' => ['ACTIVO' => $t['activos'], 'ARCHIVADO' => $t['archivados'], 'DADO_DE_BAJA' => $t['bajas']],
+            'sin_categoria' => $t['sin_categoria'],
+            'con_foto' => $t['con_foto'], 'sin_foto' => $t['total'] - $t['con_foto'],
+            'con_qr' => $t['con_qr'], 'sin_qr' => $t['total'] - $t['con_qr'],
+            'groups' => [], 'applied' => $applied,
         ];
         $gb = (string)($in['group_by'] ?? '');
         if ($gb !== '') {
@@ -362,22 +344,19 @@ class ReportService
     private function groupRows(string $groupBy, string $where, array $p, int $limit): array
     {
         [$key, $labelExpr] = self::ASSET_GROUP_BY[$groupBy];
-        $g = $this->db->prepare("SELECT {$labelExpr} AS label, COUNT(*) AS total, COALESCE(SUM(a.historical_cost), 0) AS historical_cost
+        $g = $this->db->prepare("SELECT {$labelExpr} AS label, COUNT(*) AS total
             " . self::ASSET_FROM . " WHERE {$where} GROUP BY {$key}, label ORDER BY total DESC, label ASC LIMIT {$limit}");
         $g->execute($p);
-        return array_map(fn($r) => ['label' => ($r['label'] !== '' && $r['label'] !== null) ? $r['label'] : '(sin dato)', 'total' => (int)$r['total'],
-            'historical_cost' => round((float)$r['historical_cost'], 2)], $g->fetchAll(PDO::FETCH_ASSOC));
+        return array_map(fn($r) => ['label' => ($r['label'] !== '' && $r['label'] !== null) ? $r['label'] : '(sin dato)', 'total' => (int)$r['total']],
+            $g->fetchAll(PDO::FETCH_ASSOC));
     }
 
-    /** Filas para CSV (todas las columnas del bien) en el mismo orden que la pantalla. Generador: fila a fila. */
+    /** Filas para CSV (columnas operativas) en el mismo orden que la pantalla. Generador: fila a fila. */
     public function assetsExport(array $in): \Generator
     {
         [$w, $p] = $this->assetFilters($in);
         $order = self::order($in, self::ASSET_ORDER, 'custom_code', 'ASC');
-        $stmt = $this->db->prepare("SELECT a.*, g.description AS group_name, s.description AS subgroup_name, o.name AS office_name,
-                l.name AS location_name, f.name AS funding_name,
-                TRIM(CONCAT(COALESCE(r.names, ''), ' ', COALESCE(r.surnames, ''))) AS responsible_name " . self::ASSET_FROM
-            . ' WHERE ' . implode(' AND ', $w) . " ORDER BY {$order}, a.id ASC");
+        $stmt = $this->db->prepare("SELECT " . self::ASSET_COLUMNS . self::ASSET_FROM . ' WHERE ' . implode(' AND ', $w) . " ORDER BY {$order}, a.id ASC");
         $stmt->execute($p);
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             yield $row;
@@ -479,7 +458,7 @@ class ReportService
         CASE WHEN v.id IS NULL THEN 'Pendiente' WHEN v.found = 1 THEN 'Encontrado' ELSE 'No encontrado' END AS result,
         CASE WHEN v.id IS NULL THEN 0 WHEN v.found = 0 THEN 1 ELSE 2 END AS result_order,
         (SELECT COUNT(*) FROM `inventory_verification_history` h WHERE h.campaign_id = v2c.cid AND h.asset_id = a.id AND h.action = 'ANULADA') AS annulled_count,
-        a.deleted_at";
+        a.operational_status";
 
     /** El subselect de anulaciones necesita la campaña sin repetir el marcador (EMULATE_PREPARES=false) */
     private function inventoryColumns(int $campaignId): string
@@ -573,7 +552,8 @@ class ReportService
         TRIM(CONCAT(COALESCE(rt.names, ''), ' ', COALESCE(rt.surnames, ''))) AS target_responsible_name,
         oo.name AS origin_office_name, ot.name AS target_office_name, lo.name AS origin_location_name, lt.name AS target_location_name,
         JSON_VALUE(m.snapshot_before, '$.asset_status') AS status_before, JSON_VALUE(m.snapshot_after, '$.asset_status') AS status_after,
-        JSON_VALUE(m.snapshot_after, '$.dado_de_baja') AS baja_after";
+        JSON_VALUE(m.snapshot_after, '$.dado_de_baja') AS baja_after, JSON_VALUE(m.snapshot_before, '$.operational_status') AS op_before,
+        JSON_VALUE(m.snapshot_after, '$.operational_status') AS op_after";
 
     public function movementFilters(array $in): array
     {
@@ -581,10 +561,6 @@ class ReportService
         $p = [];
         $applied = [];
         $error = null;
-        if ($this->scopeUserId !== null) {
-            $w[] = 'a.created_by = :scope_uid';
-            $p['scope_uid'] = $this->scopeUserId;
-        }
         if (($t = (string)($in['movement_type'] ?? '')) !== '') {
             if (!in_array($t, Movement::TYPES, true)) {
                 $error ??= "El filtro 'tipo de movimiento' no es válido.";
@@ -665,9 +641,8 @@ class ReportService
         $order = self::order($in, self::MOVEMENT_ORDER, 'date', 'DESC');
         $stmt = $this->db->prepare('SELECT ' . self::MOVEMENT_COLUMNS . self::MOVEMENT_FROM . " WHERE {$where} ORDER BY {$order}, m.id DESC LIMIT {$length} OFFSET {$start}");
         $stmt->execute($p);
-        $universeP = $this->scopeUserId !== null ? ['scope_uid' => $this->scopeUserId] : [];
         return ['rows' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'recordsFiltered' => $this->count(self::MOVEMENT_FROM, $where, $p),
-                'recordsTotal' => $this->count(self::MOVEMENT_FROM, $this->scopeUserId !== null ? 'a.created_by = :scope_uid' : '1 = 1', $universeP)];
+                'recordsTotal' => $this->count(self::MOVEMENT_FROM, '1 = 1', [])];
     }
 
     public function movementsTotals(array $in): array
@@ -699,37 +674,39 @@ class ReportService
     }
 
     // =====================================================================================================
-    // 4. Bajas (bienes dados de baja = deleted_at, NO la condición "Chatarra")
+    // 4. Bajas (estado operativo DADO_DE_BAJA, NO la condición "Chatarra"). Fase 8: ya no se basa en deleted_at.
     // =====================================================================================================
 
-    public const DISCHARGE_ORDER = ['baja_date' => 'a.deleted_at', 'custom_code' => 'a.custom_code', 'type' => 'a.type', 'historical_cost' => 'a.historical_cost'];
+    public const DISCHARGE_ORDER = ['baja_date' => 'a.discharged_at', 'custom_code' => 'a.custom_code', 'type' => 'a.type', 'discharge_date' => 'a.discharge_date'];
 
-    /** Último movimiento "Baja" del bien (si se dio de baja antes de que existieran movimientos, queda NULL) */
+    /**
+     * Último movimiento "Baja" del bien (las bajas anteriores a la Fase 5 pueden no tenerlo). El usuario es el que registró
+     * la baja (assets.discharged_by, migración 007) o, si falta, el del movimiento.
+     */
     private const DISCHARGE_FROM = "
         FROM `assets` a
         LEFT JOIN `movements` mb ON mb.id = (SELECT MAX(m2.id) FROM `movements` m2 WHERE m2.asset_id = a.id AND m2.movement_type = 'Baja')
-        LEFT JOIN `users` u ON u.id = mb.created_by
+        LEFT JOIN `users` u ON u.id = COALESCE(a.discharged_by, mb.created_by)
+        LEFT JOIN `asset_categories` c ON c.id = a.category_id
         LEFT JOIN `responsibles` r ON r.id = COALESCE(mb.origin_responsible_id, a.responsible_id)
         LEFT JOIN `offices` o ON o.id = COALESCE(mb.origin_office_id, a.office_id)
         LEFT JOIN `locations` l ON l.id = COALESCE(mb.origin_location_id, a.location_id)
         LEFT JOIN `discharge_reasons` dr ON dr.code = a.discharge_reason";
 
-    private const DISCHARGE_COLUMNS = "a.id, a.custom_code, a.type, a.asset_status, a.deleted_at, a.discharge_date, a.discharge_reason,
-        dr.name AS discharge_reason_name, a.discharge_document, a.historical_cost, a.net_value,
+    private const DISCHARGE_COLUMNS = "a.id, a.custom_code, a.type, a.asset_status, a.discharged_at, a.discharge_date, a.discharge_reason,
+        dr.name AS discharge_reason_name, a.discharge_document, a.discharge_observations, c.name AS category_name,
         TRIM(CONCAT(COALESCE(r.names, ''), ' ', COALESCE(r.surnames, ''))) AS responsible_name, o.name AS office_name, l.name AS location_name,
         mb.id AS movement_id, mb.movement_date AS movement_date, mb.reason AS movement_reason, mb.document_reference AS movement_document,
         u.full_name AS user_name";
 
+    private const DISCHARGE_BASE = "a.operational_status = 'DADO_DE_BAJA'";
+
     public function dischargeFilters(array $in): array
     {
-        $w = ['a.deleted_at IS NOT NULL'];
+        $w = [self::DISCHARGE_BASE];
         $p = [];
         $applied = [];
         $error = null;
-        if ($this->scopeUserId !== null) {
-            $w[] = 'a.created_by = :scope_uid';
-            $p['scope_uid'] = $this->scopeUserId;
-        }
         if (($q = self::text($in, 'search_text')) !== '') {
             $w[] = '(a.custom_code LIKE :q1 OR a.type LIKE :q2)';
             $p['q1'] = "%{$q}%";
@@ -737,7 +714,7 @@ class ReportService
             $applied['Texto'] = $q;
         }
         foreach (['office_id' => ['offices', 'oficina', 'o.id'], 'responsible_id' => ['responsibles', 'responsable', 'r.id'],
-                  'user_id' => ['users', 'usuario', 'mb.created_by']] as $k => [$table, $label, $col]) {
+                  'user_id' => ['users', 'usuario', 'u.id']] as $k => [$table, $label, $col]) {
             if (($id = $this->idFilter($in, $k, $table, $label, $error)) !== null) {
                 $w[] = "{$col} = :i_{$k}";
                 $p["i_{$k}"] = $id;
@@ -747,17 +724,18 @@ class ReportService
         if (($dr = self::text($in, 'discharge_reason')) !== '') {
             $w[] = 'a.discharge_reason = :dr';
             $p['dr'] = $dr;
-            $applied['Causal'] = $dr;
+            $applied['Motivo de baja'] = $dr;
         }
-        // Fecha de la baja en el sistema (deleted_at); discharge_date es un dato del documento y puede faltar o ser 0000-00-00
+        // Fecha en que se registró la baja en el sistema (discharged_at; en las bajas anteriores a la Fase 8, la de
+        // deleted_at). discharge_date es la fecha del documento y en datos heredados puede faltar o ser 0000-00-00.
         [$from, $to] = self::dateRange($in, 'date_from', 'date_to', 'baja', $error);
         if ($from !== null) {
-            $w[] = 'a.deleted_at >= :dfrom';
+            $w[] = 'a.discharged_at >= :dfrom';
             $p['dfrom'] = "{$from} 00:00:00";
             $applied['Baja desde'] = AssetPdfService::fmtDate($from);
         }
         if ($to !== null) {
-            $w[] = 'a.deleted_at <= :dto';
+            $w[] = 'a.discharged_at <= :dto';
             $p['dto'] = "{$to} 23:59:59";
             $applied['Baja hasta'] = AssetPdfService::fmtDate($to);
         }
@@ -775,9 +753,8 @@ class ReportService
         $order = self::order($in, self::DISCHARGE_ORDER, 'baja_date', 'DESC');
         $stmt = $this->db->prepare('SELECT ' . self::DISCHARGE_COLUMNS . self::DISCHARGE_FROM . " WHERE {$where} ORDER BY {$order}, a.id DESC LIMIT {$length} OFFSET {$start}");
         $stmt->execute($p);
-        $up = $this->scopeUserId !== null ? ['scope_uid' => $this->scopeUserId] : [];
         return ['rows' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'recordsFiltered' => $this->count(self::DISCHARGE_FROM, $where, $p),
-                'recordsTotal' => $this->count(self::DISCHARGE_FROM, 'a.deleted_at IS NOT NULL' . ($this->scopeUserId !== null ? ' AND a.created_by = :scope_uid' : ''), $up)];
+                'recordsTotal' => $this->count('FROM `assets` a', self::DISCHARGE_BASE, [])];
     }
 
     public function dischargesTotals(array $in): array
@@ -786,12 +763,10 @@ class ReportService
         if ($error !== null) {
             return ['error' => $error];
         }
-        $st = $this->db->prepare('SELECT COUNT(*) AS total, COALESCE(SUM(a.historical_cost), 0) AS historical_cost, COALESCE(SUM(a.net_value), 0) AS net_value,
-                SUM(mb.id IS NULL) AS sin_movimiento' . self::DISCHARGE_FROM . ' WHERE ' . implode(' AND ', $w));
+        $st = $this->db->prepare('SELECT COUNT(*) AS total, SUM(mb.id IS NULL) AS sin_movimiento' . self::DISCHARGE_FROM . ' WHERE ' . implode(' AND ', $w));
         $st->execute($p);
         $t = $st->fetch(PDO::FETCH_ASSOC);
-        return ['total' => (int)$t['total'], 'historical_cost' => round((float)$t['historical_cost'], 2), 'net_value' => round((float)$t['net_value'], 2),
-                'sin_movimiento' => (int)$t['sin_movimiento'], 'applied' => $applied];
+        return ['total' => (int)$t['total'], 'sin_movimiento' => (int)$t['sin_movimiento'], 'applied' => $applied];
     }
 
     public function dischargesAll(array $in, ?int $max = null): \Generator

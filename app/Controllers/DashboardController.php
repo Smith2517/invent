@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Database;
-use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Asset;
 use App\Models\Movement;
@@ -15,8 +14,10 @@ use PDO;
  * Dashboard (Fase 7). Tres bloques con universo propio y explícito; cada uno se carga por separado, de modo que si uno
  * falla los demás se siguen mostrando:
  *
- *  A. Padrón actual  — maestro de bienes visible para el usuario (no depende de campañas). Filtros: año de ingreso,
- *                      oficina, condición. Gráfico de ingresos por mes de UN año calendario (selector propio).
+ *  A. Padrón actual  — maestro de bienes completo (Fase 8: visibilidad institucional; no depende de campañas). Filtros:
+ *                      año de ingreso, oficina, condición. Estado operativo (activos, archivados, bajas), foto, QR y
+ *                      distribuciones operativas; sin costos, depreciación, grupos ni subgrupos (datos de AVALON).
+ *                      Gráfico de ingresos por mes de UN año calendario (selector propio).
  *  B. Inventario     — UNA campaña (inventory_campaigns + inventory_verifications, universo de la Fase 4).
  *  C. Movimientos    — movimientos registrados en un período (fecha del movimiento), con origen.
  *
@@ -28,14 +29,9 @@ class DashboardController extends Controller
     /** Cantidad de elementos que se muestran por distribución; el resto se agrupa en "Otros" (los totales cuadran) */
     private const TOP = 10;
 
-    private function scopeUserId(): ?int
-    {
-        return (int)Session::get('user_role_id') === 1 ? null : (int)Session::get('user_id');
-    }
-
     private function service(): ReportService
     {
-        return new ReportService($this->scopeUserId());
+        return new ReportService();
     }
 
     /**
@@ -45,12 +41,9 @@ class DashboardController extends Controller
     {
         $this->authorize('DASHBOARD_VIEW');
         $db = Database::getConnection();
-        $scope = $this->scopeUserId();
 
-        // Años de ingreso de los bienes visibles (para el filtro del padrón y el gráfico de ingresos por mes)
-        $stmt = $db->prepare("SELECT DISTINCT YEAR(entry_date) FROM `assets` WHERE entry_date > '0000-00-00'" . ($scope !== null ? ' AND created_by = :u' : '') . ' ORDER BY 1 DESC');
-        $stmt->execute($scope !== null ? ['u' => $scope] : []);
-        $years = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        // Años de ingreso del padrón (para el filtro del padrón y el gráfico de ingresos por mes)
+        $years = array_map('intval', $db->query("SELECT DISTINCT YEAR(entry_date) FROM `assets` WHERE entry_date > '0000-00-00' ORDER BY 1 DESC")->fetchAll(PDO::FETCH_COLUMN));
 
         $canInventory = $this->checkPermission('INVENTORY_VIEW');
         $campaigns = $canInventory
@@ -74,7 +67,6 @@ class DashboardController extends Controller
             'campaigns'       => $campaigns,
             'defaultCampaign' => $defaultCampaign,
             'dashPerms'       => ['inventory' => $canInventory, 'movements' => $this->checkPermission('ASSET_VIEW')],
-            'restricted'      => $scope !== null,
         ]);
     }
 
@@ -91,8 +83,9 @@ class DashboardController extends Controller
 
     /**
      * GET /api/dashboard/padron
-     * Tarjetas: registrados (vigentes + dados de baja), vigentes, dados de baja, y valores de los VIGENTES.
-     * Distribuciones (condición, oficina, grupo, subgrupo, responsable): sobre los VIGENTES, mismo filtro.
+     * Fase 8 · Tarjetas: registrados (todos los estados), activos, archivados, dados de baja; con / sin foto y QR y sin
+     * categoría del padrón OPERATIVO (activos + archivados). Distribuciones (oficina, ubicación, responsable, categoría,
+     * condición) sobre el padrón operativo, mismo filtro; distribución por estado operativo sobre todos los registrados.
      */
     public function ajaxPadron()
     {
@@ -100,50 +93,56 @@ class DashboardController extends Controller
         $f = $this->padronFilters();
         $svc = $this->service();
         try {
-            $all = $svc->assetsTotals($f + ['record_status' => 'todos']);
-            $vig = $svc->assetsTotals($f + ['record_status' => 'vigentes']);
-            if (isset($all['error']) || isset($vig['error'])) {
-                $this->response->error($all['error'] ?? $vig['error'], 422);
+            $all = $svc->assetsTotals($f + ['operational_status' => 'TODOS']);
+            $op = $svc->assetsTotals($f + ['operational_status' => 'OPERATIVOS']);
+            if (isset($all['error']) || isset($op['error'])) {
+                $this->response->error($all['error'] ?? $op['error'], 422);
                 return;
             }
             $dist = [];
-            foreach (['office', 'group', 'subgroup', 'responsible'] as $gb) {
-                $g = $svc->assetsGroup($f + ['record_status' => 'vigentes'], $gb, self::TOP);
-                $dist[$gb] = $this->withOthers($g['groups'], $vig['total']);
+            foreach (['office', 'location', 'responsible', 'category'] as $gb) {
+                $g = $svc->assetsGroup($f + ['operational_status' => 'OPERATIVOS'], $gb, self::TOP);
+                $dist[$gb] = $this->withOthers($g['groups'], $op['total']);
             }
+            $byOp = $all['by_operational'];
+            $dist['operational_status'] = $this->withOthers([
+                ['label' => 'ACTIVO', 'total' => $byOp['ACTIVO']], ['label' => 'ARCHIVADO', 'total' => $byOp['ARCHIVADO']],
+                ['label' => 'DADO DE BAJA', 'total' => $byOp['DADO_DE_BAJA']],
+            ], $all['total']);
         } catch (\Throwable $e) {
             error_log('DashboardController::ajaxPadron: ' . $e->getMessage());
             $this->response->error('No se pudieron calcular los indicadores del padrón.', 500);
             return;
         }
         $registered = $all['total'];
+        $operational = $op['total'];
         $this->response->success('Padrón', [
-            'universe' => 'Padrón actual: bienes visibles para el usuario' . ($this->scopeUserId() !== null ? ' (sólo los que registró)' : '') . '.',
-            'applied' => $all['applied'],
+            'universe' => 'Padrón completo de bienes (visibilidad institucional).',
+            'applied' => array_diff_key($all['applied'], ['Estado operativo' => 1]),
             'cards' => [
                 'registered' => $registered,
-                'vigentes' => $all['vigentes'],
-                'dados_de_baja' => $all['dados_de_baja'],
-                'vigentes_pct' => $this->pct($all['vigentes'], $registered),
-                'baja_pct' => $this->pct($all['dados_de_baja'], $registered),
-                'historical_cost' => $vig['historical_cost'],
-                'depreciation' => $vig['depreciation'],
-                'net_value' => $vig['net_value'],
-                'sin_costo' => $vig['sin_costo'],
-                'sin_valor_neto' => $vig['sin_valor_neto'],
+                'activos' => $byOp['ACTIVO'],
+                'archivados' => $byOp['ARCHIVADO'],
+                'dados_de_baja' => $byOp['DADO_DE_BAJA'],
+                'activos_pct' => $this->pct($byOp['ACTIVO'], $registered),
+                'archivados_pct' => $this->pct($byOp['ARCHIVADO'], $registered),
+                'baja_pct' => $this->pct($byOp['DADO_DE_BAJA'], $registered),
+                'operational' => $operational,
+                'con_foto' => $op['con_foto'], 'sin_foto' => $op['sin_foto'], 'con_foto_pct' => $this->pct($op['con_foto'], $operational),
+                'con_qr' => $op['con_qr'], 'sin_qr' => $op['sin_qr'], 'con_qr_pct' => $this->pct($op['con_qr'], $operational),
+                'sin_categoria' => $op['sin_categoria'],
             ],
-            'by_condition' => $vig['by_condition'],
+            'by_condition' => $op['by_condition'],
             'distributions' => $dist,
-            'vigentes_total' => $vig['total'],
+            'operational_total' => $operational,
         ]);
     }
-
     /** Los primeros TOP elementos + "Otros" = total − suma de los mostrados (así la distribución suma el total) */
     private function withOthers(array $groups, int $total): array
     {
         $shown = array_sum(array_column($groups, 'total'));
         if ($total - $shown > 0) {
-            $groups[] = ['label' => 'Otros', 'total' => $total - $shown, 'historical_cost' => null, 'others' => true];
+            $groups[] = ['label' => 'Otros', 'total' => $total - $shown, 'others' => true];
         }
         return array_map(fn($g) => $g + ['pct' => $this->pct($g['total'], $total)], $groups);
     }
@@ -156,7 +155,7 @@ class DashboardController extends Controller
 
     /**
      * GET /api/dashboard/ingresos?year=AAAA (+ filtros del padrón)
-     * Bienes ingresados (fecha de ingreso) en CADA mes de UN año calendario, vigentes o dados de baja después.
+     * Bienes ingresados (fecha de ingreso) en CADA mes de UN año calendario, en cualquier estado operativo actual.
      * Corrige el gráfico anterior, que agrupaba por mes una ventana móvil de 12 meses y sumaba meses de años distintos.
      */
     public function ajaxEntries()
@@ -170,7 +169,7 @@ class DashboardController extends Controller
             $this->response->error('El año indicado no es válido.', 422);
             return;
         }
-        $f = ['year' => $year, 'record_status' => 'todos'] + array_diff_key($this->padronFilters(), ['year' => 1]);
+        $f = ['year' => $year, 'operational_status' => 'TODOS'] + array_diff_key($this->padronFilters(), ['year' => 1]);
         try {
             $g = $this->service()->assetsGroup($f, 'entry_month', 12);
         } catch (\Throwable $e) {

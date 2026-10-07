@@ -75,10 +75,6 @@ function hasPerm($code, $permissions) {
                 </a>
             <?php endif; ?>
             <?php if (hasPerm('CATALOG_VIEW', $permissions)): ?>
-                <a href="<?= BASE_URL ?>/groups" class="sidebar-link <?= isActive('/groups', $currentUri) ?>">
-                    <i class="fa-solid fa-folder-tree"></i>
-                    <span>Grupos y Subgrupos</span>
-                </a>
                 <a href="<?= BASE_URL ?>/responsibles" class="sidebar-link <?= isActive('/responsibles', $currentUri) ?>">
                     <i class="fa-solid fa-id-card"></i>
                     <span>Responsables</span>
@@ -87,37 +83,25 @@ function hasPerm($code, $permissions) {
                     <i class="fa-solid fa-building"></i>
                     <span>Oficinas / Áreas</span>
                 </a>
-                <a href="<?= BASE_URL ?>/funding-sources" class="sidebar-link <?= isActive('/funding-sources', $currentUri) ?>">
-                    <i class="fa-solid fa-coins"></i>
-                    <span>Fuentes de Financiamiento</span>
-                </a>
                 <a href="<?= BASE_URL ?>/locations" class="sidebar-link <?= isActive('/locations', $currentUri) ?>">
                     <i class="fa-solid fa-map-location-dot"></i>
-                    <span>Locales / Sedes</span>
+                    <span>Ubicaciones Físicas</span>
                 </a>
-            <?php endif; ?>
-
-            <!-- Catálogos y Parámetros Contables -->
-            <?php if (hasPerm('CATALOG_VIEW', $permissions)): ?>
-                <div class="sidebar-menu-title">Catálogos Contables</div>
-                <a href="<?= BASE_URL ?>/cost-centers" class="sidebar-link <?= isActive('/cost-centers', $currentUri) ?>">
-                    <i class="fa-solid fa-sitemap"></i>
-                    <span>Centros de Costo</span>
-                </a>
-                <a href="<?= BASE_URL ?>/asset-accounts" class="sidebar-link <?= isActive('/asset-accounts', $currentUri) ?>">
-                    <i class="fa-solid fa-calculator"></i>
-                    <span>Cuentas Contables</span>
-                </a>
-                <a href="<?= BASE_URL ?>/sunass-classes" class="sidebar-link <?= isActive('/sunass-classes', $currentUri) ?>">
-                    <i class="fa-solid fa-water"></i>
-                    <span>Clases SUNASS</span>
+                <a href="<?= BASE_URL ?>/asset-categories" class="sidebar-link <?= isActive('/asset-categories', $currentUri) ?>">
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Categorías de Bienes</span>
                 </a>
                 <a href="<?= BASE_URL ?>/discharge-reasons" class="sidebar-link <?= isActive('/discharge-reasons', $currentUri) ?>">
                     <i class="fa-solid fa-file-excel"></i>
-                    <span>Causales de Baja</span>
+                    <span>Motivos de Baja</span>
                 </a>
+                <a href="<?= BASE_URL ?>/archive-reasons" class="sidebar-link <?= isActive('/archive-reasons', $currentUri) ?>">
+                    <i class="fa-solid fa-box-archive"></i>
+                    <span>Motivos de Archivamiento</span>
+                </a>
+                <?php /* Fase 8: grupos/subgrupos, fuentes de financiamiento, centros de costo, cuentas contables y clases SUNASS
+                         (datos administrativos de AVALON) se retiraron del menú; sus rutas se conservan (INFORME_FASE_8). */ ?>
             <?php endif; ?>
-            
             <?php if (hasPerm('USER_VIEW', $permissions)): ?>
                 <a href="<?= BASE_URL ?>/users" class="sidebar-link <?= isActive('/users', $currentUri) ?>">
                     <i class="fa-solid fa-users-gear"></i>

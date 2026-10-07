@@ -23,7 +23,7 @@
                     <table class="table table-hover align-middle" id="responsiblesTable" style="width:100%">
                         <thead class="table-light">
                             <tr>
-                                <th style="width: 120px;">DNI</th>
+                                <th style="width: 120px;">Código del Responsable</th>
                                 <th>Apellidos y Nombres</th>
                                 <th>Cargo</th>
                                 <th>Oficina / Área</th>
@@ -95,8 +95,8 @@
             <div class="modal-body p-4">
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label for="resp_dni" class="form-label small fw-semibold text-secondary">DNI / Documento <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control rounded-3" id="resp_dni" name="dni" maxlength="20" placeholder="Ingrese DNI" required>
+                        <label for="resp_dni" class="form-label small fw-semibold text-secondary">Código del Responsable <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control rounded-3" id="resp_dni" name="dni" maxlength="20" placeholder="Código de AVALON (ej. C036) o DNI" required>
                     </div>
                     <div class="col-md-6 mb-3">
                         <label for="resp_office" class="form-label small fw-semibold text-secondary">Oficina / Área</label>

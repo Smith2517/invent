@@ -164,7 +164,7 @@ class DischargeReasonController extends Controller
 
         // Verificar si está en uso en bienes
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `discharge_reason` = :code AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `discharge_reason` = :code");
         $stmt->execute(['code' => $item['code']]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar la causal porque se encuentra asignada a bienes dados de baja en el inventario.");

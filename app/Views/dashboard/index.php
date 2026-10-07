@@ -1,6 +1,7 @@
 <?php
 /**
- * Dashboard (Fase 7). Tres bloques independientes, cada uno con su universo y sus filtros:
+ * Dashboard (Fase 7; Fase 8: modelo operativo, sin costos ni depreciación). Tres bloques independientes, cada uno con
+ * su universo y sus filtros:
  *   A. Padrón actual · B. Inventario de una campaña · C. Movimientos de un período.
  * Los datos llegan por AJAX desde /api/dashboard/* (validados y calculados en el servidor); si un bloque falla,
  * los demás se siguen mostrando.
@@ -43,7 +44,7 @@ $currentYear = (int)date('Y');
         <div>
             <h5 class="fw-bold text-dark m-0"><i class="fa-solid fa-boxes-stacked text-primary me-2"></i>Padrón actual de bienes</h5>
             <div class="dash-universe">
-                Universo: maestro de bienes <?= $restricted ? '<strong>que usted registró</strong>' : 'completo' ?>, en su estado actual. No depende de las campañas de inventario.
+                Universo: padrón completo de bienes en su estado actual. No depende de las campañas de inventario.
             </div>
         </div>
         <form class="d-flex flex-wrap gap-2 align-items-end" id="padronFilters" autocomplete="off">
@@ -65,12 +66,12 @@ $currentYear = (int)date('Y');
     <div class="row g-3 mb-3" id="padronCards">
         <?php
         $cards = [
-            ['registered', 'Bienes registrados', 'fa-box-open', 'primary', 'Vigentes + dados de baja'],
-            ['vigentes', 'Vigentes', 'fa-circle-check', 'success', 'No dados de baja'],
-            ['dados_de_baja', 'Dados de baja', 'fa-box-archive', 'secondary', 'Baja registrada (no es "Chatarra")'],
-            ['historical_cost', 'Valor de adquisición', 'fa-coins', 'warning', 'Costo histórico de los vigentes'],
-            ['depreciation', 'Depreciación acumulada', 'fa-arrow-trend-down', 'danger', 'Anterior + del ejercicio, vigentes'],
-            ['net_value', 'Valor neto', 'fa-scale-balanced', 'info', 'Valor neto registrado de los vigentes'],
+            ['registered', 'Bienes registrados', 'fa-box-open', 'primary', 'Activos + archivados + dados de baja'],
+            ['activos', 'Activos', 'fa-circle-check', 'success', 'En uso operativo'],
+            ['archivados', 'Archivados', 'fa-box-archive', 'secondary', 'En el padrón, sin uso operativo'],
+            ['dados_de_baja', 'Dados de baja', 'fa-ban', 'dark', 'Sólo histórico (no es "Chatarra")'],
+            ['con_foto', 'Con fotografía', 'fa-image', 'info', 'Activos y archivados'],
+            ['con_qr', 'Con QR', 'fa-qrcode', 'warning', 'Activos y archivados'],
         ];
         foreach ($cards as [$key, $label, $icon, $color, $sub]): ?>
         <div class="col-6 col-md-4 col-xl-2">
@@ -89,8 +90,8 @@ $currentYear = (int)date('Y');
     <div class="row g-3">
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
-                <h6 class="fw-bold text-dark mb-0">Condición física (vigentes)</h6>
-                <div class="dash-universe mb-2">Suma = bienes vigentes del filtro. "Chatarra" es una condición física, no una baja.</div>
+                <h6 class="fw-bold text-dark mb-0">Condición física (activos y archivados)</h6>
+                <div class="dash-universe mb-2">Suma = padrón operativo del filtro. "Chatarra" es una condición física, no una baja.</div>
                 <div style="height: 230px"><canvas id="chartCondition"></canvas></div>
                 <div class="text-muted small text-center d-none" id="conditionEmpty">Sin datos para el filtro seleccionado.</div>
             </div></div>
@@ -98,13 +99,14 @@ $currentYear = (int)date('Y');
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm h-100"><div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold text-dark mb-0">Distribución (vigentes)</h6>
+                    <h6 class="fw-bold text-dark mb-0">Distribución</h6>
                     <select class="form-select form-select-sm w-auto" id="distSelect">
-                        <option value="office">Por oficina</option><option value="group">Por grupo</option>
-                        <option value="subgroup">Por subgrupo</option><option value="responsible">Por responsable</option>
+                        <option value="office">Por oficina</option><option value="location">Por ubicación</option>
+                        <option value="responsible">Por responsable</option><option value="category">Por categoría</option>
+                        <option value="operational_status">Por estado operativo</option>
                     </select>
                 </div>
-                <div class="dash-universe mb-2">Los <?= 10 ?> mayores; el resto se agrupa en "Otros" (la suma es igual a los vigentes del filtro).</div>
+                <div class="dash-universe mb-2" id="distUniverse">Los <?= 10 ?> mayores; el resto se agrupa en "Otros" (la suma es igual al padrón operativo del filtro).</div>
                 <div id="distList" class="d-flex flex-column gap-2"></div>
             </div></div>
         </div>
@@ -117,7 +119,7 @@ $currentYear = (int)date('Y');
                         foreach ($ys as $y): ?><option value="<?= (int)$y ?>" <?= (int)$y === $currentYear ? 'selected' : '' ?>><?= (int)$y ?></option><?php endforeach; ?>
                     </select>
                 </div>
-                <div class="dash-universe mb-2">Enero a diciembre de UN solo año, por fecha de ingreso (incluye bienes luego dados de baja). Aplica oficina y condición del padrón.</div>
+                <div class="dash-universe mb-2">Enero a diciembre de UN solo año, por fecha de ingreso (cualquier estado operativo actual). Aplica oficina y condición del padrón.</div>
                 <div style="height: 210px"><canvas id="chartEntries"></canvas></div>
                 <div class="dash-block-error text-danger d-none" id="entriesError"></div>
             </div></div>
@@ -174,7 +176,7 @@ $currentYear = (int)date('Y');
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
         <div>
             <h5 class="fw-bold text-dark m-0"><i class="fa-solid fa-right-left text-warning me-2"></i>Movimientos patrimoniales</h5>
-            <div class="dash-universe">Universo: movimientos con fecha de movimiento dentro del período<?= $restricted ? ', de los bienes que usted registró' : '' ?>. El origen distingue administrativo e inventario.</div>
+            <div class="dash-universe">Universo: movimientos con fecha de movimiento dentro del período. El origen distingue administrativo e inventario.</div>
         </div>
         <form class="d-flex flex-wrap gap-2 align-items-end" id="movFilters" autocomplete="off">
             <div><label class="form-label small mb-0">Desde</label><input type="date" class="form-control form-control-sm" name="date_from" value="<?= $currentYear ?>-01-01"></div>
@@ -211,7 +213,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // Números seguros: nunca NaN / Infinity / undefined en pantalla
     const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     const int = v => num(v).toLocaleString('es-PE');
-    const money = v => 'S/ ' + num(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const pct = v => `${num(v).toLocaleString('es-PE', { maximumFractionDigits: 1 })}%`;
     const fdate = s => { if (!s || String(s).startsWith('0000-00-00')) return '-'; const p = String(s).substring(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : '-'; };
     const qs = form => new URLSearchParams([...new FormData(form)].filter(([, v]) => String(v).trim() !== '')).toString();
@@ -238,7 +239,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let padronData = null;
     function renderDist() {
         const list = document.getElementById('distList');
-        const rows = (padronData?.distributions || {})[document.getElementById('distSelect').value] || [];
+        const key = document.getElementById('distSelect').value;
+        const rows = (padronData?.distributions || {})[key] || [];
+        document.getElementById('distUniverse').textContent = key === 'operational_status'
+            ? 'Todos los bienes registrados del filtro, por estado operativo.'
+            : 'Los 10 mayores; el resto se agrupa en "Otros" (la suma es igual al padrón operativo del filtro: activos y archivados).';
         if (!rows.length) { list.innerHTML = '<div class="text-muted small">Sin datos para el filtro seleccionado.</div>'; return; }
         list.innerHTML = rows.map(r => `
             <div><div class="d-flex justify-content-between small"><span class="text-truncate fw-semibold" style="max-width: 70%" title="${esc(r.label)}">${esc(r.label)}</span>
@@ -251,12 +256,16 @@ document.addEventListener('DOMContentLoaded', function () {
             padronData = d;
             const c = d.cards;
             const set = (k, v) => { document.querySelector(`[data-card="${k}"]`).textContent = v; };
-            set('registered', int(c.registered)); set('vigentes', int(c.vigentes)); set('dados_de_baja', int(c.dados_de_baja));
-            set('historical_cost', money(c.historical_cost)); set('depreciation', money(c.depreciation)); set('net_value', money(c.net_value));
-            document.querySelector('[data-card-sub="vigentes"]').textContent = `${pct(c.vigentes_pct)} de los registrados`;
-            document.querySelector('[data-card-sub="dados_de_baja"]').textContent = `${pct(c.baja_pct)} · baja registrada (no es "Chatarra")`;
-            if (c.sin_costo > 0) document.querySelector('[data-card-sub="historical_cost"]').textContent = `Vigentes · ${int(c.sin_costo)} sin costo registrado`;
-            const applied = Object.entries(d.applied || {}).filter(([k]) => k !== 'Estado del registro');
+            set('registered', int(c.registered)); set('activos', int(c.activos)); set('archivados', int(c.archivados)); set('dados_de_baja', int(c.dados_de_baja));
+            set('con_foto', int(c.con_foto)); set('con_qr', int(c.con_qr));
+            const sub = (k, t) => { document.querySelector(`[data-card-sub="${k}"]`).textContent = t; };
+            sub('registered', c.sin_categoria > 0 ? `${int(c.sin_categoria)} activos/archivados SIN CATEGORÍA` : 'Activos + archivados + dados de baja');
+            sub('activos', `${pct(c.activos_pct)} de los registrados`);
+            sub('archivados', `${pct(c.archivados_pct)} de los registrados`);
+            sub('dados_de_baja', `${pct(c.baja_pct)} · sólo histórico (no es "Chatarra")`);
+            sub('con_foto', `${pct(c.con_foto_pct)} · sin foto: ${int(c.sin_foto)}`);
+            sub('con_qr', `${pct(c.con_qr_pct)} · sin QR: ${int(c.sin_qr)}`);
+            const applied = Object.entries(d.applied || {});
             document.getElementById('padronApplied').innerHTML = applied.length ? 'Filtros activos: ' + applied.map(([k, v]) => `<span class="badge bg-primary bg-opacity-10 text-primary border me-1">${esc(k)}: ${esc(v)}</span>`).join('') : '';
             const cond = d.by_condition || {};
             const total = Object.values(cond).reduce((a, b) => a + num(b), 0);

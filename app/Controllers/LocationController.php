@@ -23,11 +23,13 @@ class LocationController extends Controller
     {
         $this->authorize('CATALOG_VIEW');
 
-        $locations = $this->locationModel->all();
+        // Fase 8: con el nombre de la oficina relacionada (opcional)
+        $locations = \App\Core\Database::getConnection()->query("SELECT l.*, o.name AS office_name FROM `locations` l LEFT JOIN `offices` o ON o.id = l.office_id WHERE l.deleted_at IS NULL ORDER BY l.name")->fetchAll();
 
         $this->render('locations/index', [
-            'title' => 'Locales / Sedes',
-            'locations' => $locations
+            'title' => 'Ubicaciones Físicas',
+            'locations' => $locations,
+            'offices' => (new \App\Models\Office())->all(),
         ]);
     }
 
@@ -60,6 +62,13 @@ class LocationController extends Controller
         $name = trim($this->request->input('name', ''));
         $address = trim($this->request->input('address', ''));
         $status = (int)$this->request->input('status', 1);
+        // Fase 8: descripción y oficina relacionada (opcionales)
+        $description = trim((string)$this->request->input('description', ''));
+        $officeId = (int)$this->request->input('office_id', 0);
+        if ($officeId > 0 && ($e = \App\Core\Validator::reference('offices', $officeId, 'oficina', true, $location['office_id'] ?? null)) !== null) {
+            $this->response->error($e, 422);
+            return;
+        }
 
         if (empty($code) || empty($name)) {
             $this->response->error("Complete todos los campos obligatorios (Código y Nombre).");
@@ -79,6 +88,8 @@ class LocationController extends Controller
             'code' => $code,
             'name' => $name,
             'address' => !empty($address) ? $address : null,
+            'description' => $description !== '' ? $description : null,
+            'office_id' => $officeId > 0 ? $officeId : null,
             'status' => $status
         ];
         // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
@@ -113,6 +124,13 @@ class LocationController extends Controller
         $name = trim($this->request->input('name', ''));
         $address = trim($this->request->input('address', ''));
         $status = (int)$this->request->input('status', 1);
+        // Fase 8: descripción y oficina relacionada (opcionales)
+        $description = trim((string)$this->request->input('description', ''));
+        $officeId = (int)$this->request->input('office_id', 0);
+        if ($officeId > 0 && ($e = \App\Core\Validator::reference('offices', $officeId, 'oficina', true, $location['office_id'] ?? null)) !== null) {
+            $this->response->error($e, 422);
+            return;
+        }
 
         if (empty($code) || empty($name)) {
             $this->response->error("Complete todos los campos obligatorios (Código y Nombre).");
@@ -132,6 +150,8 @@ class LocationController extends Controller
             'code' => $code,
             'name' => $name,
             'address' => !empty($address) ? $address : null,
+            'description' => $description !== '' ? $description : null,
+            'office_id' => $officeId > 0 ? $officeId : null,
             'status' => $status
         ];
         // Fase 2: longitudes según el esquema y estado 0/1 (evita truncamientos y valores fuera de rango)
@@ -164,7 +184,7 @@ class LocationController extends Controller
 
         // Validar si tiene bienes patrimoniales asignados activos
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `location_id` = :id AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `location_id` = :id AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['id' => $id]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar el local / sede porque tiene bienes patrimoniales asociados activos.");

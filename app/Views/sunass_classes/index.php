@@ -1,3 +1,5 @@
+<?php /* Fase 8: catálogo administrativo de AVALON retirado del uso funcional de INVENT (ruta directa conservada; ver INFORME_FASE_8) */ ?>
+<div class="alert alert-warning border small py-2 mb-3"><i class="fa-solid fa-triangle-exclamation me-1"></i> <strong>FUNCIONALIDAD ADMINISTRATIVA RETIRADA.</strong> Este catálogo pertenece a AVALON y ya no se utiliza en el registro, los reportes ni el dashboard de INVENT. Se conserva sólo como consulta hasta su retiro definitivo.</div>
 <div class="row mb-4">
     <div class="col-12 d-flex justify-content-between align-items-center">
         <div>

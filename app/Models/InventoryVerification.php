@@ -158,12 +158,14 @@ class InventoryVerification extends Model
         $stmt = $this->db->prepare('SELECT `closed_at` FROM `inventory_campaigns` WHERE `id` = :id');
         $stmt->execute(['id' => $campaignId]);
         $closedAt = $stmt->fetchColumn() ?: null;
+        // Fase 8: inventariable = padrón operativo (ACTIVO y ARCHIVADO); los DADO_DE_BAJA quedan fuera salvo que ya se
+        // hubieran verificado en la campaña. La baja se fecha con discharged_at (en las bajas históricas = deleted_at).
         if ($closedAt === null) {
-            return '(a.deleted_at IS NULL OR v.id IS NOT NULL)';
+            return "(a.operational_status IN ('ACTIVO', 'ARCHIVADO') OR v.id IS NOT NULL)";
         }
         $params['u_closed1'] = $closedAt;   // con EMULATE_PREPARES=false cada marcador se usa una sola vez
         $params['u_closed2'] = $closedAt;
-        return '(v.id IS NOT NULL OR (a.created_at <= :u_closed1 AND (a.deleted_at IS NULL OR a.deleted_at > :u_closed2)))';
+        return "(v.id IS NOT NULL OR (a.created_at <= :u_closed1 AND (a.operational_status <> 'DADO_DE_BAJA' OR a.discharged_at > :u_closed2)))";
     }
 
     /** Fase 4 · Versiones anteriores (reemplazadas o anuladas) de la verificación de un bien en UNA campaña */
@@ -252,7 +254,7 @@ class InventoryVerification extends Model
 
         $sql = "
             SELECT a.id, a.custom_code, a.type, a.brand, a.model, a.serial_number,
-                   a.asset_status as original_status, a.net_value, a.main_photo, a.qr_code,
+                   a.asset_status as original_status, a.main_photo, a.qr_code,
                    o.name as office_name,
                    l.name as location_name,
                    CONCAT(COALESCE(r.names, ''), ' ', COALESCE(r.surnames, '')) as responsible_name,

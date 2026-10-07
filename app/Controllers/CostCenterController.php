@@ -216,7 +216,7 @@ class CostCenterController extends Controller
 
         // Verificar si está en uso en bienes
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE (`cost_center_code` = :code1 OR `depreciation_cost_center` = :code2) AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE (`cost_center_code` = :code1 OR `depreciation_cost_center` = :code2) AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['code1' => $costCenter['code'], 'code2' => $costCenter['code']]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar el centro de costo porque está enlazado a bienes activos en el inventario.");

@@ -1,6 +1,7 @@
 <?php
 /**
- * Reportes y consultas patrimoniales (Fase 6). Cuatro consultas de sólo lectura con filtros en servidor,
+ * Reportes y consultas patrimoniales (Fase 6; Fase 8: modelo operativo, sin datos contables de AVALON). Cuatro
+ * consultas de sólo lectura con filtros en servidor,
  * paginación del lado del servidor, totales del conjunto filtrado y exportación CSV / PDF con los mismos filtros.
  */
 $opt = fn($v, $label) => '<option value="' . htmlspecialchars((string)$v) . '">' . htmlspecialchars((string)$label) . '</option>';
@@ -56,32 +57,29 @@ $actions = function (string $type) use ($repPerms) { ?>
             <form class="report-form" data-type="bienes" autocomplete="off">
                 <div class="filter-group-title mb-1">Identificación</div>
                 <div class="row g-2 mb-2">
-                    <div class="col-md-3"><label class="form-label">Búsqueda general</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100" placeholder="Código, denominación, marca, modelo, serie"></div>
+                    <div class="col-md-3"><label class="form-label">Búsqueda general</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100" placeholder="Código, nombre, marca, modelo, serie, características"></div>
                     <div class="col-md-2"><label class="form-label">Código (inicia con)</label><input type="text" class="form-control form-control-sm" name="custom_code" maxlength="100"></div>
-                    <div class="col-md-3"><label class="form-label">Denominación</label><input type="text" class="form-control form-control-sm" name="type" maxlength="100"></div>
+                    <div class="col-md-3"><label class="form-label">Nombre del bien</label><input type="text" class="form-control form-control-sm" name="type" maxlength="100"></div>
                     <div class="col-md-2"><label class="form-label">Marca</label><input type="text" class="form-control form-control-sm" name="brand" maxlength="100"></div>
                     <div class="col-md-1"><label class="form-label">Modelo</label><input type="text" class="form-control form-control-sm" name="model" maxlength="100"></div>
                     <div class="col-md-1"><label class="form-label">Serie</label><input type="text" class="form-control form-control-sm" name="serial_number" maxlength="100"></div>
                 </div>
                 <div class="filter-group-title mb-1">Clasificación y asignación</div>
                 <div class="row g-2 mb-2">
-                    <div class="col-md-2"><label class="form-label">Grupo</label><select class="form-select form-select-sm" name="group_id" id="bienes_group"><option value="">Todos</option><?php foreach ($groups as $g) echo $opt($g['id'], $g['description']); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Subgrupo</label><select class="form-select form-select-sm" name="subgroup_id" id="bienes_subgroup"><option value="">Todos</option><?php foreach ($subgroups as $s): ?><option value="<?= (int)$s['id'] ?>" data-group="<?= (int)$s['group_id'] ?>"><?= htmlspecialchars($s['description']) ?></option><?php endforeach; ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Oficina</label><select class="form-select form-select-sm" name="office_id"><option value="">Todas</option><?php foreach ($offices as $o) echo $opt($o['id'], $o['name']); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Responsable</label><select class="form-select form-select-sm" name="responsible_id"><option value="">Todos</option><?php foreach ($responsibles as $r) echo $opt($r['id'], $respName($r)); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Ubicación (local)</label><select class="form-select form-select-sm" name="location_id"><option value="">Todas</option><?php foreach ($locations as $l) echo $opt($l['id'], $l['name']); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Cuenta contable</label><select class="form-select form-select-sm" name="asset_account"><option value="">Todas</option><?php foreach ($accounts as $a) echo $opt($a['code'], $a['code'] . ($a['name'] ? ' - ' . $a['name'] : '')); ?></select></div>
+                    <div class="col-md-2"><label class="form-label">Categoría</label><select class="form-select form-select-sm" name="category_id"><option value="">Todas</option><option value="SIN">SIN CATEGORÍA</option><?php foreach ($categories as $c) echo $opt($c['id'], $c['name']); ?></select></div>
+                    <div class="col-md-3"><label class="form-label">Oficina</label><select class="form-select form-select-sm" name="office_id"><option value="">Todas</option><?php foreach ($offices as $o) echo $opt($o['id'], $o['name']); ?></select></div>
+                    <div class="col-md-2"><label class="form-label">Ubicación</label><select class="form-select form-select-sm" name="location_id"><option value="">Todas</option><?php foreach ($locations as $l) echo $opt($l['id'], $l['name']); ?></select></div>
+                    <div class="col-md-3"><label class="form-label">Responsable</label><select class="form-select form-select-sm" name="responsible_id"><option value="">Todos</option><?php foreach ($responsibles as $r) echo $opt($r['id'], $respName($r)); ?></select></div>
+                    <div class="col-md-2"><label class="form-label">Estado operativo</label><select class="form-select form-select-sm" name="operational_status"><option value="OPERATIVOS">Activos y archivados</option><?php foreach ($statusLabels as $k => $v) echo $opt($k, $v); ?><option value="TODOS">Todos (incluye bajas)</option></select></div>
                 </div>
-                <div class="filter-group-title mb-1">Fechas, valor y estado</div>
+                <div class="filter-group-title mb-1">Fechas y estado físico</div>
                 <div class="row g-2">
                     <div class="col-md-1"><label class="form-label">Año ingreso</label><select class="form-select form-select-sm" name="year"><option value="">Todos</option><?php foreach ($years as $y) echo $opt($y, $y); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Ingreso desde / hasta</label><div class="input-group input-group-sm"><input type="date" class="form-control" name="date_from"><input type="date" class="form-control" name="date_to"></div></div>
-                    <div class="col-md-2"><label class="form-label">Adquisición desde / hasta</label><div class="input-group input-group-sm"><input type="date" class="form-control" name="acq_from"><input type="date" class="form-control" name="acq_to"></div></div>
-                    <div class="col-md-2"><label class="form-label">Costo histórico desde / hasta</label><div class="input-group input-group-sm"><input type="text" inputmode="decimal" class="form-control" name="value_min" placeholder="0.00"><input type="text" inputmode="decimal" class="form-control" name="value_max" placeholder="0.00"></div></div>
-                    <div class="col-md-1"><label class="form-label">Condición física</label><select class="form-select form-select-sm" name="asset_status"><option value="">Todas</option><?php foreach ($conditions as $c) echo $opt($c, $c); ?></select></div>
-                    <div class="col-md-1"><label class="form-label">Fuente financ.</label><select class="form-select form-select-sm" name="funding_source_id"><option value="">Todas</option><?php foreach ($fundingSources as $f) echo $opt($f['id'], $f['name']); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Estado del registro</label><select class="form-select form-select-sm" name="record_status"><option value="vigentes">Vigentes (no dados de baja)</option><option value="baja">Dados de baja</option><option value="todos">Todos</option></select></div>
-                    <div class="col-md-1"><label class="form-label">Totales por</label><select class="form-select form-select-sm" name="group_by"><option value="">-</option><option value="office">Oficina</option><option value="responsible">Responsable</option><option value="location">Ubicación</option><option value="group">Grupo</option><option value="asset_status">Condición</option><option value="asset_account">Cuenta</option></select></div>
+                    <div class="col-md-3"><label class="form-label">Ingreso desde / hasta</label><div class="input-group input-group-sm"><input type="date" class="form-control" name="date_from"><input type="date" class="form-control" name="date_to"></div></div>
+                    <div class="col-md-2"><label class="form-label">Condición física</label><select class="form-select form-select-sm" name="asset_status"><option value="">Todas</option><?php foreach ($conditions as $c) echo $opt($c, $c); ?></select></div>
+                    <div class="col-md-2"><label class="form-label">Fotografía</label><select class="form-select form-select-sm" name="photo"><option value="">Todas</option><option value="CON">Con foto</option><option value="SIN">Sin foto</option></select></div>
+                    <div class="col-md-2"><label class="form-label">QR</label><select class="form-select form-select-sm" name="qr"><option value="">Todos</option><option value="CON">Con QR</option><option value="SIN">Sin QR</option></select></div>
+                    <div class="col-md-2"><label class="form-label">Totales por</label><select class="form-select form-select-sm" name="group_by"><option value="">-</option><option value="office">Oficina</option><option value="location">Ubicación</option><option value="responsible">Responsable</option><option value="category">Categoría</option><option value="asset_status">Condición</option><option value="operational_status">Estado operativo</option></select></div>
                 </div>
                 <?php $actions('bienes'); ?>
             </form>
@@ -90,7 +88,7 @@ $actions = function (string $type) use ($repPerms) { ?>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="bienes"><div class="card-body py-2"></div></div>
         <div class="card border-0 shadow-sm"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-bienes">
-                <thead class="table-light"><tr><th>Código</th><th>Denominación</th><th>Grupo / Subgrupo</th><th>Oficina</th><th>Responsable</th><th>Ubicación</th><th>Cuenta</th><th>Condición</th><th>Ingreso</th><th>Adquisición</th><th class="text-end">Costo hist.</th><th class="text-end">Valor neto</th><th>Registro</th></tr></thead>
+                <thead class="table-light"><tr><th>Código</th><th>Nombre del bien</th><th>Categoría</th><th>Marca / Modelo / Serie</th><th>Oficina</th><th>Ubicación</th><th>Responsable</th><th>Estado operativo</th><th>Condición</th><th>Ingreso</th><th>Baja / Archivo</th><th>Foto</th><th>Observaciones</th></tr></thead>
             </table></div>
         </div></div>
     </div>
@@ -107,7 +105,7 @@ $actions = function (string $type) use ($repPerms) { ?>
                     </select></div>
                     <div class="col-md-2"><label class="form-label">Resultado</label><select class="form-select form-select-sm" name="result"><option value="">Todos</option><option value="PENDIENTE">Pendiente</option><option value="ENCONTRADO">Encontrado</option><option value="NO_ENCONTRADO">No encontrado</option></select></div>
                     <div class="col-md-2"><label class="form-label">Condición constatada</label><select class="form-select form-select-sm" name="asset_status"><option value="">Todas</option><?php foreach ($conditions as $c) echo $opt($c, $c); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Búsqueda</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100" placeholder="Código, denominación, serie"></div>
+                    <div class="col-md-2"><label class="form-label">Búsqueda</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100" placeholder="Código, nombre, serie"></div>
                     <div class="col-md-1"><label class="form-label">Oficina</label><select class="form-select form-select-sm" name="office_id"><option value="">Todas</option><?php foreach ($offices as $o) echo $opt($o['id'], $o['name']); ?></select></div>
                     <div class="col-md-1"><label class="form-label">Responsable</label><select class="form-select form-select-sm" name="responsible_id"><option value="">Todos</option><?php foreach ($responsibles as $r) echo $opt($r['id'], $respName($r)); ?></select></div>
                     <div class="col-md-1"><label class="form-label">Ubicación</label><select class="form-select form-select-sm" name="location_id"><option value="">Todas</option><?php foreach ($locations as $l) echo $opt($l['id'], $l['name']); ?></select></div>
@@ -119,7 +117,7 @@ $actions = function (string $type) use ($repPerms) { ?>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="inventario"><div class="card-body py-2"></div></div>
         <div class="card border-0 shadow-sm"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-inventario">
-                <thead class="table-light"><tr><th>Código</th><th>Denominación</th><th>Oficina</th><th>Responsable</th><th>Ubicación</th><th>Resultado</th><th>Condición constatada</th><th>Verificado por</th><th>Fecha verificación</th><th>Anulaciones</th><th>Observaciones</th></tr></thead>
+                <thead class="table-light"><tr><th>Código</th><th>Nombre del bien</th><th>Oficina</th><th>Responsable</th><th>Ubicación</th><th>Resultado</th><th>Condición constatada</th><th>Verificado por</th><th>Fecha verificación</th><th>Anulaciones</th><th>Observaciones</th></tr></thead>
             </table></div>
         </div></div>
     </div>
@@ -134,7 +132,7 @@ $actions = function (string $type) use ($repPerms) { ?>
                     <div class="col-md-2"><label class="form-label">Tipo</label><select class="form-select form-select-sm" name="movement_type"><option value="">Todos</option><?php foreach ($movementTypes as $t) echo $opt($t, $t); ?></select></div>
                     <div class="col-md-2"><label class="form-label">Origen</label><select class="form-select form-select-sm" name="source"><option value="">Todos</option><option value="ADMINISTRATIVO">Administrativo</option><option value="INVENTARIO">Inventario</option><option value="SIN_REGISTRO">No registrado (anterior a Fase 5)</option></select></div>
                     <div class="col-md-2"><label class="form-label">Campaña</label><select class="form-select form-select-sm" name="campaign_id"><option value="">Todas</option><?php foreach ($campaigns as $c) echo $opt($c['id'], $c['year'] . ' · ' . $c['title']); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Bien (código o denominación)</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100"></div>
+                    <div class="col-md-2"><label class="form-label">Bien (código o nombre)</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100"></div>
                     <div class="col-md-2"><label class="form-label">Fecha desde / hasta</label><div class="input-group input-group-sm"><input type="date" class="form-control" name="date_from"><input type="date" class="form-control" name="date_to"></div></div>
                     <?php if ($users): ?>
                     <div class="col-md-2"><label class="form-label">Usuario</label><select class="form-select form-select-sm" name="user_id"><option value="">Todos</option><?php foreach ($users as $u) echo $opt($u['id'], $u['full_name']); ?></select></div>
@@ -149,7 +147,7 @@ $actions = function (string $type) use ($repPerms) { ?>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="movimientos"><div class="card-body py-2"></div></div>
         <div class="card border-0 shadow-sm"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-movimientos">
-                <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Código</th><th>Denominación</th><th>Responsable (antes → después)</th><th>Oficina / Local (antes → después)</th><th>Condición</th><th>Motivo / Documento</th><th>Usuario</th></tr></thead>
+                <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Código</th><th>Nombre del bien</th><th>Responsable (antes → después)</th><th>Oficina / Local (antes → después)</th><th>Condición</th><th>Motivo / Documento</th><th>Usuario</th></tr></thead>
             </table></div>
         </div></div>
     </div>
@@ -159,13 +157,13 @@ $actions = function (string $type) use ($repPerms) { ?>
     <!-- ============================== BAJAS ============================== -->
     <div class="tab-pane fade" id="pane-bajas">
         <div class="alert alert-light border small py-2 mb-2"><i class="fa-solid fa-circle-info me-1 text-primary"></i>
-            <strong>Bien dado de baja</strong> = baja registrada en el sistema. No equivale a la condición física <strong>"Chatarra"</strong>, que se consulta en la pestaña Bienes.</div>
+            <strong>Bien dado de baja</strong> = estado operativo DADO DE BAJA registrado en el sistema. No equivale a la condición física <strong>"Chatarra"</strong>, que se consulta en la pestaña Bienes.</div>
         <div class="card border-0 shadow-sm mb-3"><div class="card-body">
             <form class="report-form" data-type="bajas" autocomplete="off">
                 <div class="row g-2">
-                    <div class="col-md-3"><label class="form-label">Bien (código o denominación)</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100"></div>
+                    <div class="col-md-3"><label class="form-label">Bien (código o nombre)</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100"></div>
                     <div class="col-md-2"><label class="form-label">Fecha de baja desde / hasta</label><div class="input-group input-group-sm"><input type="date" class="form-control" name="date_from"><input type="date" class="form-control" name="date_to"></div></div>
-                    <div class="col-md-2"><label class="form-label">Causal</label><select class="form-select form-select-sm" name="discharge_reason"><option value="">Todas</option><?php foreach ($dischargeReasons as $d) echo $opt($d['code'], $d['code'] . ' - ' . $d['name']); ?></select></div>
+                    <div class="col-md-2"><label class="form-label">Motivo de baja</label><select class="form-select form-select-sm" name="discharge_reason"><option value="">Todas</option><?php foreach ($dischargeReasons as $d) echo $opt($d['code'], $d['code'] . ' - ' . $d['name']); ?></select></div>
                     <div class="col-md-2"><label class="form-label">Oficina</label><select class="form-select form-select-sm" name="office_id"><option value="">Todas</option><?php foreach ($offices as $o) echo $opt($o['id'], $o['name']); ?></select></div>
                     <div class="col-md-2"><label class="form-label">Responsable</label><select class="form-select form-select-sm" name="responsible_id"><option value="">Todos</option><?php foreach ($responsibles as $r) echo $opt($r['id'], $respName($r)); ?></select></div>
                     <?php if ($users): ?>
@@ -179,7 +177,7 @@ $actions = function (string $type) use ($repPerms) { ?>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="bajas"><div class="card-body py-2"></div></div>
         <div class="card border-0 shadow-sm"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-bajas">
-                <thead class="table-light"><tr><th>Código</th><th>Denominación</th><th>Fecha baja (sistema)</th><th>Fecha baja (documento)</th><th>Causal</th><th>Motivo / Documento</th><th>Responsable</th><th>Oficina</th><th>Ubicación</th><th>Condición física</th><th class="text-end">Costo hist.</th><th>Usuario</th></tr></thead>
+                <thead class="table-light"><tr><th>Código</th><th>Nombre del bien</th><th>Fecha baja (sistema)</th><th>Fecha baja (documento)</th><th>Motivo</th><th>Documento / Observación</th><th>Responsable</th><th>Oficina</th><th>Ubicación</th><th>Condición física</th><th>Usuario</th></tr></thead>
             </table></div>
         </div></div>
     </div>
@@ -190,7 +188,6 @@ $actions = function (string $type) use ($repPerms) { ?>
 document.addEventListener('DOMContentLoaded', function () {
     const BASE = '<?= BASE_URL ?>';
     const CSRF = '<?= $csrf_token ?>';
-    const money = v => (v === null || v === undefined || v === '') ? '-' : Number(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     // Fechas seguras: vacía, 0000-00-00 o inválida → "-" (el dato histórico no se altera)
     const fdate = s => { if (!s || s.startsWith('0000-00-00')) return '-'; const p = s.substring(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : '-'; };
     const fdt = s => { const d = fdate(s); return d !== '-' && s.length >= 16 ? `${d} ${s.substring(11, 16)}` : d; };
@@ -198,25 +195,38 @@ document.addEventListener('DOMContentLoaded', function () {
     const arrow = (a, b) => { a = (a || '').trim(); b = (b || '').trim(); return !a && !b ? '' : `${e(a || '-')} → ${e(b || '-')}`; };
     const badge = (t, cls) => `<span class="badge rounded-pill ${cls}">${e(t)}</span>`;
     const condCls = { 'Bueno': 'bg-success', 'Regular': 'bg-info text-dark', 'Malo': 'bg-warning text-dark', 'Chatarra': 'bg-danger' };
+    const ST = <?= json_encode($statusLabels, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    const stCls = { 'ACTIVO': 'bg-success', 'ARCHIVADO': 'bg-secondary', 'DADO_DE_BAJA': 'bg-dark' };
 
     // Columnas y claves de orden (lista blanca del servidor) de cada consulta
     const CONFIG = {
         bienes: {
             url: '/api/reports/buscar',
-            order: ['custom_code', 'type', 'group', 'office', 'responsible', 'location', 'asset_account', 'asset_status', 'entry_date', 'acquisition_date', 'historical_cost', 'net_value', null],
-            row: a => [`<span class="fw-bold text-primary">${e(a.custom_code)}</span>`, e(a.type), `${e(a.group_name)}<div class="text-muted small">${e(a.subgroup_name)}</div>`,
-                       e(a.office_name), e(a.responsible_name), e(a.location_name), e(a.asset_account), badge(a.asset_status, condCls[a.asset_status] || 'bg-secondary'),
-                       fdate(a.entry_date), fdate(a.acquisition_date), `<div class="text-end">${money(a.historical_cost)}</div>`, `<div class="text-end">${money(a.net_value)}</div>`,
-                       a.deleted_at ? badge('Dado de baja', 'bg-dark') : badge('Vigente', 'bg-light text-dark border')],
+            order: ['custom_code', 'type', 'category', 'brand', 'office', 'location', 'responsible', 'operational_status', 'asset_status', 'entry_date', null, null, null],
+            row: a => {
+                const baja = a.operational_status === 'DADO_DE_BAJA', arch = a.operational_status === 'ARCHIVADO';
+                const when = baja ? (fdate(a.discharge_date) !== '-' ? fdate(a.discharge_date) : fdate(a.discharged_at)) : (arch ? fdate(a.archived_at) : '');
+                const why = baja ? [a.discharge_reason, a.discharge_reason_name].filter(Boolean).join(' - ') : (arch ? (a.archive_reason_name || '') : '');
+                return [`<span class="fw-bold text-primary">${e(a.custom_code)}</span>`, e(a.type),
+                        a.category_name ? e(a.category_name) : '<span class="text-muted fst-italic">SIN CATEGORÍA</span>',
+                        `${e([a.brand, a.model].filter(Boolean).join(' / '))}${a.serial_number ? `<div class="text-muted small">S/N ${e(a.serial_number)}</div>` : ''}`,
+                        e(a.office_name), e(a.location_name), e(a.responsible_name) + (a.responsible_code ? `<div class="text-muted small">${e(a.responsible_code)}</div>` : ''),
+                        badge(ST[a.operational_status] || a.operational_status, stCls[a.operational_status] || 'bg-light text-dark'),
+                        badge(a.asset_status, condCls[a.asset_status] || 'bg-secondary'), fdate(a.entry_date),
+                        when ? `${when}<div class="text-muted small">${e(why)}</div>` : '',
+                        a.main_photo ? '<i class="fa-solid fa-image text-success" title="Con foto"></i>' : '<span class="text-muted small">-</span>',
+                        e(a.observations || '')];
+            },
             totals: t => {
+                const o = t.by_operational;
                 let h = `<div class="d-flex flex-wrap gap-4"><div><div class="text-muted small">Bienes (filtro actual)</div><div class="tot-value">${t.total.toLocaleString()}</div></div>
-                         <div><div class="text-muted small">Costo histórico</div><div class="tot-value">S/ ${money(t.historical_cost)}</div></div>
-                         <div><div class="text-muted small">Valor neto</div><div class="tot-value">S/ ${money(t.net_value)}</div></div>
+                         <div><div class="text-muted small">Estado operativo</div><div>Activos <strong>${o.ACTIVO}</strong> · Archivados <strong>${o.ARCHIVADO}</strong> · Dados de baja <strong>${o.DADO_DE_BAJA}</strong></div></div>
                          <div><div class="text-muted small">Condición física</div><div>${Object.entries(t.by_condition).map(([k, v]) => `${e(k)}: <strong>${v}</strong>`).join(' · ')}</div></div>
-                         <div><div class="text-muted small">Registro</div><div>Vigentes <strong>${t.vigentes}</strong> · Dados de baja <strong>${t.dados_de_baja}</strong></div></div></div>`;
+                         <div><div class="text-muted small">Foto / QR</div><div>Con foto <strong>${t.con_foto}</strong> · Sin foto <strong>${t.sin_foto}</strong> · Con QR <strong>${t.con_qr}</strong> · Sin QR <strong>${t.sin_qr}</strong></div></div>
+                         <div><div class="text-muted small">Sin categoría</div><div><strong>${t.sin_categoria}</strong></div></div></div>`;
                 if (t.groups && t.groups.length) {
-                    h += `<div class="mt-2 small"><span class="text-muted">Totales del filtro por ${e({office:'oficina',responsible:'responsable',location:'ubicación',group:'grupo',asset_status:'condición',asset_account:'cuenta'}[t.group_by] || '')}:</span>
-                          <div class="d-flex flex-wrap gap-2 mt-1">${t.groups.map(g => `<span class="badge bg-light text-dark border">${e(g.label)}: ${g.total} · S/ ${money(g.historical_cost)}</span>`).join('')}</div></div>`;
+                    h += `<div class="mt-2 small"><span class="text-muted">Totales del filtro por ${e({office:'oficina',responsible:'responsable',location:'ubicación',category:'categoría',asset_status:'condición',operational_status:'estado operativo'}[t.group_by] || '')}:</span>
+                          <div class="d-flex flex-wrap gap-2 mt-1">${t.groups.map(g => `<span class="badge bg-light text-dark border">${e(g.label)}: ${g.total}</span>`).join('')}</div></div>`;
                 }
                 return h;
             }
@@ -247,15 +257,13 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         bajas: {
             url: '/api/reports/bajas',
-            order: ['custom_code', 'type', 'baja_date', null, null, null, null, null, null, null, 'historical_cost', null],
-            row: b => [`<span class="fw-bold text-primary">${e(b.custom_code)}</span>`, e(b.type), fdt(b.deleted_at), fdate(b.discharge_date),
+            order: ['custom_code', 'type', 'baja_date', 'discharge_date', null, null, null, null, null, null, null],
+            row: b => [`<span class="fw-bold text-primary">${e(b.custom_code)}</span>`, e(b.type), fdt(b.discharged_at), fdate(b.discharge_date),
                        e((b.discharge_reason || '') + (b.discharge_reason_name && b.discharge_reason_name !== b.discharge_reason ? ' - ' + b.discharge_reason_name : '')),
-                       e(b.movement_reason || '') + ((b.movement_document || b.discharge_document) ? `<div class="text-muted small">Doc.: ${e(b.movement_document || b.discharge_document)}</div>` : ''),
-                       e(b.responsible_name), e(b.office_name), e(b.location_name), e(b.asset_status), `<div class="text-end">${money(b.historical_cost)}</div>`, e(b.user_name || '')],
+                       ((b.discharge_document || b.movement_document) ? `Doc.: ${e(b.discharge_document || b.movement_document)}` : '') + (b.discharge_observations ? `<div class="text-muted small">${e(b.discharge_observations)}</div>` : ''),
+                       e(b.responsible_name), e(b.office_name), e(b.location_name), e(b.asset_status), e(b.user_name || '')],
             totals: t => `<div class="d-flex flex-wrap gap-4"><div><div class="text-muted small">Bienes dados de baja (filtro actual)</div><div class="tot-value">${t.total}</div></div>
-                          <div><div class="text-muted small">Costo histórico</div><div class="tot-value">S/ ${money(t.historical_cost)}</div></div>
-                          <div><div class="text-muted small">Valor neto</div><div class="tot-value">S/ ${money(t.net_value)}</div></div>
-                          ${t.sin_movimiento ? `<div class="text-muted small">${t.sin_movimiento} sin movimiento de baja registrado</div>` : ''}</div>`
+                          ${t.sin_movimiento ? `<div class="text-muted small">${t.sin_movimiento} sin movimiento de baja registrado (bajas históricas)</div>` : ''}</div>`
         }
     };
 
@@ -326,12 +334,6 @@ document.addEventListener('DOMContentLoaded', function () {
         Object.keys(p).forEach(k => p[k] === undefined && delete p[k]);
         window.open(`${BASE}/reports/${b.dataset.format}/${type}?${new URLSearchParams(p).toString()}`, '_blank');
     }));
-    // Subgrupos según el grupo elegido
-    const grp = document.getElementById('bienes_group'), sub = document.getElementById('bienes_subgroup');
-    grp.addEventListener('change', () => {
-        [...sub.options].forEach(o => { if (o.value) o.hidden = grp.value !== '' && o.dataset.group !== grp.value; });
-        if (sub.selectedOptions[0]?.hidden) sub.value = '';
-    });
     // Carga inicial de la pestaña visible y carga diferida de las demás
     initTable('bienes');
     document.querySelectorAll('#reportTabs [data-type]').forEach(btn => btn.addEventListener('shown.bs.tab', () => {

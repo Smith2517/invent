@@ -155,10 +155,10 @@ class Validator
     public static function dni(string $value): ?string
     {
         if (!preg_match('/^[A-Za-z0-9]{1,20}$/', $value)) {
-            return 'El DNI/código del responsable sólo admite letras y números, sin espacios (máximo 20).';
+            return 'El código del responsable sólo admite letras y números, sin espacios (máximo 20).';
         }
         if (ctype_digit($value) && strlen($value) !== 8) {
-            return 'Un DNI numérico debe tener exactamente 8 dígitos.';
+            return 'Un código del responsable sólo numérico se trata como DNI y debe tener exactamente 8 dígitos.';
         }
         return null;
     }

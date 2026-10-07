@@ -3,6 +3,8 @@
  * Fase 6 · Reportes y consultas patrimoniales: filtros en servidor (cada resultado se compara con un conteo SQL
  * independiente), combinación, fechas, paginación, totales, CSV, PDF, consistencia pantalla/CSV/PDF, campañas sin
  * mezclar, movimientos, bajas (≠ Chatarra), permisos, visibilidad, inyección SQL, XSS y parámetros inválidos.
+ * Fase 8: padrón operativo (ACTIVO + ARCHIVADO) en lugar de deleted_at; sin filtros, columnas ni totales administrativos
+ * (grupo, subgrupo, cuenta, costos); visibilidad institucional; CSV con las columnas operativas de CsvExport::ASSET_HEADER.
  * Contra db_patrimonio_test (vía smoke_runner). PHP CLI:
  *   C:\xampp\php\php.exe tests/report_test.php
  * Cambios temporales en la copia (se revierten al final): marca del bien 10, condición del bien 11, campaña 2093 con
@@ -62,15 +64,14 @@ $pdfText = function (string $pdf): array {
 $okStatus = fn($st) => $st === 200 || $st === null;   // PDF/CSV no fijan código: en CLI http_response_code() es false
 
 // ── Datos de referencia de la copia ──────────────────────────────────────────────────────────────
-$active = (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL');
-$office = (int)$one('SELECT office_id FROM assets WHERE deleted_at IS NULL GROUP BY office_id ORDER BY COUNT(*) DESC LIMIT 1');
-$smallOffice = (int)$one('SELECT office_id FROM assets WHERE deleted_at IS NULL GROUP BY office_id HAVING COUNT(*) BETWEEN 2 AND 40 ORDER BY COUNT(*) DESC LIMIT 1');
-$resp = (int)$one('SELECT responsible_id FROM assets WHERE deleted_at IS NULL GROUP BY responsible_id ORDER BY COUNT(*) DESC LIMIT 1');
-$loc = (int)$one('SELECT location_id FROM assets WHERE deleted_at IS NULL GROUP BY location_id ORDER BY COUNT(*) DESC LIMIT 1');
-$grp = (int)$one('SELECT s.group_id FROM assets a JOIN subgroups s ON s.id = a.subgroup_id WHERE a.deleted_at IS NULL GROUP BY s.group_id ORDER BY COUNT(*) DESC LIMIT 1');
-$sub = (int)$one('SELECT subgroup_id FROM assets WHERE deleted_at IS NULL GROUP BY subgroup_id ORDER BY COUNT(*) DESC LIMIT 1');
-$acc = (string)$one("SELECT asset_account FROM assets WHERE deleted_at IS NULL AND IFNULL(asset_account,'') <> '' GROUP BY asset_account ORDER BY COUNT(*) DESC LIMIT 1");
-$cnt = fn(string $where, array $p = []) => (int)$one("SELECT COUNT(*) FROM assets a JOIN subgroups s ON s.id = a.subgroup_id WHERE a.deleted_at IS NULL AND {$where}", $p);
+// Fase 8: padrón operativo = ACTIVO + ARCHIVADO (antes, deleted_at IS NULL)
+$OPER = "operational_status IN ('ACTIVO', 'ARCHIVADO')";
+$active = (int)$one("SELECT COUNT(*) FROM assets WHERE {$OPER}");
+$office = (int)$one("SELECT office_id FROM assets WHERE {$OPER} GROUP BY office_id ORDER BY COUNT(*) DESC LIMIT 1");
+$smallOffice = (int)$one("SELECT office_id FROM assets WHERE {$OPER} GROUP BY office_id HAVING COUNT(*) BETWEEN 2 AND 40 ORDER BY COUNT(*) DESC LIMIT 1");
+$resp = (int)$one("SELECT responsible_id FROM assets WHERE {$OPER} GROUP BY responsible_id ORDER BY COUNT(*) DESC LIMIT 1");
+$loc = (int)$one("SELECT location_id FROM assets WHERE {$OPER} GROUP BY location_id ORDER BY COUNT(*) DESC LIMIT 1");
+$cnt = fn(string $where, array $p = []) => (int)$one("SELECT COUNT(*) FROM assets a WHERE a.{$OPER} AND {$where}", $p);
 $ref10 = $pdo->query('SELECT * FROM assets WHERE id = 10')->fetch(PDO::FETCH_ASSOC);
 $ref11 = $pdo->query('SELECT * FROM assets WHERE id = 11')->fetch(PDO::FETCH_ASSOC);
 $u2Role = (int)$one('SELECT role_id FROM users WHERE id = 2');
@@ -83,24 +84,26 @@ try {
     $d = $j['data'] ?? [];
     check('1 · General sin filtros → todos los bienes vigentes, paginado', ($j['success'] ?? null) === true && $d['recordsFiltered'] === $active
         && $d['recordsTotal'] === $active && count($d['rows']) === min(200, $active), "status {$st}");
-    check('22 · Totales = conjunto filtrado (cantidad y costo histórico iguales a SQL)', ($d['totals']['total'] ?? -1) === $active
-        && abs(($d['totals']['historical_cost'] ?? 0) - (float)$one('SELECT COALESCE(SUM(historical_cost),0) FROM assets WHERE deleted_at IS NULL')) < 0.01
-        && array_sum($d['totals']['by_condition'] ?? []) === $active);
+    check('22 · Totales = conjunto filtrado (cantidad, estado operativo, foto y QR iguales a SQL)', ($d['totals']['total'] ?? -1) === $active
+        && array_sum($d['totals']['by_condition'] ?? []) === $active && array_sum($d['totals']['by_operational'] ?? []) === $active
+        && ($d['totals']['con_qr'] ?? -1) === (int)$one("SELECT COUNT(*) FROM assets WHERE {$OPER} AND NULLIF(qr_code, '') IS NOT NULL")
+        && ($d['totals']['con_foto'] ?? -1) === (int)$one("SELECT COUNT(*) FROM assets WHERE {$OPER} AND NULLIF(main_photo, '') IS NOT NULL"));
+    check('Fase 8 · Totales sin importes ni depreciación', !array_intersect_key($d['totals'] ?? [], array_flip(['historical_cost', 'net_value', 'depreciation', 'sin_costo'])));
+    check('Fase 8 · Filas sin columnas administrativas', $d['rows'] && !array_intersect_key($d['rows'][0], array_flip(['group_name', 'subgroup_name', 'historical_cost', 'net_value', 'asset_account', 'funding_name'])));
 
     // 2-8 · Filtros individuales (cada uno contra SQL)
     $single = [
         '2 · Oficina' => [['office_id' => $office], 'a.office_id = ?', [$office]],
         '3 · Responsable' => [['responsible_id' => $resp], 'a.responsible_id = ?', [$resp]],
         '4 · Ubicación' => [['location_id' => $loc], 'a.location_id = ?', [$loc]],
-        '5 · Grupo' => [['group_id' => $grp], 's.group_id = ?', [$grp]],
-        '6 · Subgrupo' => [['subgroup_id' => $sub], 'a.subgroup_id = ?', [$sub]],
-        '7 · Cuenta contable' => [['asset_account' => $acc], 'a.asset_account = ?', [$acc]],
+        '5 · Categoría: SIN CATEGORÍA' => [['category_id' => 'SIN'], 'a.category_id IS NULL', []],
+        '6 · Con QR' => [['qr' => 'CON'], "NULLIF(a.qr_code, '') IS NOT NULL", []],
+        '7 · Sin foto' => [['photo' => 'SIN'], "NULLIF(a.main_photo, '') IS NULL", []],
         '8 · Condición física' => [['asset_status' => 'Malo'], "a.asset_status = 'Malo'", []],
         '9 · Rango de fecha de ingreso' => [['date_from' => '2015-01-01', 'date_to' => '2020-12-31'], "a.entry_date BETWEEN '2015-01-01' AND '2020-12-31'", []],
         '9 · Sólo fecha "desde"' => [['date_from' => '2020-01-01'], "a.entry_date >= '2020-01-01'", []],
         '9 · Sólo fecha "hasta"' => [['date_to' => '2010-12-31'], "a.entry_date <= '2010-12-31'", []],
-        '9 · Rango de adquisición' => [['acq_from' => '2018-01-01', 'acq_to' => '2019-12-31'], "a.acquisition_date BETWEEN '2018-01-01' AND '2019-12-31'", []],
-        'Rango de valor' => [['value_min' => '1000', 'value_max' => '5000'], 'a.historical_cost BETWEEN 1000 AND 5000', []],
+        'Marca (contiene)' => [['brand' => 'HP'], "a.brand LIKE '%HP%'", []],
     ];
     foreach ($single as $label => [$f, $where, $p]) {
         [$st, $j] = $rep('bienes', $f);
@@ -113,7 +116,7 @@ try {
     check('2 · Oficina: todas las filas devueltas son de esa oficina', count(array_filter($j['data']['rows'], fn($r) => $r['office_name'] !== $offName)) === 0);
 
     // 10 · Combinados
-    $year = (string)$one("SELECT YEAR(entry_date) FROM assets WHERE deleted_at IS NULL AND office_id = ? AND asset_status = 'Bueno' GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1", [$office]);
+    $year = (string)$one("SELECT YEAR(entry_date) FROM assets WHERE {$OPER} AND office_id = ? AND asset_status = 'Bueno' GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1", [$office]);
     [$st, $j] = $rep('bienes', ['office_id' => $office, 'asset_status' => 'Bueno', 'year' => $year]);
     $exp = $cnt("a.office_id = ? AND a.asset_status = 'Bueno' AND YEAR(a.entry_date) = ?", [$office, $year]);
     $rows = $j['data']['rows'] ?? [];
@@ -142,7 +145,7 @@ try {
     [, $p2] = $rep('bienes', ['start' => 10, 'length' => 10, 'order_by' => 'custom_code', 'order_dir' => 'asc']);
     $c1 = array_column($p1['data']['rows'] ?? [], 'custom_code');
     $c2 = array_column($p2['data']['rows'] ?? [], 'custom_code');
-    $sorted = $col('SELECT custom_code FROM assets WHERE deleted_at IS NULL ORDER BY custom_code, id LIMIT 20');
+    $sorted = $col("SELECT custom_code FROM assets WHERE {$OPER} ORDER BY custom_code, id LIMIT 20");
     check('21 · Paginación: páginas de 10, sin repetirse, en el orden pedido', count($c1) === 10 && count($c2) === 10 && array_merge($c1, $c2) === $sorted);
     [, $j] = $rep('bienes', ['length' => -5]);
     check('27 · length inválido → página por defecto (25), sin error', count($j['data']['rows'] ?? []) === 25);
@@ -154,7 +157,7 @@ try {
     check('25 · office_id "1 OR 1=1" → 422', $st === 422, "status {$st}");
     [$st, $j] = $rep('bienes', ['order_by' => 'custom_code; DROP TABLE assets', 'order_dir' => 'desc; DELETE FROM assets']);
     check('29 · ORDER BY manipulado → se ignora (lista blanca), sin error y la tabla sigue intacta', $st === 200 && ($j['data']['recordsFiltered'] ?? -1) === $active
-        && (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL') === $active, "status {$st}");
+        && (int)$one("SELECT COUNT(*) FROM assets WHERE {$OPER}") === $active, "status {$st}");
     [$st, $j] = $rep('movimientos', ['order_by' => '(SELECT SLEEP(5))']);
     check('29 · ORDER BY con subconsulta → ignorado', $st === 200, "status {$st}");
 
@@ -168,9 +171,10 @@ try {
 
     // 27-28 · Parámetros y fechas inválidos
     $badF = [
-        'estado del registro inválido' => ['record_status' => 'xx'], 'condición inválida' => ['asset_status' => 'Excelente'],
-        'agrupación inválida' => ['group_by' => 'password'], 'año inválido' => ['year' => '20x6'], 'valor no numérico' => ['value_min' => 'abc'],
-        'valor desde > hasta' => ['value_min' => '500', 'value_max' => '100'],
+        'estado operativo inválido' => ['operational_status' => 'xx'], 'condición inválida' => ['asset_status' => 'Excelente'],
+        'agrupación inválida' => ['group_by' => 'password'], 'agrupación administrativa retirada (grupo)' => ['group_by' => 'group'],
+        'año inválido' => ['year' => '20x6'], 'foto inválida' => ['photo' => 'TAL VEZ'], 'categoría inexistente' => ['category_id' => 999999],
+        'categoría no numérica' => ['category_id' => '1 OR 1=1'],
         'fecha imposible' => ['date_from' => '2026-02-30'], 'fecha con otro formato' => ['date_to' => '31/12/2026'],
         '"desde" posterior a "hasta"' => ['date_from' => '2020-01-01', 'date_to' => '2019-01-01'], '"desde" futura' => ['date_from' => '2099-01-01'],
     ];
@@ -187,15 +191,17 @@ try {
     $pdo->prepare('UPDATE assets SET brand = :b WHERE id = 10')->execute(['b' => '=HYPERLINK("http://x")']);
     [$st, , $raw] = req('GET', '/reports/csv/bienes');
     $rows = $csv($raw);
-    check('14 · CSV de bienes: BOM, 52 columnas del CSV de Bienes + "Estado del Registro", una fila por bien', $okStatus($st) && strncmp($raw, "\xEF\xBB\xBF", 3) === 0
-        && count($rows[0]) === 53 && $rows[0][0] === 'Código Patrimonial' && $rows[0][52] === 'Estado del Registro' && count($rows) - 1 === $active, count($rows) - 1 . ' filas');
+    $H = array_flip($rows[0] ?? []);
+    check('14 · CSV de bienes: BOM, 22 columnas operativas (las del CSV de Bienes), una fila por bien', $okStatus($st) && strncmp($raw, "\xEF\xBB\xBF", 3) === 0
+        && count($rows[0]) === 22 && $rows[0][0] === 'Código Patrimonial' && $rows[0][1] === 'Nombre del Bien' && isset($H['Estado Operativo']) && count($rows) - 1 === $active, count($rows) - 1 . ' filas');
+    check('Fase 8 · CSV sin columnas administrativas', !array_intersect($rows[0], ['Grupo', 'Subgrupo', 'Costo Histórico', 'Valor Neto', 'Cuenta Activo', 'Fuente de Financiamiento', 'Clase SUNASS']));
     $r10 = array_values(array_filter($rows, fn($r) => $r[0] === $ref10['custom_code']))[0] ?? [];
-    check('16 · CSV neutraliza fórmulas (apóstrofo) y deja importes numéricos', ($r10[6] ?? '') === "'=HYPERLINK(\"http://x\")" && is_numeric($r10[20] ?? 'x'));
+    check('16 · CSV neutraliza fórmulas (apóstrofo) y conserva el código con ceros iniciales', ($r10[$H['Marca']] ?? '') === "'=HYPERLINK(\"http://x\")" && $r10[0] === $ref10['custom_code'] && $r10[0][0] === '0');
     $pdo->prepare('UPDATE assets SET brand = :b WHERE id = 10')->execute(['b' => $ref10['brand']]);
     [, , $raw] = req('GET', '/reports/csv/bienes?asset_status=Malo&office_id=' . $office);
     $rows = $csv($raw);
     $exp = $cnt("a.asset_status = 'Malo' AND a.office_id = ?", [$office]);
-    check("15 · CSV respeta los filtros (Malo + oficina → {$exp} filas, todas Malo)", count($rows) - 1 === $exp && count(array_filter(array_slice($rows, 1), fn($r) => $r[9] !== 'Malo')) === 0);
+    check("15 · CSV respeta los filtros (Malo + oficina → {$exp} filas, todas Malo)", count($rows) - 1 === $exp && count(array_filter(array_slice($rows, 1), fn($r) => $r[12] !== 'Malo')) === 0);
     [$st, , $raw] = req('GET', '/reports/csv/bienes?date_from=2026-02-30');
     check('CSV con filtro inválido → 422 (no exporta "todo")', $st === 422 && strpos($raw, 'Código Patrimonial') === false, "status {$st}");
 
@@ -207,15 +213,16 @@ try {
     $csvCodes = array_column(array_slice($csv($raw), 1), 0);
     [$st, , $raw] = req('GET', '/reports/pdf/bienes?' . http_build_query($f));
     [$pages, $txt] = $pdfText($raw);
-    $inPdf = array_values(array_filter($col('SELECT custom_code FROM assets WHERE deleted_at IS NULL ORDER BY custom_code'), fn($c) => preg_match('/^' . preg_quote($c, '/') . '$/m', $txt)));
-    $expCodes = $col('SELECT custom_code FROM assets WHERE deleted_at IS NULL AND office_id = ? ORDER BY custom_code, id', [$smallOffice]);
+    $inPdf = array_values(array_filter($col("SELECT custom_code FROM assets WHERE {$OPER} ORDER BY custom_code"), fn($c) => preg_match('/^' . preg_quote($c, '/') . '$/m', $txt)));
+    $expCodes = $col("SELECT custom_code FROM assets WHERE {$OPER} AND office_id = ? ORDER BY custom_code, id", [$smallOffice]);
     check('17 · PDF: válido, con título, filtros aplicados, fecha y usuario', $okStatus($st) && strncmp($raw, '%PDF', 4) === 0 && strpos($txt, 'REPORTE GENERAL DE BIENES') !== false
         && strpos($txt, 'Filtros aplicados: Oficina:') !== false && strpos($txt, 'Generado:') !== false && strpos($txt, 'Por: ') !== false);
     check('30 · Consistencia: pantalla, CSV y PDF contienen exactamente los mismos bienes', $screen === $expCodes && $csvCodes === $expCodes && $inPdf === $expCodes,
         count($screen) . '/' . count($csvCodes) . '/' . count($inPdf) . ' de ' . count($expCodes));
     [, , $raw] = req('GET', '/reports/pdf/bienes');
     [$pages, $txt] = $pdfText($raw);
-    check('19/PDF · Varias páginas con el encabezado de la tabla repetido en cada una', $pages > 1 && substr_count($txt, "Denominación\nGrupo") === $pages, "{$pages} páginas");
+    check('19/PDF · Varias páginas con el encabezado de la tabla repetido en cada una', $pages > 1 && substr_count($txt, "Nombre del bien\nCategoría") === $pages, "{$pages} páginas");
+    check('Fase 8 · PDF de bienes sin importes ni columnas administrativas', strpos($txt, 'Costo hist') === false && strpos($txt, 'Valor neto') === false && strpos($txt, "\nGrupo\n") === false && strpos($txt, 'Estado') !== false);
 
     // 18 · 23 · Inventario por campaña: sin mezclar campañas
     $pdo->exec("INSERT INTO inventory_campaigns (year, title, status, start_date) VALUES (2093, 'PRUEBA F6', 'OPEN', '2093-01-01')");
@@ -258,15 +265,19 @@ try {
 
     // 20 · Bajas ≠ Chatarra
     $pdo->exec("UPDATE assets SET asset_status = 'Chatarra' WHERE id = 11");
-    $bajas = (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NOT NULL');
+    $bajas = (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status = 'DADO_DE_BAJA'");
     [$st, $j] = $rep('bajas');
-    check('20 · Bajas = bienes dados de baja en el sistema, con su movimiento y usuario', ($j['data']['recordsFiltered'] ?? -1) === $bajas
-        && count(array_filter($j['data']['rows'] ?? [], fn($r) => $r['deleted_at'] === null)) === 0, "status {$st}");
+    check('20 · Bajas = bienes con estado operativo DADO_DE_BAJA (incluye las bajas históricas con deleted_at)', ($j['data']['recordsFiltered'] ?? -1) === $bajas && $bajas > 0
+        && $bajas === (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NOT NULL OR discharged_at IS NOT NULL')
+        && count(array_filter($j['data']['rows'] ?? [], fn($r) => $r['discharged_at'] === null)) === 0, "status {$st}");
+    check('Fase 8 · Bajas sin importes', !array_intersect_key($j['data']['totals'] ?? [], array_flip(['historical_cost', 'net_value'])) && $j['data']['rows'] && !array_key_exists('historical_cost', $j['data']['rows'][0]));
     check('20 · Un bien vigente en "Chatarra" NO aparece en Bajas', count(array_filter($j['data']['rows'] ?? [], fn($r) => (int)$r['id'] === 11)) === 0);
     [, $j] = $rep('bienes', ['asset_status' => 'Chatarra']);
-    check('20 · …y sí en Bienes con condición "Chatarra" (estado del registro: vigente)', count(array_filter($j['data']['rows'] ?? [], fn($r) => (int)$r['id'] === 11 && $r['deleted_at'] === null)) === 1);
-    [, $j] = $rep('bienes', ['record_status' => 'baja']);
-    check('Bienes con estado del registro "dados de baja" = mismas cifras que Bajas', ($j['data']['recordsFiltered'] ?? -1) === $bajas);
+    check('20 · …y sí en Bienes con condición "Chatarra" (estado operativo: ACTIVO)', count(array_filter($j['data']['rows'] ?? [], fn($r) => (int)$r['id'] === 11 && $r['operational_status'] === 'ACTIVO')) === 1);
+    [, $j] = $rep('bienes', ['operational_status' => 'DADO_DE_BAJA']);
+    check('Bienes con estado operativo "dado de baja" = mismas cifras que Bajas (búsqueda general de bajas)', ($j['data']['recordsFiltered'] ?? -1) === $bajas);
+    [, $j] = $rep('bienes', ['operational_status' => 'TODOS']);
+    check('Fase 8 · Bienes con estado TODOS = todos los registros', ($j['data']['recordsFiltered'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets'));
     [$st, , $raw] = req('GET', '/reports/pdf/bajas');
     [, $txt] = $pdfText($raw);
     check('20 · PDF de bajas aclara que baja ≠ Chatarra', $okStatus($st) && strpos($txt, 'No equivale a la condición física "Chatarra"') !== false);
@@ -295,7 +306,7 @@ try {
     [$st] = req('GET', '/reports/pdf/bienes', [], '2');
     check('13 · Sin REPORT_PDF → PDF denegado', $st === 302, "status {$st}");
     [$st, $j] = $rep('bienes', [], '2');
-    check('13 · Visibilidad: un usuario no administrador sólo ve los bienes que registró', ($j['data']['recordsTotal'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL AND created_by = 2'));
+    check('Fase 8 · 13 · Visibilidad institucional: un usuario no administrador con REPORT_VIEW ve todo el padrón', ($j['data']['recordsTotal'] ?? -1) === $active && ($j['data']['recordsFiltered'] ?? -1) === $active);
     $pdo->exec("UPDATE users SET role_id = {$u2Role}, updated_at = updated_at WHERE id = 2");
     [$st] = $rep('bienes', [], 'anon');
     check('13 · Sin sesión → login', $st === 302, "status {$st}");

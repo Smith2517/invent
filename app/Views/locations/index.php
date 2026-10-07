@@ -1,8 +1,8 @@
 <div class="row mb-4">
     <div class="col-12 d-flex justify-content-between align-items-center">
         <div>
-            <h5 class="fw-bold text-dark m-0">Locales / Sedes</h5>
-            <p class="text-muted small m-0">Administre los locales físicos, sedes y establecimientos operativos de EPS RIOJA.</p>
+            <h5 class="fw-bold text-dark m-0">Ubicaciones Físicas</h5>
+            <p class="text-muted small m-0">Lugares físicos donde se encuentran los bienes (local, sede, ambiente), con relación opcional a una oficina.</p>
         </div>
     </div>
 </div>
@@ -11,7 +11,7 @@
     <div class="col-12">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-0">
-                <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-map-location-dot me-2 text-secondary"></i> Listado de Locales / Sedes</h6>
+                <h6 class="fw-bold text-dark m-0"><i class="fa-solid fa-map-location-dot me-2 text-secondary"></i> Listado de Ubicaciones Físicas</h6>
                 <?php if (in_array('CATALOG_CREATE', $userPermissions)): ?>
                     <button type="button" class="btn btn-primary rounded-3 btn-create-location">
                         <i class="fa-solid fa-plus me-1"></i> Registrar Local
@@ -24,8 +24,9 @@
                         <thead class="table-light">
                             <tr>
                                 <th style="width: 150px;">Código</th>
-                                <th>Nombre del Local / Sede</th>
+                                <th>Ubicación</th>
                                 <th>Dirección Física</th>
+                                <th>Oficina</th>
                                 <th style="width: 150px;">Estado</th>
                                 <th class="text-center" style="width: 120px;">Acciones</th>
                             </tr>
@@ -34,8 +35,9 @@
                             <?php foreach ($locations as $loc): ?>
                                 <tr id="location_row_<?= $loc['id'] ?>">
                                     <td class="fw-bold text-primary"><?= htmlspecialchars($loc['code']) ?></td>
-                                    <td class="fw-semibold text-dark"><?= htmlspecialchars($loc['name']) ?></td>
+                                    <td><div class="fw-semibold text-dark"><?= htmlspecialchars($loc['name']) ?></div><?php if (!empty($loc['description'])): ?><span class="text-muted small"><?= htmlspecialchars($loc['description']) ?></span><?php endif; ?></td>
                                     <td><?= htmlspecialchars($loc['address'] ?? 'No especificada') ?></td>
+                                    <td class="small"><?= htmlspecialchars($loc['office_name'] ?? '-') ?></td>
                                     <td>
                                         <span class="badge bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8 <?= $loc['status'] == 1 ? 'bg-success text-success' : 'bg-danger text-danger' ?>">
                                             <?= $loc['status'] == 1 ? 'Activo' : 'Inactivo' ?>
@@ -85,6 +87,19 @@
                     <div class="mb-3">
                         <label for="location_name" class="form-label small fw-semibold text-secondary">Nombre del Local / Sede <span class="text-danger">*</span></label>
                         <input type="text" class="form-control rounded-3" id="location_name" name="name" placeholder="Ej. Sede Central Administrativa" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="location_description" class="form-label small fw-semibold text-secondary">Descripción</label>
+                        <input type="text" class="form-control rounded-3" id="location_description" name="description" maxlength="255" placeholder="Ej. Almacén del segundo piso">
+                    </div>
+                    <div class="mb-3">
+                        <label for="location_office" class="form-label small fw-semibold text-secondary">Oficina relacionada (opcional)</label>
+                        <select class="form-select rounded-3" id="location_office" name="office_id">
+                            <option value="">— Sin oficina —</option>
+                            <?php foreach ($offices as $o): ?>
+                                <option value="<?= (int)$o['id'] ?>"><?= htmlspecialchars($o['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="mb-3">
                         <label for="location_address" class="form-label small fw-semibold text-secondary">Dirección Física</label>
@@ -152,6 +167,8 @@
                         document.getElementById('location_code').value = location.code;
                         document.getElementById('location_name').value = location.name;
                         document.getElementById('location_address').value = location.address || '';
+                        document.getElementById('location_description').value = location.description || '';
+                        document.getElementById('location_office').value = location.office_id || '';
                         document.getElementById('location_status').value = location.status;
 
                         actionUrl = `<?= BASE_URL ?>/api/locations/actualizar/${id}`;

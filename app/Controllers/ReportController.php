@@ -8,8 +8,7 @@ use App\Core\Session;
 use App\Models\Office;
 use App\Models\Location;
 use App\Models\Responsible;
-use App\Models\Group;
-use App\Models\FundingSource;
+use App\Models\Asset;
 use App\Models\Movement;
 use App\Services\AssetPdfService;
 use App\Services\CsvExport;
@@ -24,15 +23,14 @@ use App\Services\ReportService;
  * usan la misma consulta y los mismos filtros, por lo que muestran el mismo conjunto.
  *
  * Permisos (existentes): REPORT_VIEW para la sección; además INVENTORY_VIEW (inventario) o ASSET_VIEW
- * (movimientos y bajas); REPORT_EXCEL para el CSV y REPORT_PDF para el PDF. Visibilidad por registrador como en Bienes.
+ * (movimientos y bajas); REPORT_EXCEL para el CSV y REPORT_PDF para el PDF. Fase 8: visibilidad institucional y
+ * modelo operativo (sin costos, depreciación, grupos, subgrupos, fuentes ni cuentas: datos de AVALON).
  */
 class ReportController extends Controller
 {
     private Office $officeModel;
     private Location $locationModel;
     private Responsible $responsibleModel;
-    private Group $groupModel;
-    private FundingSource $fundingSourceModel;
 
     /** Permiso adicional (además de REPORT_VIEW) de cada consulta */
     private const TYPE_PERMISSION = ['bienes' => null, 'inventario' => 'INVENTORY_VIEW', 'movimientos' => 'ASSET_VIEW', 'bajas' => 'ASSET_VIEW'];
@@ -43,19 +41,11 @@ class ReportController extends Controller
         $this->officeModel = new Office();
         $this->locationModel = new Location();
         $this->responsibleModel = new Responsible();
-        $this->groupModel = new Group();
-        $this->fundingSourceModel = new FundingSource();
-    }
-
-    /** null para el rol 1 (ve todo); el id del usuario para los demás (misma regla que Bienes) */
-    private function scopeUserId(): ?int
-    {
-        return (int)Session::get('user_role_id') === 1 ? null : (int)Session::get('user_id');
     }
 
     private function service(): ReportService
     {
-        return new ReportService($this->scopeUserId());
+        return new ReportService();
     }
 
     /**
@@ -65,35 +55,21 @@ class ReportController extends Controller
     {
         $this->authorize('REPORT_VIEW');
         $db = Database::getConnection();
-        $scope = $this->scopeUserId();
 
-        // Años de ingreso de los bienes visibles (rango con índice, sin mezclar con otros usuarios)
-        $sql = "SELECT DISTINCT YEAR(entry_date) AS year FROM `assets` WHERE `deleted_at` IS NULL AND entry_date > '0000-00-00'" . ($scope !== null ? ' AND `created_by` = :u' : '') . ' ORDER BY year DESC';
-        $stmt = $db->prepare($sql);
-        $stmt->execute($scope !== null ? ['u' => $scope] : []);
-        $years = $stmt->fetchAll(\PDO::FETCH_COLUMN);
-
-        // Cuentas contables usadas por los bienes visibles (fuente: assets.asset_account; ver INFORME_FASE_6 §16)
-        $sql = "SELECT a.asset_account AS code, MAX(a.asset_account_desc) AS name FROM `assets` a WHERE IFNULL(a.asset_account, '') <> ''"
-             . ($scope !== null ? ' AND a.created_by = :u' : '') . ' GROUP BY a.asset_account ORDER BY a.asset_account';
-        $stmt = $db->prepare($sql);
-        $stmt->execute($scope !== null ? ['u' => $scope] : []);
-        $accounts = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+        // Años de ingreso del padrón (todos los estados: el filtro de estado operativo se elige aparte)
+        $years = $db->query("SELECT DISTINCT YEAR(entry_date) AS year FROM `assets` WHERE entry_date > '0000-00-00' ORDER BY year DESC")->fetchAll(\PDO::FETCH_COLUMN);
 
         $can = fn(string $p) => $this->checkPermission($p);
         $this->render('reports/index', [
-            'title' => 'Reportes Patrimoniales Analíticos',
+            'title' => 'Reportes Patrimoniales',
             'offices' => $this->officeModel->all(),
             'locations' => $this->locationModel->all(),
             'responsibles' => $this->responsibleModel->all(),
-            'groups' => $this->groupModel->all(),
-            'subgroups' => $db->query('SELECT id, group_id, code, description FROM `subgroups` WHERE deleted_at IS NULL ORDER BY description')->fetchAll(\PDO::FETCH_ASSOC),
-            'fundingSources' => $this->fundingSourceModel->all(),
+            'categories' => $db->query('SELECT id, name FROM `asset_categories` WHERE deleted_at IS NULL ORDER BY name')->fetchAll(\PDO::FETCH_ASSOC),
+            'statusLabels' => Asset::STATUS_LABELS,
             'years' => $years,
-            'accounts' => $accounts,
             'campaigns' => $can('INVENTORY_VIEW') ? $db->query('SELECT id, year, title, status FROM `inventory_campaigns` ORDER BY year DESC')->fetchAll(\PDO::FETCH_ASSOC) : [],
-            // Lista de usuarios sólo para el rol 1 (los demás sólo ven sus propios bienes y movimientos)
-            'users' => $scope === null ? $db->query('SELECT id, full_name FROM `users` WHERE deleted_at IS NULL ORDER BY full_name')->fetchAll(\PDO::FETCH_ASSOC) : [],
+            'users' => $db->query('SELECT id, full_name FROM `users` WHERE deleted_at IS NULL ORDER BY full_name')->fetchAll(\PDO::FETCH_ASSOC),
             'dischargeReasons' => $db->query('SELECT code, name FROM `discharge_reasons` ORDER BY name')->fetchAll(\PDO::FETCH_ASSOC),
             'movementTypes' => Movement::TYPES,
             'repPerms' => [
@@ -185,10 +161,10 @@ class ReportController extends Controller
 
         $out = CsvExport::open("reporte_{$type}_" . date('Ymd_His') . '.csv');
         if ($type === 'bienes') {
-            // Mismas 52 columnas y orden que el CSV de Bienes + "Estado del registro" al final
-            CsvExport::row($out, array_merge(CsvExport::ASSET_HEADER, ['Estado del Registro']));
+            // Fase 8: mismas columnas operativas que el CSV de Bienes (incluyen el estado operativo)
+            CsvExport::row($out, CsvExport::ASSET_HEADER);
             foreach ($svc->assetsExport($in) as $a) {
-                CsvExport::row($out, array_merge(CsvExport::assetRow($a), [$a['deleted_at'] ? 'Dado de baja' : 'Vigente']));
+                CsvExport::row($out, CsvExport::assetRow($a));
             }
         } else {
             [$header, $rows] = $this->tabular($type, $svc, $in, null);
@@ -228,18 +204,19 @@ class ReportController extends Controller
         [$header, $rows, $widths, $aligns] = $this->tabular($type, $svc, $in, ReportService::PDF_MAX_ROWS, true);
         // Etiquetas cortas en el PDF para columnas angostas (el CSV conserva las completas)
         $short = ['Registro' => 'Reg.', 'Condición constatada' => 'Cond. constat.', 'Anulaciones' => 'Anul.', 'Fecha verificación' => 'Verificado el',
-                  'Fecha baja (sistema)' => 'Baja (sistema)', 'Fecha baja (documento)' => 'Baja (doc.)', 'Condición física' => 'Condición'];
+                  'Fecha baja (sistema)' => 'Baja (sistema)', 'Fecha baja (documento)' => 'Baja (doc.)', 'Condición física' => 'Condición',
+                  'Estado operativo' => 'Estado', 'Fecha baja / archivo' => 'Baja/Archivo'];
         $header = array_map(fn($h) => $short[$h] ?? $h, $header);
         $columns = array_map(null, $header, $widths, $aligns);
         $info = [];
         $summary = [];
-        $money = fn($v) => 'S/ ' . number_format((float)$v, 2);
         switch ($type) {
             case 'bienes':
                 $title = 'REPORTE GENERAL DE BIENES PATRIMONIALES';
-                $summary = ['Bienes' => $totals['total'], 'Costo histórico' => $money($totals['historical_cost']), 'Valor neto' => $money($totals['net_value']),
-                            'Bueno' => $totals['by_condition']['Bueno'], 'Regular' => $totals['by_condition']['Regular'],
-                            'Malo' => $totals['by_condition']['Malo'], 'Chatarra' => $totals['by_condition']['Chatarra']];
+                $summary = ['Bienes' => $totals['total'], 'Activos' => $totals['by_operational']['ACTIVO'], 'Archivados' => $totals['by_operational']['ARCHIVADO'],
+                            'Dados de baja' => $totals['by_operational']['DADO_DE_BAJA'], 'Bueno' => $totals['by_condition']['Bueno'],
+                            'Regular' => $totals['by_condition']['Regular'], 'Malo' => $totals['by_condition']['Malo'], 'Chatarra' => $totals['by_condition']['Chatarra'],
+                            'Con foto' => $totals['con_foto'], 'Con QR' => $totals['con_qr']];
                 break;
             case 'inventario':
                 $c = $totals['campaign'];
@@ -259,8 +236,8 @@ class ReportController extends Controller
                 break;
             default:
                 $title = 'REPORTE DE BIENES DADOS DE BAJA';
-                $info[] = 'Bien dado de baja = baja registrada en el sistema. No equivale a la condición física "Chatarra".';
-                $summary = ['Bienes dados de baja' => $totals['total'], 'Costo histórico' => $money($totals['historical_cost']), 'Valor neto' => $money($totals['net_value'])];
+                $info[] = 'Bien dado de baja = estado operativo DADO DE BAJA registrado en el sistema. No equivale a la condición física "Chatarra".';
+                $summary = ['Bienes dados de baja' => $totals['total'], 'Sin movimiento de baja (históricos)' => $totals['sin_movimiento']];
         }
         $info[] = 'Filtros aplicados: ' . ($totals['applied'] ? implode(' · ', array_map(fn($k, $v) => "{$k}: {$v}", array_keys($totals['applied']), $totals['applied'])) : 'ninguno');
 
@@ -309,17 +286,23 @@ class ReportController extends Controller
     {
         $d = [CsvExport::class, 'date'];
         $dt = [CsvExport::class, 'dateTime'];
-        $num = fn($v) => $v === null || $v === '' ? '' : ($forPdf ? number_format((float)$v, 2) : $v);
         switch ($type) {
             case 'bienes':
-                $header = ['Código', 'Denominación', 'Grupo', 'Oficina', 'Responsable', 'Ubicación', 'Cuenta', 'Condición', 'Ingreso', 'Adquisición', 'Costo hist.', 'Valor neto', 'Registro'];
-                $widths = [20, 50, 24, 24, 30, 24, 20, 14, 15, 16, 16, 15, 9];
-                $aligns = ['L', 'L', 'L', 'L', 'L', 'L', 'L', 'C', 'C', 'C', 'R', 'R', 'C'];
-                $rows = (function () use ($svc, $in, $max, $d, $num) {
+                $header = ['Código', 'Nombre del bien', 'Categoría', 'Marca / Modelo', 'Serie', 'Oficina', 'Ubicación', 'Responsable', 'Estado operativo', 'Condición', 'Ingreso', 'Fecha baja / archivo', 'Motivo', 'Foto'];
+                $widths = [20, 42, 22, 26, 18, 22, 20, 28, 16, 14, 14, 16, 0, 8];
+                $widths[12] = 277 - array_sum($widths);
+                $aligns = ['L', 'L', 'L', 'L', 'L', 'L', 'L', 'L', 'C', 'C', 'C', 'C', 'L', 'C'];
+                $rows = (function () use ($svc, $in, $max, $d) {
                     foreach ($svc->assetsAll($in, $max ?? PHP_INT_MAX - 1) as $a) {
-                        yield [$a['custom_code'], $a['type'], $a['group_name'], $a['office_name'], $a['responsible_name'], $a['location_name'],
-                               $a['asset_account'], $a['asset_status'], $d($a['entry_date']), $d($a['acquisition_date']),
-                               $num($a['historical_cost']), $num($a['net_value']), $a['deleted_at'] ? 'Baja' : 'Vig.'];
+                        $st = $a['operational_status'];
+                        [$when, $why] = match ($st) {
+                            'DADO_DE_BAJA' => [$d($a['discharge_date']) ?: $d($a['discharged_at']), trim(($a['discharge_reason'] ?? '') . ($a['discharge_reason_name'] ? ' - ' . $a['discharge_reason_name'] : ''), ' -')],
+                            'ARCHIVADO' => [$d($a['archived_at']), (string)($a['archive_reason_name'] ?? '')],
+                            default => ['', ''],
+                        };
+                        yield [$a['custom_code'], $a['type'], $a['category_name'] ?? 'SIN CATEGORÍA', trim(($a['brand'] ?? '') . ' / ' . ($a['model'] ?? ''), ' /'),
+                               $a['serial_number'] ?? '', $a['office_name'], $a['location_name'], $a['responsible_name'],
+                               Asset::STATUS_LABELS[$st] ?? $st, $a['asset_status'], $d($a['entry_date']), $when, $why, !empty($a['main_photo']) ? 'Sí' : 'No'];
                     }
                 })();
                 break;
@@ -352,16 +335,17 @@ class ReportController extends Controller
                 })();
                 break;
             default:
-                $header = ['Código', 'Denominación', 'Fecha baja (sistema)', 'Fecha baja (documento)', 'Causal', 'Motivo / Documento', 'Responsable', 'Oficina', 'Ubicación', 'Condición física', 'Costo hist.', 'Usuario'];
-                $widths = [20, 44, 22, 20, 26, 34, 28, 22, 18, 15, 16, 12 + 0];
-                $widths[11] = 277 - array_sum(array_slice($widths, 0, 11));
-                $aligns = ['L', 'L', 'C', 'C', 'L', 'L', 'L', 'L', 'L', 'C', 'R', 'L'];
-                $rows = (function () use ($svc, $in, $max, $d, $dt, $num) {
+                $header = ['Código', 'Nombre del bien', 'Fecha baja (sistema)', 'Fecha baja (documento)', 'Motivo', 'Documento / Observación', 'Responsable', 'Oficina', 'Ubicación', 'Condición física', 'Usuario'];
+                $widths = [20, 46, 22, 20, 30, 40, 30, 24, 20, 15, 0];
+                $widths[10] = 277 - array_sum($widths);
+                $aligns = ['L', 'L', 'C', 'C', 'L', 'L', 'L', 'L', 'L', 'C', 'L'];
+                $rows = (function () use ($svc, $in, $max, $d, $dt) {
                     foreach ($svc->dischargesAll($in, $max) as $b) {
                         $reason = trim(($b['discharge_reason'] ?? '') . ($b['discharge_reason_name'] && $b['discharge_reason_name'] !== $b['discharge_reason'] ? ' - ' . $b['discharge_reason_name'] : ''));
-                        $doc = trim(($b['movement_reason'] ?? '') . (($b['movement_document'] ?: $b['discharge_document']) ? ' · Doc.: ' . ($b['movement_document'] ?: $b['discharge_document']) : ''));
-                        yield [$b['custom_code'], $b['type'], $dt($b['deleted_at']), $d($b['discharge_date']), $reason, $doc, $b['responsible_name'],
-                               $b['office_name'], $b['location_name'], $b['asset_status'], $num($b['historical_cost']), $b['user_name'] ?? ''];
+                        $document = $b['discharge_document'] ?: $b['movement_document'];
+                        $doc = trim(($document ? 'Doc.: ' . $document : '') . ($b['discharge_observations'] ? ' · ' . $b['discharge_observations'] : ''), ' ·');
+                        yield [$b['custom_code'], $b['type'], $dt($b['discharged_at']), $d($b['discharge_date']), $reason, $doc, $b['responsible_name'],
+                               $b['office_name'], $b['location_name'], $b['asset_status'], $b['user_name'] ?? ''];
                     }
                 })();
         }

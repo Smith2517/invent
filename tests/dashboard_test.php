@@ -5,6 +5,8 @@
  * Cada indicador se compara con SQL independiente. Incluye la prueba OBLIGATORIA de separación de años y campañas:
  * dos campañas temporales (2094 y 2095) con verificaciones distintas y dos bienes temporales ingresados en octubre de
  * 2025 y octubre de 2026 (mismo mes, distinto año). Todo lo temporal se borra al final.
+ * Fase 8: padrón por estado operativo (activos, archivados, bajas), foto y QR; sin costos ni depreciación; distribuciones
+ * por oficina, ubicación, responsable, categoría y estado operativo (sin grupos ni subgrupos); visibilidad institucional.
  */
 $root = dirname(__DIR__);
 require_once "{$root}/database/tools/_guard.php";
@@ -54,34 +56,41 @@ try {
     [$st, $j, , $time] = $api('padron');
     $c = $j['data']['cards'] ?? [];
     $all = (int)$one('SELECT COUNT(*) FROM assets');
-    $vig = (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL');
-    check('1/9 · Sin filtros: bienes registrados = todos los registros (vigentes + dados de baja)', ($j['success'] ?? null) === true && ($c['registered'] ?? -1) === $all, "status {$st}");
-    check('10 · Vigentes = deleted_at IS NULL', ($c['vigentes'] ?? -1) === $vig);
-    check('11 · Dados de baja = deleted_at NOT NULL (no por condición)', ($c['dados_de_baja'] ?? -1) === $all - $vig && $c['vigentes'] + $c['dados_de_baja'] === $c['registered']);
-    check('12 · Valor de adquisición = SUM(historical_cost) de los vigentes', abs(($c['historical_cost'] ?? 0) - $money('SELECT COALESCE(SUM(historical_cost),0) FROM assets WHERE deleted_at IS NULL')) < 0.01);
-    check('13 · Valor neto y depreciación = SUM de los vigentes (NULL como 0)', abs(($c['net_value'] ?? 0) - $money('SELECT COALESCE(SUM(net_value),0) FROM assets WHERE deleted_at IS NULL')) < 0.01
-        && abs(($c['depreciation'] ?? 0) - $money('SELECT COALESCE(SUM(COALESCE(accumulated_depreciation_prior,0)+COALESCE(current_depreciation,0)),0) FROM assets WHERE deleted_at IS NULL')) < 0.01);
-    check('Porcentajes de vigentes/baja sin NaN ni > 100', abs($c['vigentes_pct'] + $c['baja_pct'] - 100) < 0.2 && $c['vigentes_pct'] <= 100);
-    check('14 · Condición: las 4 condiciones reales y la suma = vigentes (tarjeta = gráfico)', array_keys($j['data']['by_condition']) === ['Bueno', 'Regular', 'Malo', 'Chatarra']
+    $vig = (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO')");   // Fase 8: padrón operativo
+    $byOp = fn(string $st) => (int)$one('SELECT COUNT(*) FROM assets WHERE operational_status = ?', [$st]);
+    check('1/9 · Sin filtros: bienes registrados = todos los registros (activos + archivados + dados de baja)', ($j['success'] ?? null) === true && ($c['registered'] ?? -1) === $all, "status {$st}");
+    check('Fase 8 · 10 · Activos / archivados = estado operativo (SQL)', ($c['activos'] ?? -1) === $byOp('ACTIVO') && ($c['archivados'] ?? -1) === $byOp('ARCHIVADO'));
+    check('Fase 8 · 11 · Dados de baja = estado DADO_DE_BAJA (no por condición; incluye las bajas históricas con deleted_at)', ($c['dados_de_baja'] ?? -1) === $byOp('DADO_DE_BAJA')
+        && $c['activos'] + $c['archivados'] + $c['dados_de_baja'] === $c['registered'] && $c['dados_de_baja'] >= (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NOT NULL'));
+    check('Fase 8 · 12 · Con / sin fotografía y con / sin QR del padrón operativo = SQL', ($c['con_foto'] ?? -1) === (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO') AND NULLIF(main_photo, '') IS NOT NULL")
+        && ($c['con_qr'] ?? -1) === (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO') AND NULLIF(qr_code, '') IS NOT NULL")
+        && $c['con_foto'] + $c['sin_foto'] === $vig && $c['con_qr'] + $c['sin_qr'] === $vig);
+    check('Fase 8 · 13 · Sin valores contables (costo, depreciación, valor neto)', !array_intersect_key($c, array_flip(['historical_cost', 'depreciation', 'net_value', 'sin_costo', 'sin_valor_neto'])));
+    check('Porcentajes de activos/archivados/bajas sin NaN ni > 100', abs($c['activos_pct'] + $c['archivados_pct'] + $c['baja_pct'] - 100) < 0.3 && $c['activos_pct'] <= 100);
+    check('14 · Condición: las 4 condiciones reales y la suma = padrón operativo (tarjeta = gráfico)', array_keys($j['data']['by_condition']) === ['Bueno', 'Regular', 'Malo', 'Chatarra']
         && array_sum($j['data']['by_condition']) === $vig);
-    foreach (['office' => '15 · Oficina', 'group' => '16 · Grupo', 'subgroup' => '17 · Subgrupo', 'responsible' => '18 · Responsable'] as $k => $label) {
+    foreach (['office' => '15 · Oficina', 'location' => '16 · Ubicación', 'category' => '17 · Categoría', 'responsible' => '18 · Responsable'] as $k => $label) {
         $d = $j['data']['distributions'][$k] ?? [];
-        check("{$label}: top 10 + \"Otros\" suma exactamente los vigentes", array_sum(array_column($d, 'total')) === $vig && count($d) <= 11);
+        check("{$label}: top 10 + \"Otros\" suma exactamente el padrón operativo", array_sum(array_column($d, 'total')) === $vig && count($d) <= 11);
     }
+    $dOp = $j['data']['distributions']['operational_status'] ?? [];
+    check('Fase 8 · Distribución por estado operativo suma todos los registrados', array_sum(array_column($dOp, 'total')) === $all && array_column($dOp, 'label') === ['ACTIVO', 'ARCHIVADO', 'DADO DE BAJA']);
+    check('Fase 8 · Sin distribuciones por grupo ni subgrupo', !isset($j['data']['distributions']['group']) && !isset($j['data']['distributions']['subgroup']));
+    $cat = $j['data']['distributions']['category'] ?? [];
+    check('Fase 8 · Categoría: los bienes heredados figuran como SIN CATEGORÍA', ($cat[0]['label'] ?? '') === 'SIN CATEGORÍA' && $cat[0]['total'] === (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO') AND category_id IS NULL"));
     $topOffice = $j['data']['distributions']['office'][0] ?? [];
-    check('15 · Oficina: la mayor coincide con SQL', ($topOffice['total'] ?? -1) === (int)$one('SELECT COUNT(*) c FROM assets WHERE deleted_at IS NULL GROUP BY office_id ORDER BY c DESC LIMIT 1'));
+    check('15 · Oficina: la mayor coincide con SQL', ($topOffice['total'] ?? -1) === (int)$one("SELECT COUNT(*) c FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO') GROUP BY office_id ORDER BY c DESC LIMIT 1"));
     check('33 · Rendimiento: el bloque del padrón responde en menos de 3 s', $time < 3.0, round($time, 2) . ' s');
     check('25 · Sin NaN / Infinity en el padrón', $finite($j['data']));
 
     // 32 · Consistencia con ReportService (/api/reports/buscar) para el mismo filtro
-    $office = (int)$one('SELECT office_id FROM assets WHERE deleted_at IS NULL GROUP BY office_id ORDER BY COUNT(*) DESC LIMIT 1');
+    $office = (int)$one("SELECT office_id FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO') GROUP BY office_id ORDER BY COUNT(*) DESC LIMIT 1");
     [, $j] = $api('padron', ['office_id' => $office, 'asset_status' => 'Bueno']);
     [, $r] = req('POST', '/api/reports/buscar', ['office_id' => $office, 'asset_status' => 'Bueno', 'length' => 1]);
-    check('32 · Mismo filtro → mismas cifras en Dashboard y Reportes (cantidad, costo, neto)', ($j['data']['cards']['vigentes'] ?? -1) === ($r['data']['totals']['total'] ?? -2)
-        && abs($j['data']['cards']['historical_cost'] - $r['data']['totals']['historical_cost']) < 0.01 && abs($j['data']['cards']['net_value'] - $r['data']['totals']['net_value']) < 0.01);
-    check('31 · Con filtro: condición y distribuciones suman los vigentes del filtro', array_sum($j['data']['by_condition']) === $j['data']['cards']['vigentes']
-        && array_sum(array_column($j['data']['distributions']['group'], 'total')) === $j['data']['cards']['vigentes']);
-
+    check('32 · Mismo filtro → mismas cifras en Dashboard y Reportes (padrón operativo, foto, QR)', ($j['data']['cards']['operational'] ?? -1) === ($r['data']['totals']['total'] ?? -2)
+        && $j['data']['cards']['con_foto'] === $r['data']['totals']['con_foto'] && $j['data']['cards']['con_qr'] === $r['data']['totals']['con_qr']);
+    check('31 · Con filtro: condición y distribuciones suman el padrón operativo del filtro', array_sum($j['data']['by_condition']) === $j['data']['cards']['operational']
+        && array_sum(array_column($j['data']['distributions']['category'], 'total')) === $j['data']['cards']['operational']);
     // 2 · Año de ingreso
     $year = (int)$one("SELECT YEAR(entry_date) FROM assets WHERE entry_date > '0000-00-00' GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1");
     [, $j] = $api('padron', ['year' => $year]);
@@ -120,7 +129,7 @@ try {
     }
     $ins->execute([$cY, 10, 1, 'Regular']);
     $pdo->prepare("INSERT INTO inventory_verification_history (verification_id, campaign_id, asset_id, found, asset_status, action, changed_by) VALUES (0, ?, 13, 1, 'Bueno', 'ANULADA', 1)")->execute([$cX]);
-    $vigNow = (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL');
+    $vigNow = (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO')");
     [$st, $x] = $api('inventario', ['campaign_id' => $cX]);
     [, $y] = $api('inventario', ['campaign_id' => $cY]);
     $kx = $x['data']['cards'] ?? [];
@@ -136,7 +145,7 @@ try {
     check('5/7 · Campaña 2026 sin contaminación de X ni Y', ($c1['data']['cards']['verified'] ?? -1) === (int)$one('SELECT COUNT(*) FROM inventory_verifications WHERE campaign_id = 1'));
     check('4 · Cambio de campaña: cada endpoint devuelve SU campaña', ($x['data']['campaign']['year'] ?? 0) === 2094 && ($y['data']['campaign']['year'] ?? 0) === 2095);
     [, $p2] = $api('padron');
-    check('Cambiar de campaña no altera el padrón actual (universos separados)', ($p2['data']['cards']['vigentes'] ?? -1) === $vigNow);
+    check('Cambiar de campaña no altera el padrón actual (universos separados)', ($p2['data']['cards']['operational'] ?? -1) === $vigNow);
 
     // 22 · Campaña sin verificaciones; 23 · cerrada; 25 · sin padrón (división por cero)
     $cE = $mk(2096, 'PRUEBA F7 VACIA', 'OPEN', null);
@@ -152,8 +161,8 @@ try {
     // ── C. Movimientos (19) ──────────────────────────────────────────────────────────────────────
     [$st, $m] = $api('movimientos', ['date_from' => '2026-01-01', 'date_to' => '2026-12-31']);
     $sqlMov = (int)$one("SELECT COUNT(*) FROM movements WHERE movement_date BETWEEN '2026-01-01' AND '2026-12-31'");
-    check('19 · Movimientos del período = SQL; por tipo con los 6 tipos existentes; por origen suma el total', ($m['data']['total'] ?? -1) === $sqlMov
-        && array_keys($m['data']['by_type']) === ['Alta', 'Baja', 'Transferencia', 'Cambio Responsable', 'Cambio Ubicacion', 'Reasignacion']
+    check('19 · Movimientos del período = SQL; por tipo con los 8 tipos existentes (Fase 8: + Archivamiento y Reactivacion); por origen suma el total', ($m['data']['total'] ?? -1) === $sqlMov
+        && array_keys($m['data']['by_type']) === ['Alta', 'Baja', 'Transferencia', 'Cambio Responsable', 'Cambio Ubicacion', 'Reasignacion', 'Archivamiento', 'Reactivacion']
         && array_sum($m['data']['by_type']) === $sqlMov && array_sum($m['data']['by_source']) === $sqlMov, "status {$st}");
     [, $mi] = $api('movimientos', ['date_from' => '2026-01-01', 'date_to' => '2026-12-31', 'source' => 'INVENTARIO']);
     check('19 · Movimientos de inventario identificados por su origen', ($mi['data']['total'] ?? -1) === (int)$one("SELECT COUNT(*) FROM movements WHERE source = 'INVENTARIO' AND movement_date BETWEEN '2026-01-01' AND '2026-12-31'"));
@@ -203,25 +212,22 @@ try {
     [$sm] = $api('movimientos', [], '2');
     [, , $h2] = req('GET', '/', [], '2');
     check('29 · Sólo DASHBOARD_VIEW → inventario y movimientos 403; la pantalla sólo muestra el padrón', $si === 403 && $sm === 403 && preg_match_all('/<section/', $h2) === 1, "{$si}/{$sm}");
-    // 30 · visibilidad restringida: el usuario 2 sólo ve los bienes que registró
+    // 30 · Fase 8: visibilidad institucional. El usuario 2 (con DASHBOARD_VIEW) ve TODO el padrón, no sólo lo que registró
     $pdo->prepare('INSERT INTO assets (custom_code, subgroup_id, type, entry_date, asset_status, responsible_id, office_id, location_id, funding_source_id, status, created_by)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 2)')
         ->execute(['ZZF7C', $ref['subgroup_id'], 'PRUEBA F7 USUARIO 2', '2026-03-10', 'Regular', $ref['responsible_id'], $ref['office_id'], $ref['location_id'], $ref['funding_source_id']]);
     $temp['assets'][] = (int)$pdo->lastInsertId();
     [, $r2] = $api('padron', [], '2');
     [, $e2] = $api('ingresos', ['year' => 2026], '2');
-    $v2 = (int)$one('SELECT COUNT(*) FROM assets WHERE created_by = 2 AND deleted_at IS NULL');
-    check('30 · Visibilidad restringida: sólo los bienes que registró el usuario 2 (tarjetas, condición, distribución e ingresos = SQL de created_by = 2)',
-        ($r2['data']['cards']['registered'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets WHERE created_by = 2') && $r2['data']['cards']['vigentes'] === $v2
-        && ($r2['data']['by_condition']['Regular'] ?? -1) === (int)$one("SELECT COUNT(*) FROM assets WHERE created_by = 2 AND deleted_at IS NULL AND asset_status = 'Regular'")
-        && array_sum(array_column($r2['data']['distributions']['office'], 'total')) === $v2
-        && ($e2['data']['total'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets WHERE created_by = 2 AND YEAR(entry_date) = 2026') && ($e2['data']['months'][2] ?? -1) >= 1
-        && $r2['data']['cards']['registered'] < $all);
+    check('Fase 8 · 30 · Visibilidad institucional: el usuario 2 ve el padrón completo (tarjetas e ingresos = SQL de todos los bienes)',
+        ($r2['data']['cards']['registered'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets') && $r2['data']['cards']['registered'] > (int)$one('SELECT COUNT(*) FROM assets WHERE created_by = 2')
+        && ($e2['data']['total'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets WHERE YEAR(entry_date) = 2026'));
     $pdo->exec("DELETE FROM assets WHERE custom_code = 'ZZF7C'");
     array_pop($temp['assets']);
-    [, $z] = $api('padron', [], '2');
-    check('25 · Sin bienes visibles: tarjetas en 0, porcentajes 0 (sin división por cero) y distribuciones vacías', ($z['data']['cards']['registered'] ?? -1) === (int)$one('SELECT COUNT(*) FROM assets WHERE created_by = 2')
-        && $finite($z['data']) && ($z['data']['cards']['vigentes_pct'] ?? -1) >= 0);
+    [, $z] = $api('padron', ['year' => 1990], '2');
+    check('25 · Sin bienes en el filtro: tarjetas en 0, porcentajes 0 (sin división por cero) y distribuciones vacías', ($z['data']['cards']['registered'] ?? -1) === 0
+        && $finite($z['data']) && ($z['data']['cards']['activos_pct'] ?? -1) === 0 && ($z['data']['cards']['con_foto_pct'] ?? -1) === 0
+        && ($z['data']['distributions']['office'] ?? [1]) === []);
     $pdo->exec("UPDATE users SET role_id = {$u2Role}, updated_at = updated_at WHERE id = 2");
     [$sa] = $api('padron', [], 'anon');
     check('29 · Sin sesión → login', $sa === 302, "status {$sa}");

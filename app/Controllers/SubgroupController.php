@@ -177,7 +177,7 @@ class SubgroupController extends Controller
 
         // Verificar si hay bienes patrimoniales asignados a este subgrupo
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `subgroup_id` = :subgroup_id AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `subgroup_id` = :subgroup_id AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['subgroup_id' => $id]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar el subgrupo porque está asignado a bienes patrimoniales activos.");

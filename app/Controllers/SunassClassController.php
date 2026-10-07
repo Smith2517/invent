@@ -161,7 +161,7 @@ class SunassClassController extends Controller
 
         // Verificar si está en uso en bienes
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `sunass_class` = :code AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `sunass_class` = :code AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['code' => $item['code']]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar la clase SUNASS porque está enlazada a bienes en el inventario.");

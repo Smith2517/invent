@@ -1,6 +1,8 @@
 <?php
 /**
  * Fase 3 · Módulo de bienes: alta, edición, baja, fotos, QR, PDF, CSV, auditoría, permisos y CSRF.
+ * Fase 8: modelo operativo (datos administrativos ignorados), visibilidad institucional, QR local con el código,
+ * baja explícita (estado DADO_DE_BAJA) y CSV con columnas operativas.
  * Contra db_patrimonio_test (vía smoke_runner, que bloquea la red). PHP CLI:
  *   C:\xampp\php\php.exe tests/asset_module_test.php
  * Crea bienes de prueba ZZF3…, los borra al final junto con sus movimientos, fotos, auditoría y archivos,
@@ -60,7 +62,7 @@ $maxAudit = (int)$one('SELECT COALESCE(MAX(id), 0) FROM audit_logs');
 $tag = 'ZZF3' . strtoupper(bin2hex(random_bytes(2)));
 $cc = $one("SELECT code FROM cost_centers WHERE deleted_at IS NULL AND status = 1 ORDER BY id LIMIT 1");
 $acct = $one("SELECT code FROM accounting_accounts WHERE deleted_at IS NULL AND status = 1 ORDER BY id LIMIT 1");
-$base = ['custom_code' => $tag, 'subgroup_id' => $ref['subgroup_id'], 'type' => str_repeat('DENOMINACION LARGA ', 13) . 'FIN',
+$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $tag, 'subgroup_id' => $ref['subgroup_id'], 'type' => str_repeat('DENOMINACION LARGA ', 13) . 'FIN',
          'entry_date' => '2026-10-01', 'responsible_id' => $ref['responsible_id'], 'office_id' => $ref['office_id'],
          'location_id' => $ref['location_id'], 'funding_source_id' => $ref['funding_source_id'], 'asset_status' => 'Bueno'];
 $full = $base + ['brand' => '=HYPERLINK("http://x")', 'model' => 'M1', 'historical_cost' => '1500.50', 'net_value' => '-10.25',
@@ -80,13 +82,8 @@ try {
         'foto rechazada por PHP (INI_SIZE)'  => [[], ['main_photo' => ['path' => '', 'name' => 'x.jpg', 'error' => UPLOAD_ERR_INI_SIZE, 'size' => 0]]],
         'foto adicional inválida'           => [[], ['photos' => [['path' => "{$fx}/ok.png"], ['path' => "{$fx}/falsa.jpg"]]]],
         '11 fotos adicionales'              => [[], ['photos' => array_fill(0, 11, ['path' => "{$fx}/ok.png"])]],
-        'centro de costo inexistente'       => [['cost_center_code' => 'NOEXISTE-F3'], []],
-        'cuenta contable inexistente'       => [['asset_account' => '9.9.9.NOEXISTE'], []],
-        'cuenta 39 inexistente'             => [['depreciation_account_39' => '39NOEXISTE'], []],
-        'clase SUNASS inexistente'          => [['sunass_class' => 'ZZ-NO'], []],
-        'causal de baja inexistente'        => [['discharge_reason' => 'XX'], []],
-        'vida útil no numérica'             => [['useful_life' => 'abc'], []],
-        'vida útil decimal'                 => [['useful_life' => '2.5'], []],
+        // Fase 8: los datos administrativos ya no se validan ni se guardan (se ignoran: ver asset_save_test)
+        'categoría inexistente'             => [['category_id' => 999999], []],
     ];
     foreach ($bad as $label => [$over, $f]) {
         [$st, $j] = req('POST', '/api/bienes/guardar', array_merge($base, $over), '1', $f ? $files($f) : []);
@@ -95,7 +92,7 @@ try {
     check('ALTA rechazada: no quedaron archivos nuevos en uploads', count($listUploads()) === count($uploadsBefore));
     [$st, $j] = req('POST', '/api/bienes/guardar', array_merge($base, ['custom_code' => $ref['custom_code']]));
     check('ALTA rechazada: código patrimonial duplicado', ($j['success'] ?? null) === false && (int)$one('SELECT COUNT(*) FROM assets WHERE custom_code = :c', ['c' => $ref['custom_code']]) === 1, "status {$st}");
-    $deletedCode = $one('SELECT custom_code FROM assets WHERE deleted_at IS NOT NULL LIMIT 1');
+    $deletedCode = $one("SELECT custom_code FROM assets WHERE operational_status = 'DADO_DE_BAJA' LIMIT 1");
     if ($deletedCode) {
         [$st, $j] = req('POST', '/api/bienes/guardar', array_merge($base, ['custom_code' => $deletedCode]));
         check('ALTA rechazada: código de un bien dado de baja no se reutiliza', ($j['success'] ?? null) === false && strpos($j['message'] ?? '', 'dado de baja') !== false, "status {$st}");
@@ -108,11 +105,13 @@ try {
     check('ALTA válida con foto WebP y foto adicional → registrada', ($j['success'] ?? null) === true && $id > 0, "status {$st} " . ($j['message'] ?? ''));
     check('ALTA: foto principal re-codificada (.webp) y presente en disco', $a && str_ends_with((string)$a['main_photo'], '.webp') && is_file($uploads . '/' . basename($a['main_photo'])));
     check('ALTA: foto adicional registrada', $id && (int)$one('SELECT COUNT(*) FROM asset_photos WHERE asset_id = :a', ['a' => $id]) === 1);
-    check('ALTA: importes, códigos de catálogo y marca guardados tal cual', $a && $a['historical_cost'] === '1500.50' && $a['net_value'] === '-10.25'
-        && $a['cost_center_code'] === $cc && $a['asset_account'] === $acct && (int)$a['is_insured'] === 1 && (int)$a['useful_life'] === 10);
+    check('Fase 8 · ALTA: los datos administrativos enviados se ignoran (sin importes, cuentas ni centro de costo)', $a && (float)$a['historical_cost'] === 0.0 && (float)$a['net_value'] === 0.0
+        && $a['cost_center_code'] === null && $a['asset_account'] === null && (int)$a['is_insured'] === 0 && $a['subgroup_id'] === null && $a['funding_source_id'] === null);
+    check('Fase 8 · ALTA: marca guardada tal cual, estado ACTIVO, categoría asignada', $a && $a['brand'] === '=HYPERLINK("http://x")' && $a['operational_status'] === 'ACTIVO' && (int)$a['category_id'] === (int)$base['category_id']);
     check('ALTA: registrador = usuario de la sesión; status = 1', $a && (int)$a['created_by'] === 1 && (int)$a['status'] === 1);
     check('ALTA: movimiento de Alta', $id && (int)$one("SELECT COUNT(*) FROM movements WHERE asset_id = :a AND movement_type = 'Alta' AND created_by = 1", ['a' => $id]) === 1);
-    check('QR: sin red (API externa bloqueada) el alta igual se confirma y el QR queda pendiente', $a && (string)$a['qr_code'] === '' && !($meta['qr_generated'] ?? true));
+    check('Fase 8 · QR: generado localmente al confirmar el alta, sin red (qrc_{id}_{hash}.png)', $a && preg_match('#/assets/uploads/qrs/qrc_' . $id . '_[0-9a-f]{8}\.png$#', (string)$a['qr_code'])
+        && is_file($uploads . '/qrs/' . basename((string)$a['qr_code'])) && ($meta['qr_generated'] ?? false));
 
     // ── EDICIÓN ──────────────────────────────────────────────────────────────────────────────────
     $ref10Before = $row(10);
@@ -120,10 +119,12 @@ try {
     check('EDICIÓN de bien inexistente → 404', $st === 404, "status {$st}");
     [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['office_id' => 999999]));
     check('EDICIÓN con oficina inexistente → 422', $st === 422, "status {$st}");
-    [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['acquisition_date' => '2026-02-30']));
-    check('EDICIÓN con fecha inválida → 422', $st === 422, "status {$st}");
-    [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['sunass_class' => 'ZZ-NO']));
-    check('EDICIÓN con clase SUNASS inexistente → 422', $st === 422, "status {$st}");
+    [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['entry_date' => '2026-02-30']));
+    check('EDICIÓN con fecha de ingreso inválida → 422', $st === 422, "status {$st}");
+    [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['category_id' => 999999]));
+    check('Fase 8 · EDICIÓN con categoría inexistente → 422', $st === 422, "status {$st}");
+    [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['category_id' => '']));
+    check('Fase 8 · EDICIÓN: quitar la categoría asignada → 422', $st === 422, "status {$st}");
 
     $before = $row($id);
     [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['model' => 'M2']));   // sólo obligatorios + modelo
@@ -132,10 +133,12 @@ try {
     check('EDICIÓN válida que no envía los demás campos → sólo cambia lo enviado', ($j['success'] ?? null) === true && $diff === ['model'], 'cambiaron: ' . implode(',', $diff));
     check('EDICIÓN: no modifica otro bien (bien 10 intacto)', $row(10) == $ref10Before);
 
-    [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['brand' => '', 'is_insured' => '0']));
+    // Fase 8: datos administrativos existentes (p.ej. importados de AVALON) se conservan al editar en INVENT
+    $pdo->exec("UPDATE assets SET historical_cost = 1500.50, net_value = -10.25, is_insured = 1 WHERE id = {$id}");
+    [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['brand' => '', 'is_insured' => '0', 'historical_cost' => '1']));
     $after = $row($id);
-    check('EDICIÓN: campo enviado vacío → NULL; casilla enviada en 0 → 0', ($j['success'] ?? null) === true && $after['brand'] === null && (int)$after['is_insured'] === 0);
-    check('EDICIÓN: los importes no enviados no pasan a 0 ni a NULL', $after['historical_cost'] === '1500.50' && $after['net_value'] === '-10.25');
+    check('EDICIÓN: campo operativo enviado vacío → NULL', ($j['success'] ?? null) === true && $after['brand'] === null);
+    check('Fase 8 · EDICIÓN: los datos administrativos existentes se conservan (importes, casillas)', $after['historical_cost'] === '1500.50' && $after['net_value'] === '-10.25' && (int)$after['is_insured'] === 1);
 
     // Datos históricos de la Fase 2 (fecha 0000-00-00, clase SUNASS "0") no bloquean ni se alteran al editar
     $pdo->exec("UPDATE assets SET discharge_date = '0000-00-00', sunass_class = '0' WHERE id = {$id}");
@@ -157,13 +160,16 @@ try {
     [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['model' => 'CSRF']), '1', ['SMOKE_CSRF' => 'omitir']);
     check('CSRF: edición sin token → 403 y sin cambios', $st === 403 && $row($id) == $snap, "status {$st}");
     [$st] = req('POST', "/bienes/eliminar/{$id}", [], '1', ['SMOKE_CSRF' => 'incorrecto']);
-    check('CSRF: baja con token incorrecto → 403 y el bien sigue vigente', $st === 403 && $row($id)['deleted_at'] === null, "status {$st}");
-    [$st] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['model' => 'OTRO']), '2');
-    check('Usuario 2 (con ASSET_EDIT) edita un bien registrado por otro → 403', $st === 403 && $row($id) == $snap, "status {$st}");
+    check('CSRF: baja con token incorrecto → 403 y el bien sigue ACTIVO', $st === 403 && $row($id)['operational_status'] === 'ACTIVO', "status {$st}");
     [$st] = req('GET', "/api/bienes/detalle/{$id}", [], '2');
-    check('Usuario 2 consulta el detalle de un bien ajeno → 403', $st === 403, "status {$st}");
-    [$st] = req('POST', "/bienes/eliminar/{$id}", [], '2');
-    check('Usuario 2 (rol sin ASSET_DELETE) → baja rechazada (403)', $st === 403 && $row($id)['deleted_at'] === null, "status {$st}");
+    check('Fase 8 · Usuario 2 (con ASSET_VIEW) consulta el detalle de un bien registrado por otro → 200 (padrón institucional)', $st === 200, "status {$st}");
+    [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['model' => 'OTRO']), '2');
+    check('Fase 8 · Usuario 2 (con ASSET_EDIT) edita un bien registrado por otro → permitido (la escritura depende del permiso, no del registrador)', $st === 200 && $row($id)['model'] === 'OTRO', "status {$st}");
+    $snap = $row($id);
+    [$st] = req('POST', "/bienes/eliminar/{$id}", ['discharge_date' => $one('SELECT CURDATE()'), 'discharge_reason' => 'OB'], '2');
+    check('Usuario 2 (rol sin ASSET_DELETE) → baja rechazada (403)', $st === 403 && $row($id) == $snap, "status {$st}");
+    [$st] = req('POST', "/bienes/archivar/{$id}", [], '2');
+    check('Fase 8 · Usuario 2 (rol sin ASSET_ARCHIVE) → archivar rechazado (403)', $st === 403 && $row($id) == $snap, "status {$st}");
 
     // Permisos por ruta: rol temporal sólo con ASSET_VIEW (los permisos se releen de la BD en cada petición, §2.4)
     $u2 = $pdo->query('SELECT role_id FROM users WHERE id = 2')->fetchColumn();
@@ -192,7 +198,7 @@ try {
     [$st, $j] = req('GET', "/api/bienes/detalle/{$id}");
     check('Detalle (admin) → JSON con el bien y sus fotos', ($j['success'] ?? null) === true && ($j['data']['custom_code'] ?? '') === $tag && count($j['data']['additional_photos'] ?? []) === 1);
 
-    // ── QR existente: se reutiliza, no se regenera ──────────────────────────────────────────────
+    // ── QR anterior (URL, formato hasta la Fase 7): se regenera con el código; el PNG anterior se conserva ───────
     @mkdir("{$uploads}/qrs", 0755, true);
     $qrName = "qr_{$id}_f3test.png";
     copy("{$fx}/ok.png", "{$uploads}/qrs/{$qrName}");
@@ -200,7 +206,10 @@ try {
     $prefix = $qrPath ? substr($qrPath, 0, strpos($qrPath, '/assets/uploads/')) : '/public';
     $pdo->prepare('UPDATE assets SET qr_code = :q WHERE id = :id')->execute(['q' => "{$prefix}/assets/uploads/qrs/{$qrName}", 'id' => $id]);
     [$st, $j, , $meta] = req('GET', "/api/bienes/detalle/{$id}");
-    check('QR: si el archivo existe se reutiliza (misma ruta, sin regenerar)', ($j['data']['qr_code'] ?? '') === "{$prefix}/assets/uploads/qrs/{$qrName}" && !($meta['qr_generated'] ?? true));
+    check('Fase 8 · QR de formato anterior → regenerado como qrc_{id}_{hash}.png; el archivo anterior no se borra', preg_match('#/qrs/qrc_' . $id . '_[0-9a-f]{8}\.png$#', (string)($j['data']['qr_code'] ?? '')) === 1
+        && is_file("{$uploads}/qrs/{$qrName}") && $one('SELECT qr_code FROM assets WHERE id = :i', ['i' => $id]) === $j['data']['qr_code']);
+    [$st, $j, , $meta] = req('GET', "/api/bienes/detalle/{$id}");
+    check('Fase 8 · QR vigente: se reutiliza (misma ruta, sin regenerar)', preg_match('#/qrs/qrc_' . $id . '_#', (string)($j['data']['qr_code'] ?? '')) === 1 && !($meta['qr_generated'] ?? true));
 
     // ── PDF / etiqueta ───────────────────────────────────────────────────────────────────────────
     [$st, , $raw, $meta] = req('GET', "/bienes/ficha/{$id}");
@@ -211,11 +220,12 @@ try {
     [$st, , $raw] = req('GET', '/bienes/ficha/10');
     check('PDF: ficha del bien 10 → PDF válido', $okStatus($st) && strncmp($raw, '%PDF', 4) === 0, "status {$st}");
     [$st, , , $meta] = req('GET', "/bienes/ficha/{$id}", [], '2');
-    check('PDF: usuario 2 no obtiene la ficha de un bien ajeno (redirige)', $st === 302, "status {$st}");
+    check('Fase 8 · PDF: usuario 2 (con ASSET_PRINT) obtiene la ficha de un bien registrado por otro', $okStatus($st) && empty($meta['fatal']), "status {$st}");
     [$st, , $raw] = req('GET', "/bienes/etiqueta/{$id}");
     check('Etiqueta: HTML con el código del bien', $okStatus($st) && strpos($raw, $tag) !== false, "status {$st}");
     define('ROOT_DIR', $root);
     require_once "{$root}/app/Services/AssetPdfService.php";
+    require_once "{$root}/app/Services/CsvExport.php";
     $fd = ['0000-00-00' => '-', '' => '-', '2026-02-30' => '-', '2026-10-01' => '01/10/2026'];
     check('PDF: fechas vacías, 0000-00-00 o imposibles se muestran "-" (antes 30/11/-0001)',
         array_map(fn($d) => \App\Services\AssetPdfService::fmtDate($d), array_keys($fd)) === array_values($fd));
@@ -233,43 +243,61 @@ try {
         $rows[] = $r;
     }
     fclose($fh);
-    check('CSV: 52 columnas (48 originales en su posición + 4 al final)', count($head) === 52 && $head[0] === 'Código Patrimonial' && $head[47] === 'Excluido ABC' && $head[48] === 'Fecha Adquisición', count($head) . ' columnas');
-    check('CSV: una fila por bien vigente, todas con 52 columnas', count($rows) === (int)$one('SELECT COUNT(*) FROM assets WHERE deleted_at IS NULL')
-        && count(array_filter($rows, fn($r) => count($r) !== 52)) === 0, count($rows) . ' filas');
+    check('Fase 8 · CSV: 22 columnas operativas, sin datos administrativos', $head === \App\Services\CsvExport::ASSET_HEADER && count($head) === 22
+        && !array_intersect($head, ['Costo Histórico', 'Valor Neto', 'Grupo', 'Subgrupo', 'Cuenta Activo', 'Clase SUNASS', 'Fuente de Financiamiento']), count($head) . ' columnas');
+    check('Fase 8 · CSV: una fila por bien del padrón operativo (activos y archivados), todas con 22 columnas', count($rows) === (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO')")
+        && count(array_filter($rows, fn($r) => count($r) !== 22)) === 0, count($rows) . ' filas');
     $mine = array_values(array_filter($rows, fn($r) => $r[0] === $tag))[0] ?? [];
     $col = array_flip($head);
     check('CSV: fórmula neutralizada en la marca (apóstrofo inicial)', $mine && $mine[$col['Marca']] === "'=HYPERLINK(\"http://x\")", $mine[$col['Marca']] ?? '');
-    check('CSV: importes con punto decimal y negativo intacto', $mine && $mine[$col['Costo Histórico']] === '1500.50' && $mine[$col['Valor Neto']] === '-10.25');
-    check('CSV: fecha d/m/Y y fecha 0000-00-00 vacía (antes 30/11/-0001)', $mine && $mine[$col['Fecha de Ingreso']] === '01/10/2026' && $mine[$col['Fecha Baja']] === '' && strpos($raw, '-0001') === false);
-    check('CSV: relaciones como texto (responsable, oficina)', $mine && $mine[$col['Responsable Custodio']] !== '' && $mine[$col['Área / Oficina']] !== '');
+    check('Fase 8 · CSV: código como texto, estado operativo, categoría y QR', $mine && $mine[$col['Estado Operativo']] === 'ACTIVO' && $mine[$col['Categoría']] === 'OTROS' && $mine[$col['QR']] === 'Sí');
+    check('CSV: fecha d/m/Y; sin fechas -0001', $mine && $mine[$col['Fecha de Ingreso']] === '01/10/2026' && $mine[$col['Fecha de Baja']] === '' && strpos($raw, '-0001') === false);
+    check('CSV: relaciones como texto (responsable, código del responsable, oficina, ubicación)', $mine && $mine[$col['Responsable']] !== '' && $mine[$col['Código del Responsable']] !== '' && $mine[$col['Oficina']] !== '' && $mine[$col['Ubicación']] !== '');
+    [$st, , $rawAll] = req('GET', '/bienes/exportar?operational_status=TODOS');
+    check('Fase 8 · CSV con TODOS incluye los dados de baja', substr_count($rawAll, "\n") - 1 === (int)$one('SELECT COUNT(*) FROM assets'));
 
     // ── BAJA ─────────────────────────────────────────────────────────────────────────────────────
-    [$st] = req('POST', '/bienes/eliminar/999999');
+    $bajaIn = ['discharge_date' => $one('SELECT CURDATE()'), 'discharge_reason' => 'OB', 'discharge_document' => 'INF-F3', 'discharge_observations' => 'Prueba'];
+    [$st] = req('POST', '/bienes/eliminar/999999', $bajaIn);
     check('BAJA de bien inexistente → 404', $st === 404, "status {$st}");
+    foreach (['sin fecha' => ['discharge_date' => ''], 'fecha futura' => ['discharge_date' => '2099-01-01'], 'fecha imposible' => ['discharge_date' => '2026-02-30'],
+              'sin motivo' => ['discharge_reason' => ''], 'motivo inexistente' => ['discharge_reason' => 'XX'], 'fecha anterior al ingreso' => ['discharge_date' => '2026-09-30'],
+              'documento de 151' => ['discharge_document' => str_repeat('D', 151)]] as $label => $over) {
+        [$st] = req('POST', "/bienes/eliminar/{$id}", array_merge($bajaIn, $over));
+        check("Fase 8 · BAJA rechazada: {$label} → 422", $st === 422 && $row($id)['operational_status'] === 'ACTIVO', "status {$st}");
+    }
     $auditBefore = (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = :a", ['a' => $id]);
     $pdo->exec("CREATE TRIGGER zz_prueba_baja BEFORE INSERT ON movements FOR EACH ROW
                 BEGIN IF NEW.movement_type = 'Baja' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'fallo forzado (prueba)'; END IF; END");
-    [$st, $j] = req('POST', "/bienes/eliminar/{$id}");
+    [$st, $j] = req('POST', "/bienes/eliminar/{$id}", $bajaIn);
     $pdo->exec('DROP TRIGGER IF EXISTS zz_prueba_baja');
     check('BAJA con fallo al registrar el movimiento → error controlado sin detalle SQL', ($j['success'] ?? null) === false && strpos(json_encode($j), 'fallo forzado') === false, "status {$st}");
-    check('BAJA con fallo → rollback: el bien sigue vigente y sin auditoría de DELETE', $row($id)['deleted_at'] === null
+    check('BAJA con fallo → rollback: el bien sigue ACTIVO y sin auditoría de la baja', $row($id)['operational_status'] === 'ACTIVO' && $row($id)['discharged_at'] === null
         && (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = :a", ['a' => $id]) === $auditBefore);
-    [$st, $j] = req('POST', "/bienes/eliminar/{$id}");
-    $a = $pdo->query("SELECT deleted_at FROM assets WHERE id = {$id}")->fetchColumn();
-    check('BAJA válida → borrado lógico (el registro se conserva)', ($j['success'] ?? null) === true && $a !== null, "status {$st}");
+    [$st, $j] = req('POST', "/bienes/eliminar/{$id}", $bajaIn);
+    $a = $row($id);
+    check('Fase 8 · BAJA válida → estado DADO_DE_BAJA con fecha, motivo, documento, observación y usuario; deleted_at NO se usa', ($j['success'] ?? null) === true
+        && $a['operational_status'] === 'DADO_DE_BAJA' && $a['deleted_at'] === null && $a['discharge_date'] === $bajaIn['discharge_date'] && $a['discharge_reason'] === 'OB'
+        && $a['discharge_document'] === 'INF-F3' && $a['discharge_observations'] === 'Prueba' && (int)$a['discharged_by'] === 1 && $a['discharged_at'] !== null, "status {$st}");
+    check('Fase 8 · BAJA: se conservan código, foto y QR', $a['custom_code'] === $tag && $a['main_photo'] !== null && $a['qr_code'] !== null && $a['qr_code'] !== '');
     check('BAJA: movimiento "Baja" con usuario y ubicación de origen', (int)$one("SELECT COUNT(*) FROM movements WHERE asset_id = :a AND movement_type = 'Baja' AND created_by = 1 AND origin_office_id = :o", ['a' => $id, 'o' => $ref['office_id']]) === 1);
-    [$st] = req('POST', "/bienes/eliminar/{$id}");
-    check('BAJA repetida → 404', $st === 404, "status {$st}");
+    [$st] = req('POST', "/bienes/eliminar/{$id}", $bajaIn);
+    check('Fase 8 · BAJA repetida → 422 (antes 404)', $st === 422 && (int)$one("SELECT COUNT(*) FROM movements WHERE asset_id = :a AND movement_type = 'Baja'", ['a' => $id]) === 1, "status {$st}");
     [$st] = req('POST', "/api/bienes/actualizar/{$id}", $base);
-    check('EDICIÓN de un bien dado de baja → 404', $st === 404, "status {$st}");
+    check('Fase 8 · EDICIÓN de un bien dado de baja → 422 (sólo consulta)', $st === 422, "status {$st}");
+    [$st, $j] = req('GET', "/api/bienes/detalle/{$id}");
+    check('Fase 8 · El bien dado de baja sigue consultable (detalle)', ($j['data']['operational_status'] ?? '') === 'DADO_DE_BAJA' && ($j['data']['discharge_reason_name'] ?? '') === 'OBSOLESCENCIA');
+    [$st, , $raw] = req('GET', "/bienes/ficha/{$id}");
+    check('Fase 8 · Ficha PDF de un bien dado de baja → PDF válido', $okStatus($st) && strncmp($raw, '%PDF', 4) === 0);
 
     // ── AUDITORÍA ────────────────────────────────────────────────────────────────────────────────
     $logs = $pdo->query("SELECT action, user_id, ip_address, created_at, details FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = {$id} ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
     $actions = array_column($logs, 'action');
-    check('AUDITORÍA: alta, ediciones y baja registradas (CREATE, UPDATE, DELETE)', in_array('CREATE', $actions, true) && in_array('UPDATE', $actions, true) && in_array('DELETE', $actions, true), implode(',', array_unique($actions)));
-    check('AUDITORÍA: quién (usuario), cuándo y desde dónde', $logs && count(array_filter($logs, fn($l) => (int)$l['user_id'] !== 1 || !$l['created_at'] || !$l['ip_address'])) === 0);
-    $del = array_values(array_filter($logs, fn($l) => $l['action'] === 'DELETE'))[0] ?? null;
-    check('AUDITORÍA: la baja guarda el estado anterior del bien', $del && (json_decode($del['details'], true)['old']['custom_code'] ?? '') === $tag);
+    check('AUDITORÍA: alta, ediciones y baja registradas (CREATE, UPDATE, BAJA)', in_array('CREATE', $actions, true) && in_array('UPDATE', $actions, true) && in_array('BAJA', $actions, true) && !in_array('DELETE', $actions, true), implode(',', array_unique($actions)));
+    check('AUDITORÍA: quién (usuario), cuándo y desde dónde', $logs && count(array_filter($logs, fn($l) => !in_array((int)$l['user_id'], [1, 2], true) || !$l['created_at'] || !$l['ip_address'])) === 0);
+    $del = array_values(array_filter($logs, fn($l) => $l['action'] === 'BAJA'))[0] ?? null;
+    $delJ = $del ? json_decode($del['details'], true) : [];
+    check('AUDITORÍA: la baja guarda el estado anterior y el nuevo', $del && ($delJ['old']['custom_code'] ?? '') === $tag && ($delJ['old']['operational_status'] ?? '') === 'ACTIVO' && ($delJ['new']['operational_status'] ?? '') === 'DADO_DE_BAJA');
     check('AUDITORÍA: sin contraseñas ni hashes en el detalle', count(array_filter($logs, fn($l) => preg_match('/password|\$2y\$/i', (string)$l['details']))) === 0);
 } finally {
     $pdo->exec('DROP TRIGGER IF EXISTS zz_prueba_baja');

@@ -164,7 +164,7 @@ class FundingSourceController extends Controller
 
         // Validar si tiene bienes patrimoniales asignados activos
         $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `funding_source_id` = :id AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `funding_source_id` = :id AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['id' => $id]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar la fuente de financiamiento porque tiene bienes patrimoniales asociados activos.");

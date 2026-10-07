@@ -17,8 +17,11 @@ class Movement extends Model
     protected string $table = 'movements';
     protected bool $useSoftDelete = false;
 
-    /** Tipos existentes (ENUM de la tabla). Transferencia y Reasignacion existen pero ninguna operación los usa hoy. */
-    public const TYPES = ['Alta', 'Baja', 'Transferencia', 'Cambio Responsable', 'Cambio Ubicacion', 'Reasignacion'];
+    /**
+     * Tipos existentes (ENUM de la tabla). Transferencia y Reasignacion existen pero ninguna operación los usa hoy.
+     * Fase 8 (migración 007): Archivamiento y Reactivacion (archivar / reactivar un bien).
+     */
+    public const TYPES = ['Alta', 'Baja', 'Transferencia', 'Cambio Responsable', 'Cambio Ubicacion', 'Reasignacion', 'Archivamiento', 'Reactivacion'];
     /** Origen del movimiento */
     public const SOURCE_ADMIN = 'ADMINISTRATIVO';
     public const SOURCE_INVENTORY = 'INVENTARIO';
@@ -45,7 +48,9 @@ class Movement extends Model
             'office'       => ['id' => isset($asset['office_id']) ? (int)$asset['office_id'] : null, 'name' => $n['office_name'] ?? null],
             'location'     => ['id' => isset($asset['location_id']) ? (int)$asset['location_id'] : null, 'name' => $n['location_name'] ?? null],
             'asset_status' => $asset['asset_status'] ?? null,
-            'dado_de_baja' => !empty($asset['deleted_at']),
+            // Fase 8: estado operativo; dado_de_baja se conserva (lo leen los reportes de la Fase 6) y ahora se deduce de él
+            'operational_status' => $asset['operational_status'] ?? 'ACTIVO',
+            'dado_de_baja' => ($asset['operational_status'] ?? '') === 'DADO_DE_BAJA',
         ];
     }
 

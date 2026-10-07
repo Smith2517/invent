@@ -119,7 +119,9 @@ try {
         'office_id' => $otherOffice, 'observations' => 'No ubicado en la oficina']);
     $b = $assetRow($B);
     check('NO ENCONTRADO → se registra la verificación (found=0)', ($j['success'] ?? null) === true && (int)$one("SELECT found FROM inventory_verifications WHERE campaign_id = {$cid} AND asset_id = {$B}") === 0, "status {$st}");
-    check('NO ENCONTRADO → el bien no cambia (sin baja, condición, oficina, custodio ni status)', $b == $snapB);
+    // Fase 8: el QR de formato anterior (URL) se regenera con el código patrimonial al consultar el bien: no es un cambio del bien
+    $noQr = fn($r) => array_diff_key((array)$r, ['qr_code' => 1]);
+    check('NO ENCONTRADO → el bien no cambia (sin baja, condición, oficina, custodio, estado operativo ni status)', $noQr($b) == $noQr($snapB) && $b['operational_status'] === $snapB['operational_status']);
     check('NO ENCONTRADO / "Chatarra" → sin movimientos ni baja automática', (int)$one('SELECT COUNT(*) FROM movements WHERE id > :m AND asset_id = :b', ['m' => $maxMov, 'b' => $B]) === 0 && $b['deleted_at'] === null);
 
     // Duplicado y concurrencia

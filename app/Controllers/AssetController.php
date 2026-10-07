@@ -3,174 +3,138 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\Database;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Asset;
+use App\Models\AssetCategory;
+use App\Models\ArchiveReason;
+use App\Models\DischargeReason;
 use App\Models\Movement;
-use App\Models\Group;
 use App\Models\Responsible;
 use App\Models\Office;
 use App\Models\Location;
-use App\Models\FundingSource;
 use App\Services\QrService;
 use App\Services\ImageUploadService;
 use App\Services\CsvExport;
 
+/**
+ * Bienes patrimoniales.
+ *
+ * Fase 8 · Modelo operativo: INVENT controla lo físico (código, nombre, categoría, marca, modelo, serie, oficina,
+ * ubicación, responsable, condición, foto, estado operativo). Los datos administrativos (grupo, subgrupo, fuente,
+ * cuentas, costos, depreciación, SUNASS…) quedan en AVALON: ya no se capturan ni se muestran; sus columnas y valores se
+ * conservan sin cambios. Visibilidad institucional: con ASSET_VIEW se consulta todo el padrón; las escrituras dependen
+ * sólo de su permiso (ASSET_CREATE, ASSET_EDIT, ASSET_DELETE = baja, ASSET_ARCHIVE = archivar / reactivar).
+ */
 class AssetController extends Controller
 {
     private Asset $assetModel;
-    private Group $groupModel;
-    private Responsible $responsibleModel;
-    private Office $officeModel;
-    private Location $locationModel;
-    private FundingSource $fundingModel;
 
     public function __construct($request, $response)
     {
         parent::__construct($request, $response);
         $this->assetModel = new Asset();
-        $this->groupModel = new Group();
-        $this->responsibleModel = new Responsible();
-        $this->officeModel = new Office();
-        $this->locationModel = new Location();
-        $this->fundingModel = new FundingSource();
     }
 
     /**
-     * Listar todos los bienes patrimoniales
+     * Listado de bienes patrimoniales
      */
     public function index()
     {
         $this->authorize('ASSET_VIEW');
-        
-        $userId = $this->scopeUserId();
-        $groups = $this->groupModel->all();
-        $responsibles = $this->responsibleModel->all();
-        $offices = $this->officeModel->all();
-        $locations = $this->locationModel->all();
-        $fundings = $this->fundingModel->all();
-        $dischargeReasons = (new \App\Models\DischargeReason())->all();
 
-        $db = \App\Core\Database::getConnection();
-        
-        // Total assets (filtered by user if not admin)
-        if ($userId !== null) {
-            $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `created_by` = :user_id");
-            $stmt->execute(['user_id' => $userId]);
-        } else {
-            $stmt = $db->query("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL");
-        }
-        $totalAssets = $stmt->fetchColumn();
+        $counts = Database::getConnection()->query("SELECT SUM(operational_status = 'ACTIVO') AS activos,
+                SUM(operational_status = 'ARCHIVADO') AS archivados, SUM(operational_status = 'DADO_DE_BAJA') AS bajas,
+                SUM(operational_status IN ('ACTIVO', 'ARCHIVADO') AND category_id IS NULL) AS sin_categoria FROM `assets`")->fetch();
 
-        // Good condition assets (filtered by user if not admin)
-        if ($userId !== null) {
-            $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` = 'Bueno' AND `created_by` = :user_id");
-            $stmt->execute(['user_id' => $userId]);
-        } else {
-            $stmt = $db->query("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` = 'Bueno'");
-        }
-        $goodAssets = $stmt->fetchColumn();
-
-        // Regular/Malo condition assets
-        if ($userId !== null) {
-            $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` IN ('Regular', 'Malo', 'Chatarra') AND `created_by` = :user_id");
-            $stmt->execute(['user_id' => $userId]);
-        } else {
-            $stmt = $db->query("SELECT COUNT(*) FROM `assets` WHERE `deleted_at` IS NULL AND `asset_status` IN ('Regular', 'Malo', 'Chatarra')");
-        }
-        $otherAssets = $stmt->fetchColumn();
-        
         $this->render('assets/index', [
-            'title' => 'Inventario de Bienes',
-            'assets' => [],
-            'groups' => $groups,
-            'responsibles' => $responsibles,
-            'offices' => $offices,
-            'locations' => $locations,
-            'fundings' => $fundings,
-            'dischargeReasons' => $dischargeReasons,
-            'totalAssets' => $totalAssets,
-            'goodAssets' => $goodAssets,
-            'otherAssets' => $otherAssets
+            'title' => 'Bienes Patrimoniales',
+            'categories' => (new AssetCategory())->active(),
+            'responsibles' => (new Responsible())->all(),
+            'offices' => (new Office())->all(),
+            'locations' => (new Location())->all(),
+            'dischargeReasons' => (new DischargeReason())->all(),
+            'archiveReasons' => (new ArchiveReason())->active(),
+            'counts' => array_map('intval', $counts ?: []),
+            'statusLabels' => Asset::STATUS_LABELS,
+            'conditions' => Asset::CONDITIONS,
         ]);
     }
 
     /**
-     * API AJAX: Endpoint para DataTables Server-Side Processing en Bienes Patrimoniales
+     * API AJAX: DataTables del lado del servidor. Filtro operational_status: OPERATIVOS (por defecto), ACTIVO, ARCHIVADO,
+     * DADO_DE_BAJA o TODOS.
      */
     public function ajaxDatatable()
     {
         $this->authorize('ASSET_VIEW');
 
         $draw = (int)$this->request->input('draw', 1);
-        $start = (int)$this->request->input('start', 0);
+        $start = max(0, (int)$this->request->input('start', 0));
         $length = (int)$this->request->input('length', 25);
         if ($length > 100) $length = 100;
         if ($length < 1) $length = 10;
 
         $searchArray = $this->request->input('search', []);
-        $searchValue = is_array($searchArray) ? trim($searchArray['value'] ?? '') : '';
+        $searchValue = is_array($searchArray) ? mb_substr(trim((string)($searchArray['value'] ?? '')), 0, 100) : '';
 
         $orderArray = $this->request->input('order', []);
         $colIndex = isset($orderArray[0]['column']) ? (int)$orderArray[0]['column'] : 0;
         $orderDir = isset($orderArray[0]['dir']) ? (string)$orderArray[0]['dir'] : 'desc';
-
-        $columnMap = [
-            0 => 'custom_code',
-            1 => 'type',
-            2 => 'group_name',
-            3 => 'responsible_name',
-            4 => 'office_name',
-            5 => 'asset_status'
-        ];
+        $columnMap = [0 => 'custom_code', 1 => 'type', 2 => 'category_name', 3 => 'responsible_name', 4 => 'office_name',
+                      5 => 'location_name', 6 => 'asset_status', 7 => 'operational_status'];
         $orderCol = $columnMap[$colIndex] ?? 'custom_code';
 
-        $userId = $this->scopeUserId();
-        $result = $this->assetModel->getDatatable($userId, $start, $length, $searchValue, $orderCol, $orderDir);
+        $status = (string)$this->request->input('operational_status', 'OPERATIVOS');
+        if (!in_array($status, ['OPERATIVOS', 'TODOS', ...Asset::STATUSES], true)) {
+            $this->response->error("El filtro 'estado operativo' no es válido.", 422);
+            return;
+        }
 
-        $userPermissions = Session::get('user_permissions') ?? [];
-        $canEdit = in_array('ASSET_EDIT', $userPermissions);
-        $canDelete = in_array('ASSET_DELETE', $userPermissions);
+        $result = $this->assetModel->getDatatable($status, $start, $length, $searchValue, $orderCol, $orderDir);
+
+        $canEdit = $this->checkPermission('ASSET_EDIT');
+        $canDischarge = $this->checkPermission('ASSET_DELETE');
+        $canArchive = $this->checkPermission('ASSET_ARCHIVE');
+        $conditionClass = ['Bueno' => 'bg-success text-success', 'Regular' => 'bg-primary text-primary', 'Malo' => 'bg-warning text-warning', 'Chatarra' => 'bg-danger text-danger'];
+        $statusClass = [Asset::STATUS_ACTIVE => 'bg-success text-white', Asset::STATUS_ARCHIVED => 'bg-secondary text-white', Asset::STATUS_DISCHARGED => 'bg-dark text-white'];
+        $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
         $formattedData = [];
         foreach ($result['data'] as $asset) {
-            $brandModel = htmlspecialchars($asset['brand'] ?? 'S/M') . ' - ' . htmlspecialchars($asset['model'] ?? 'S/M');
-            $descCol = '<div class="fw-semibold text-dark">' . htmlspecialchars($asset['type']) . '</div>'
-                     . '<span class="text-muted small fs-7">' . $brandModel . '</span>';
-
-            $statusBadgeClass = 'bg-secondary text-secondary';
-            if ($asset['asset_status'] === 'Bueno') {
-                $statusBadgeClass = 'bg-success text-success';
-            } elseif ($asset['asset_status'] === 'Regular') {
-                $statusBadgeClass = 'bg-primary text-primary';
-            } elseif ($asset['asset_status'] === 'Malo') {
-                $statusBadgeClass = 'bg-warning text-warning';
-            } elseif ($asset['asset_status'] === 'Chatarra') {
-                $statusBadgeClass = 'bg-danger text-danger';
-            }
-            $statusBadge = '<span class="badge ' . $statusBadgeClass . ' bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8">'
-                         . htmlspecialchars($asset['asset_status'])
-                         . '</span>';
+            $id = (int)$asset['id'];
+            $st = $asset['operational_status'];
+            $code = $h($asset['custom_code']);
+            $brandModel = $h($asset['brand'] ?: 'S/M') . ' - ' . $h($asset['model'] ?: 'S/M');
 
             $actions = '<div class="d-flex justify-content-center gap-1">';
-            $actions .= '<button type="button" class="btn btn-sm btn-light text-secondary rounded-3 btn-detail-asset" data-id="' . $asset['id'] . '" title="Ver Detalle y QR"><i class="fa-solid fa-eye"></i></button>';
-            if ($canEdit) {
-                $actions .= '<button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-asset" data-id="' . $asset['id'] . '" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>';
+            $actions .= '<button type="button" class="btn btn-sm btn-light text-secondary rounded-3 btn-detail-asset" data-id="' . $id . '" title="Ver detalle y QR"><i class="fa-solid fa-eye"></i></button>';
+            if ($canEdit && $st !== Asset::STATUS_DISCHARGED) {
+                $actions .= '<button type="button" class="btn btn-sm btn-light text-primary rounded-3 btn-edit-asset" data-id="' . $id . '" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>';
             }
-            if ($canDelete) {
-                $actions .= '<button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-delete-asset" data-id="' . $asset['id'] . '" data-code="' . htmlspecialchars($asset['custom_code']) . '" title="Dar de Baja / Eliminar"><i class="fa-solid fa-trash-can"></i></button>';
+            if ($canArchive && $st === Asset::STATUS_ACTIVE) {
+                $actions .= '<button type="button" class="btn btn-sm btn-light text-secondary rounded-3 btn-archive-asset" data-id="' . $id . '" data-code="' . $code . '" title="Archivar"><i class="fa-solid fa-box-archive"></i></button>';
+            }
+            if ($canArchive && $st === Asset::STATUS_ARCHIVED) {
+                $actions .= '<button type="button" class="btn btn-sm btn-light text-success rounded-3 btn-reactivate-asset" data-id="' . $id . '" data-code="' . $code . '" title="Reactivar"><i class="fa-solid fa-rotate-left"></i></button>';
+            }
+            if ($canDischarge && $st !== Asset::STATUS_DISCHARGED) {
+                $actions .= '<button type="button" class="btn btn-sm btn-light text-danger rounded-3 btn-discharge-asset" data-id="' . $id . '" data-code="' . $code . '" title="Dar de baja"><i class="fa-solid fa-ban"></i></button>';
             }
             $actions .= '</div>';
 
             $formattedData[] = [
-                'id' => $asset['id'],
-                'custom_code' => htmlspecialchars($asset['custom_code']),
-                'type_info' => $descCol,
-                'group_name' => htmlspecialchars($asset['group_name']),
-                'responsible_name' => htmlspecialchars($asset['responsible_name']),
-                'office_name' => htmlspecialchars($asset['office_name']),
-                'status_badge' => $statusBadge,
-                'actions' => $actions
+                'id' => $id,
+                'custom_code' => $code,
+                'type_info' => '<div class="fw-semibold text-dark">' . $h($asset['type']) . '</div><span class="text-muted small fs-7">' . $brandModel . '</span>',
+                'category_name' => $asset['category_name'] !== null ? $h($asset['category_name']) : '<span class="text-muted fst-italic">SIN CATEGORÍA</span>',
+                'responsible_name' => $h(trim((string)$asset['responsible_name'])),
+                'office_name' => $h($asset['office_name']),
+                'location_name' => $h($asset['location_name']),
+                'status_badge' => '<span class="badge ' . ($conditionClass[$asset['asset_status']] ?? 'bg-secondary text-secondary') . ' bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8">' . $h($asset['asset_status']) . '</span>',
+                'operational_badge' => '<span class="badge ' . ($statusClass[$st] ?? 'bg-light text-dark') . ' py-1.5 px-2.5 rounded-pill fs-8">' . $h(Asset::STATUS_LABELS[$st] ?? $st) . '</span>',
+                'actions' => $actions,
             ];
         }
 
@@ -182,71 +146,200 @@ class AssetController extends Controller
         ]);
     }
 
+    // =====================================================================================================
+    // Baja, archivamiento y reactivación (Fase 8): operaciones explícitas, transaccionales, con movimiento y auditoría
+    // =====================================================================================================
+
     /**
-     * Procesar la eliminación lógica (Soft Delete)
+     * BAJA del bien (ruta conservada POST /bienes/eliminar/{id}, permiso ASSET_DELETE). Fase 8: ya no es una eliminación
+     * lógica (deleted_at): el bien pasa a DADO_DE_BAJA con fecha, motivo (catálogo de motivos de baja), documento,
+     * observación y usuario; queda consultable. Una segunda baja se rechaza.
      */
     public function delete(array $params)
     {
         $this->authorize('ASSET_DELETE');
-        
         $id = (int)$params['id'];
-        $asset = $this->assetModel->find($id);
 
-        if (!$asset) {
-            $this->response->error("El bien solicitado no existe.", 404);
-            return;
-        }
+        $date = trim((string)$this->request->input('discharge_date', ''));
+        $reason = strtoupper(trim((string)$this->request->input('discharge_reason', '')));
+        $document = trim((string)$this->request->input('discharge_document', ''));
+        $observations = trim((string)$this->request->input('discharge_observations', ''));
 
-        if (!$this->canAccess($asset)) {
-            $this->response->error("No cuenta con permisos para eliminar este bien patrimonial.", 403);
-            return;
-        }
-
-        // Fase 5: motivo y documento de sustento opcionales (su obligatoriedad es una regla de negocio no definida)
-        [$reason, $document, $err] = $this->movementInputs();
+        $err = Validator::first(
+            Validator::date($date, 'baja', true, true),
+            $reason === '' ? 'Seleccione el motivo de la baja.' : Validator::code('discharge_reasons', $reason, 'motivo de baja'),
+            mb_strlen($document) > 150 ? 'El documento de la baja admite hasta 150 caracteres.' : null,
+            mb_strlen($observations) > 2000 ? 'La observación de la baja admite hasta 2000 caracteres.' : null
+        );
         if ($err !== null) {
             $this->response->error($err, 422);
             return;
         }
 
-        // Fase 2: eliminación lógica + movimiento de Baja como una sola unidad (antes, si fallaba el movimiento,
-        // el bien quedaba eliminado sin rastro de la baja)
-        $db = \App\Core\Database::getConnection();
+        $userId = (int)Session::get('user_id');
+        $db = Database::getConnection();
         $db->beginTransaction();
         try {
-            // Fase 5: fila bloqueada; si otra sesión la dio de baja entretanto, no hay doble baja
             $locked = $this->assetModel->findForUpdate($id);
             if (!$locked) {
-                $db->rollBack();
-                $this->response->error("El bien solicitado no existe o ya fue dado de baja.", 404);
-                return;
+                throw new \DomainException('El bien solicitado no existe.', 404);
             }
+            if ($locked['operational_status'] === Asset::STATUS_DISCHARGED) {
+                throw new \DomainException("El bien {$locked['custom_code']} ya fue dado de baja.", 422);
+            }
+            $entry = (string)$locked['entry_date'];
+            if ($entry !== '' && $entry !== '0000-00-00' && $date < $entry) {
+                throw new \DomainException('La fecha de baja no puede ser anterior a la fecha de ingreso del bien.', 422);
+            }
+            $reasonName = (string)$db->query('SELECT name FROM discharge_reasons WHERE code = ' . $db->quote($reason))->fetchColumn();
+
             $movementModel = new Movement();
             $before = $movementModel->snapshot($locked);
-            if (!$this->assetModel->delete($id)) {
-                throw new \RuntimeException('delete() devolvió false');
-            }
+            $data = ['operational_status' => Asset::STATUS_DISCHARGED, 'discharge_date' => $date, 'discharge_reason' => $reason,
+                     'discharge_document' => $document !== '' ? $document : null, 'discharge_observations' => $observations !== '' ? $observations : null,
+                     'discharged_at' => date('Y-m-d H:i:s'), 'discharged_by' => $userId];
+            $this->assetModel->changeOperationalStatus($id, $locked, $data, 'BAJA');
             $movementModel->record([
-                'movement_type' => 'Baja', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $id,
+                'movement_type' => 'Baja', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $id, 'movement_date' => $date,
                 'origin_responsible_id' => $locked['responsible_id'], 'origin_office_id' => $locked['office_id'],
                 'origin_location_id' => $locked['location_id'],
-                'observations' => 'Baja del sistema por eliminación lógica', 'reason' => $reason, 'document_reference' => $document,
-                'created_by' => (int)Session::get('user_id'),
-                'snapshot_before' => $before, 'snapshot_after' => ['dado_de_baja' => true] + $before,
+                'reason' => trim("{$reason} - {$reasonName}", ' -'), 'document_reference' => $document,
+                'observations' => $observations !== '' ? $observations : 'Baja del bien patrimonial',
+                'created_by' => $userId,
+                'snapshot_before' => $before, 'snapshot_after' => $movementModel->snapshot(array_merge($locked, $data)),
             ]);
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollBack();
-            error_log('AssetController::delete: ' . $e->getMessage());
-            $this->response->error("No se pudo eliminar el bien.");
+            $this->failOperation($e, 'delete');
             return;
         }
 
-        $this->response->success("Bien patrimonial eliminado correctamente.");
+        $this->response->success("Bien dado de baja correctamente. Se conserva en el histórico.");
     }
 
     /**
-     * Mostrar vista detallada e imprimible del bien con su QR generado en PDF
+     * ARCHIVAR (POST /bienes/archivar/{id}, permiso ASSET_ARCHIVE): sólo un bien ACTIVO. Motivo del catálogo de motivos de
+     * archivamiento y observación opcional. El bien sigue en el padrón y es inventariable.
+     */
+    public function archive(array $params)
+    {
+        $this->authorize('ASSET_ARCHIVE');
+        $id = (int)$params['id'];
+
+        $reasonId = (int)$this->request->input('archive_reason_id', 0);
+        $observations = trim((string)$this->request->input('archive_observations', ''));
+        $err = Validator::first(
+            $reasonId <= 0 ? 'Seleccione el motivo del archivamiento.' : Validator::reference('archive_reasons', $reasonId, 'motivo de archivamiento'),
+            mb_strlen($observations) > 2000 ? 'La observación del archivamiento admite hasta 2000 caracteres.' : null
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
+
+        $userId = (int)Session::get('user_id');
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $locked = $this->assetModel->findForUpdate($id);
+            if (!$locked) {
+                throw new \DomainException('El bien solicitado no existe.', 404);
+            }
+            if ($locked['operational_status'] !== Asset::STATUS_ACTIVE) {
+                throw new \DomainException("Sólo se puede archivar un bien ACTIVO; el bien {$locked['custom_code']} está "
+                    . Asset::STATUS_LABELS[$locked['operational_status']] . '.', 422);
+            }
+            $reasonName = (string)$db->query('SELECT name FROM archive_reasons WHERE id = ' . $reasonId)->fetchColumn();
+
+            $movementModel = new Movement();
+            $data = ['operational_status' => Asset::STATUS_ARCHIVED, 'archived_at' => date('Y-m-d H:i:s'), 'archived_by' => $userId,
+                     'archive_reason_id' => $reasonId, 'archive_observations' => $observations !== '' ? $observations : null];
+            $before = $movementModel->snapshot($locked);
+            $this->assetModel->changeOperationalStatus($id, $locked, $data, 'ARCHIVAR');
+            $movementModel->record([
+                'movement_type' => 'Archivamiento', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $id,
+                'origin_responsible_id' => $locked['responsible_id'], 'origin_office_id' => $locked['office_id'],
+                'origin_location_id' => $locked['location_id'],
+                'reason' => $reasonName, 'observations' => $observations !== '' ? $observations : 'Archivamiento del bien patrimonial',
+                'created_by' => $userId,
+                'snapshot_before' => $before, 'snapshot_after' => $movementModel->snapshot(array_merge($locked, $data)),
+            ]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            $this->failOperation($e, 'archive');
+            return;
+        }
+
+        $this->response->success("Bien archivado correctamente.");
+    }
+
+    /**
+     * REACTIVAR (POST /bienes/reactivar/{id}, permiso ASSET_ARCHIVE): sólo un bien ARCHIVADO vuelve a ACTIVO. Los datos
+     * del último archivamiento se conservan en el bien y cada archivamiento / reactivación queda en los movimientos.
+     */
+    public function reactivate(array $params)
+    {
+        $this->authorize('ASSET_ARCHIVE');
+        $id = (int)$params['id'];
+        $observations = trim((string)$this->request->input('observations', ''));
+        if (mb_strlen($observations) > 2000) {
+            $this->response->error('La observación de la reactivación admite hasta 2000 caracteres.', 422);
+            return;
+        }
+
+        $userId = (int)Session::get('user_id');
+        $db = Database::getConnection();
+        $db->beginTransaction();
+        try {
+            $locked = $this->assetModel->findForUpdate($id);
+            if (!$locked) {
+                throw new \DomainException('El bien solicitado no existe.', 404);
+            }
+            if ($locked['operational_status'] !== Asset::STATUS_ARCHIVED) {
+                throw new \DomainException("Sólo se puede reactivar un bien ARCHIVADO; el bien {$locked['custom_code']} está "
+                    . Asset::STATUS_LABELS[$locked['operational_status']] . '.', 422);
+            }
+            $movementModel = new Movement();
+            $data = ['operational_status' => Asset::STATUS_ACTIVE];
+            $before = $movementModel->snapshot($locked);
+            $this->assetModel->changeOperationalStatus($id, $locked, $data, 'REACTIVAR');
+            $movementModel->record([
+                'movement_type' => 'Reactivacion', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $id,
+                'target_responsible_id' => $locked['responsible_id'], 'target_office_id' => $locked['office_id'],
+                'target_location_id' => $locked['location_id'],
+                'observations' => $observations !== '' ? $observations : 'Reactivación del bien patrimonial',
+                'created_by' => $userId,
+                'snapshot_before' => $before, 'snapshot_after' => $movementModel->snapshot(array_merge($locked, $data)),
+            ]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            $this->failOperation($e, 'reactivate');
+            return;
+        }
+
+        $this->response->success("Bien reactivado correctamente.");
+    }
+
+    /** Respuesta de error de una operación transaccional: DomainException = regla de negocio (su código HTTP); lo demás, 500 */
+    private function failOperation(\Throwable $e, string $op): void
+    {
+        if ($e instanceof \DomainException) {
+            $this->response->error($e->getMessage(), $e->getCode() ?: 422);
+            return;
+        }
+        error_log("AssetController::{$op}: " . $e->getMessage());
+        $this->response->error('No se pudo completar la operación. No se guardó ningún cambio.', 500);
+    }
+
+    // =====================================================================================================
+    // Consulta, ficha, etiqueta y exportación
+    // =====================================================================================================
+
+    /**
+     * Ficha PDF del bien (incluye los dados de baja: siguen consultables)
      */
     public function print(array $params)
     {
@@ -254,50 +347,31 @@ class AssetController extends Controller
 
         $id = (int)$params['id'];
         $asset = $this->assetModel->findWithRelations($id);
-
         if (!$asset) {
             Session::setFlash('error', 'El bien patrimonial solicitado no existe.');
             $this->response->redirect('/bienes');
             return;
         }
 
-        if (!$this->canAccess($asset)) {
-            Session::setFlash('error', 'No cuenta con permisos para ver este bien patrimonial.');
-            $this->response->redirect('/bienes');
-            return;
-        }
-
-        // Asegurar la existencia física del código QR
         QrService::ensureQr($asset);
-
         $additionalPhotos = $this->assetModel->getAdditionalPhotos($id);
-
-        $pdfService = new \App\Services\AssetPdfService();
-        $pdfService->generateFicha($asset, $additionalPhotos);
+        (new \App\Services\AssetPdfService())->generateFicha($asset, $additionalPhotos);
     }
 
     /**
-     * Mostrar vista de etiqueta de barra/QR imprimible
+     * Etiqueta imprimible con QR
      */
     public function label(array $params)
     {
         $this->authorize('ASSET_PRINT');
         $id = (int)$params['id'];
         $asset = $this->assetModel->findWithRelations($id);
-
         if (!$asset) {
             Session::setFlash('error', 'El bien patrimonial solicitado no existe.');
             $this->response->redirect('/bienes');
             return;
         }
 
-        if (!$this->canAccess($asset)) {
-            Session::setFlash('error', 'No cuenta con permisos para ver esta etiqueta.');
-            $this->response->redirect('/bienes');
-            return;
-        }
-
-        // Asegurar la existencia física del código QR antes de imprimir etiqueta
         QrService::ensureQr($asset);
 
         // §5.2: el año de la etiqueta se valida aquí como entero (antes la vista leía $_GET directamente)
@@ -312,17 +386,19 @@ class AssetController extends Controller
     }
 
     /**
-     * Exportar el listado general de bienes patrimoniales a un archivo CSV (Excel)
+     * Exportar el listado de bienes a CSV. Fase 8: columnas operativas (CsvExport::ASSET_HEADER); filtro opcional
+     * operational_status (OPERATIVOS por defecto, como el listado; TODOS incluye los dados de baja).
      */
     public function export()
     {
         $this->authorize('ASSET_EXPORT');
 
-        $userId = $this->scopeUserId();
-        $assets = $this->assetModel->allWithRelations($userId);
+        $status = (string)($this->request->query('operational_status') ?? 'OPERATIVOS');
+        if (!in_array($status, ['OPERATIVOS', 'TODOS', ...Asset::STATUSES], true)) {
+            $status = 'OPERATIVOS';
+        }
+        $assets = $this->assetModel->allWithRelations($status === 'TODOS' ? null : $status);
 
-        // Fase 6: columnas, BOM, fechas y neutralización de fórmulas en App\Services\CsvExport (compartido con Reportes).
-        // El archivo es idéntico al anterior: mismas 52 columnas en el mismo orden.
         $output = CsvExport::open('inventario_bienes_' . date('Ymd_His') . '.csv');
         CsvExport::row($output, CsvExport::ASSET_HEADER);
         foreach ($assets as $asset) {
@@ -333,7 +409,7 @@ class AssetController extends Controller
     }
 
     /**
-     * API AJAX: Obtener detalle completo de un bien patrimonial en JSON
+     * API AJAX: detalle completo de un bien (incluye los dados de baja)
      */
     public function ajaxDetail(array $params)
     {
@@ -342,151 +418,132 @@ class AssetController extends Controller
 
         $this->authorize('ASSET_VIEW');
         $id = (int)$params['id'];
-        
         $asset = $this->assetModel->findWithRelations($id);
-
         if (!$asset) {
             ob_end_clean();
             $this->response->error("El bien patrimonial solicitado no existe.", 404);
             return;
         }
 
-        if (!$this->canAccess($asset)) {
-            ob_end_clean();
-            $this->response->error("No cuenta con permisos para acceder a este bien patrimonial.", 403);
-            return;
-        }
-
-        // Obtener fotografías adicionales de soporte
         $asset['additional_photos'] = $this->assetModel->getAdditionalPhotos($id);
-
-        // Asegurar la existencia física del código QR
         QrService::ensureQr($asset);
 
-        // Limpiar output buffer antes de enviar JSON
         ob_end_clean();
         $this->response->success("Detalle obtenido", $asset);
     }
 
     /**
-     * API AJAX: Obtener el ID de un bien patrimonial buscando por su código de barras / QR
+     * API AJAX: id de un bien a partir del código patrimonial (contenido de los QR nuevos) o de la URL de un QR antiguo
+     * (…/bienes/ficha/{id}). Incluye los dados de baja (su detalle es consultable).
      */
     public function ajaxGetIdByCode()
     {
         $this->authorize('ASSET_VIEW');
-        $code = trim($this->request->input('code', ''));
-        
-        if (empty($code)) {
-            $this->response->error("Código de bien no proporcionado.");
+        $code = trim((string)$this->request->input('code', ''));
+        if ($code === '') {
+            $this->response->error("Código de bien no proporcionado.", 422);
             return;
         }
-        
-        $db = \App\Core\Database::getConnection();
-        $stmt = $db->prepare("SELECT `id`, `created_by` FROM `assets` WHERE `custom_code` = :code AND `deleted_at` IS NULL");
-        $stmt->execute(['code' => $code]);
-        $row = $stmt->fetch();
-        
+        $row = $this->assetModel->findByScan($code);
         if (!$row) {
-            $this->response->error("No se encontró ningún bien con el código escaneado: " . $code);
+            $this->response->error("No se encontró ningún bien con el código escaneado: " . $code, 404);
             return;
         }
-
-        // Verificar aislamiento de registros si no es administrador
-        if (!$this->canAccess($row)) {
-            $this->response->error("No cuenta con permisos para acceder a este bien patrimonial.", 403);
-            return;
-        }
-        
-        $this->response->success("Bien encontrado", ['id' => $row['id']]);
+        $this->response->success("Bien encontrado", ['id' => (int)$row['id'], 'custom_code' => $row['custom_code'],
+            'operational_status' => $row['operational_status']]);
     }
 
-    /** Campos opcionales del formulario (texto, importes y fechas). Vacío = NULL. */
-    private const OPTIONAL_FIELDS = [
-        'acquisition_date', 'delivery_date', 'useful_life', 'serial_number', 'brand', 'model', 'characteristics', 'observations',
-        'previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc', 'accounting_class',
-        'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39', 'depreciation_account_68',
-        'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date', 'current_depreciation', 'net_value',
-        'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type', 'origin_modality', 'regulatory_type',
-        'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number', 'discharge_date', 'discharge_reason',
-        'discharge_document', 'discharge_observations',
-    ];
-    private const FLAG_FIELDS = ['is_insured', 'is_revalued', 'is_in_progress', 'is_excluded_abc'];
-    private const DATE_FIELDS = ['acquisition_date', 'delivery_date', 'last_depreciation_date', 'discharge_date'];
+    // =====================================================================================================
+    // Alta y edición
+    // =====================================================================================================
+
+    /** Campos operativos opcionales del formulario (texto). Vacío = NULL. */
+    private const OPTIONAL_FIELDS = ['brand', 'model', 'serial_number', 'characteristics', 'observations'];
     private const PHOTO_ERROR = 'La fotografía no es válida: debe ser una imagen JPG, PNG o WebP de hasta 5 MB (máx. 8000 px por lado).';
 
     /**
-     * Fase 3 · Datos del bien desde la petición, comunes al alta y a la edición.
-     * En edición ($current), un campo que NO se envía conserva su valor actual (antes pasaba a NULL / 0);
-     * un campo enviado vacío se guarda como NULL. Las fechas 0000-00-00 heredadas (hallazgo de la Fase 2) no se
-     * convierten en NULL por el solo hecho de editar el bien: el navegador las muestra vacías y se conservan.
+     * Datos operativos del bien desde la petición, comunes al alta y a la edición. En edición ($current), un campo que NO
+     * se envía conserva su valor actual; un campo opcional enviado vacío se guarda como NULL. Los datos administrativos
+     * (AVALON) no se leen ni se escriben: conservan su valor.
      */
     private function collectAssetData(?array $current = null): array
     {
         $in = fn(string $f) => $this->request->input($f);   // null si no se envió
+        $keep = fn(string $f, $default = '') => $in($f) !== null ? trim((string)$in($f)) : (string)($current[$f] ?? $default);
         $data = [
-            'custom_code'       => (string)($in('custom_code') ?? ''),
-            'subgroup_id'       => (int)$in('subgroup_id'),
-            'type'              => (string)($in('type') ?? ''),
-            'entry_date'        => (string)($in('entry_date') ?? ''),
-            'asset_status'      => (string)($in('asset_status') ?? ($current['asset_status'] ?? 'Bueno')),
-            'responsible_id'    => (int)$in('responsible_id'),
-            'office_id'         => (int)$in('office_id'),
-            'location_id'       => (int)$in('location_id'),
-            'funding_source_id' => (int)$in('funding_source_id'),
+            'type'           => $keep('type'),
+            'category_id'    => $keep('category_id'),
+            'entry_date'     => $keep('entry_date'),
+            'asset_status'   => $keep('asset_status', 'Bueno'),
+            'responsible_id' => (int)$keep('responsible_id', 0),
+            'office_id'      => (int)$keep('office_id', 0),
+            'location_id'    => (int)$keep('location_id', 0),
         ];
+        $data['category_id'] = $data['category_id'] !== '' ? (int)$data['category_id'] : null;
+        // Fase 3: una fecha 0000-00-00 heredada (el navegador la muestra vacía) no se pierde por editar el bien
+        if ($data['entry_date'] === '' && ($current['entry_date'] ?? null) === '0000-00-00') {
+            $data['entry_date'] = '0000-00-00';
+        }
         foreach (self::OPTIONAL_FIELDS as $f) {
             $v = $in($f);
             if ($v === null) {
                 $v = $current[$f] ?? null;
-            } elseif (is_string($v) && $v === '') {
-                $v = (in_array($f, self::DATE_FIELDS, true) && ($current[$f] ?? null) === '0000-00-00') ? '0000-00-00' : null;
+            } else {
+                $v = trim((string)$v);
+                $v = $v === '' ? null : $v;
             }
             $data[$f] = $v;
-        }
-        foreach (self::FLAG_FIELDS as $f) {
-            $v = $in($f);
-            $data[$f] = $v === null ? (int)($current[$f] ?? 0) : ($v ? 1 : 0);
         }
         return $data;
     }
 
     /**
-     * API AJAX: Guardar nuevo bien patrimonial
+     * Código patrimonial: obligatorio, texto (conserva ceros a la izquierda), sin espacios internos, hasta 50 caracteres,
+     * único entre TODOS los bienes (incluidos archivados y dados de baja). Nunca se genera automáticamente.
+     */
+    private function validateCode(string $code): ?string
+    {
+        if ($code === '') {
+            return 'El código patrimonial es obligatorio.';
+        }
+        if (!preg_match(Asset::CODE_PATTERN, $code)) {
+            return 'El código patrimonial sólo admite letras, números y los caracteres . _ - / (sin espacios), hasta 50 caracteres.';
+        }
+        $st = Database::getConnection()->prepare('SELECT `operational_status` FROM `assets` WHERE `custom_code` = :c LIMIT 1');
+        $st->execute(['c' => $code]);
+        $existing = $st->fetchColumn();
+        if ($existing !== false) {
+            return $existing === Asset::STATUS_DISCHARGED
+                ? 'El código patrimonial ingresado pertenece a un bien dado de baja; no puede reutilizarse.'
+                : 'El código patrimonial ingresado ya está registrado.';
+        }
+        return null;
+    }
+
+    /**
+     * API AJAX: ALTA manual de un bien. Obligatorios: código, nombre, categoría, oficina, ubicación, responsable,
+     * condición y fecha de ingreso. Estado inicial ACTIVO. Registra el movimiento de Alta en la misma transacción.
      */
     public function ajaxSave()
     {
         $this->authorize('ASSET_CREATE');
 
-        $assetData = $this->collectAssetData();
-
-        // Validaciones básicas
-        if ($assetData['custom_code'] === '' || $assetData['subgroup_id'] <= 0 || $assetData['type'] === '' || $assetData['entry_date'] === ''
-            || $assetData['responsible_id'] <= 0 || $assetData['office_id'] <= 0 || $assetData['location_id'] <= 0 || $assetData['funding_source_id'] <= 0) {
-            $this->response->error('Por favor, complete todos los campos obligatorios marcados con (*).');
+        $code = trim((string)$this->request->input('custom_code', ''));
+        if (($err = $this->validateCode($code)) !== null) {
+            $this->response->error($err, 422);
             return;
         }
-
-        // Validar código patrimonial único (incluye bienes dados de baja: el código no se reutiliza)
-        $db = \App\Core\Database::getConnection();
-        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $assetData['custom_code']]);
-        if ($conflict !== null) {
-            $this->response->error($conflict === 'deleted'
-                ? 'El código patrimonial ingresado ya existió y fue dado de baja; no puede reutilizarse.'
-                : 'El código patrimonial ingresado ya está registrado.');
-            return;
-        }
-
-        $assetData += [
-            'main_photo' => null,
-            'created_by' => Session::get('user_id'),
-            'status'     => 1,
-        ];
-
-        // §3.5: validación de servidor antes de tocar disco o BD
+        $assetData = ['custom_code' => $code] + $this->collectAssetData();
         if (($invalid = $this->validateAssetInput($assetData)) !== null) {
             $this->response->error($invalid, 422);
             return;
         }
+        $assetData += [
+            'operational_status' => Asset::STATUS_ACTIVE,
+            'main_photo' => null,
+            'created_by' => Session::get('user_id'),
+            'status'     => 1,
+        ];
 
         // Fotos (se validan y guardan antes; si la transacción falla se borran)
         [$mainPhoto, $additionalPhotos, $photoError] = $this->collectPhotos();
@@ -498,6 +555,7 @@ class AssetController extends Controller
         $newFiles = array_merge($mainPhoto ? [$mainPhoto] : [], $additionalPhotos);
 
         // §3.4: alta + fotos + movimiento de alta, todo o nada
+        $db = Database::getConnection();
         $db->beginTransaction();
         try {
             $assetId = $this->assetModel->create($assetData);
@@ -507,7 +565,6 @@ class AssetController extends Controller
             if ($additionalPhotos) {
                 $this->assetModel->savePhotos($assetId, $additionalPhotos);
             }
-            // Movimiento de Alta en la misma transacción (Fase 5: con origen y estado inicial del bien)
             $movementModel = new Movement();
             $movementModel->record([
                 'movement_type' => 'Alta', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $assetId,
@@ -521,22 +578,25 @@ class AssetController extends Controller
         } catch (\Throwable $e) {
             $db->rollBack();
             $this->deleteUploadedFiles($newFiles);
+            if ($e instanceof \PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
+                // Otra sesión registró el mismo código entre la validación y el INSERT (índice único)
+                $this->response->error('El código patrimonial ingresado ya está registrado.', 422);
+                return;
+            }
             error_log('AssetController::ajaxSave: ' . $e->getMessage());
-            $this->response->error("Ocurrió un error al registrar el bien patrimonial.");
+            $this->response->error("Ocurrió un error al registrar el bien patrimonial.", 500);
             return;
         }
 
-        // Fase 3: el QR se genera DESPUÉS de confirmar el alta y con el servicio común. Antes se descargaba dentro
-        // de la transacción (hasta 6 s de red con la transacción abierta) y, si ésta fallaba, el PNG quedaba huérfano.
-        // Si la API externa no responde, QrService::ensureQr lo genera al abrir el detalle, la ficha o la etiqueta.
+        // Fase 3: el QR se genera DESPUÉS de confirmar el alta. Fase 8: localmente, con el código patrimonial como contenido.
         try {
-            $qrAsset = ['id' => $assetId, 'custom_code' => $assetData['custom_code'], 'qr_code' => ''];
+            $qrAsset = ['id' => $assetId, 'custom_code' => $code, 'qr_code' => ''];
             QrService::ensureQr($qrAsset);
         } catch (\Throwable $e) {
             error_log('AssetController::ajaxSave (QR): ' . $e->getMessage());
         }
 
-        $this->response->success("Bien patrimonial registrado exitosamente.");
+        $this->response->success("Bien patrimonial registrado exitosamente.", ['id' => $assetId]);
     }
 
     /** Borra archivos recién subidos (rutas públicas /…/assets/uploads/…) cuando la transacción no se confirmó */
@@ -551,7 +611,9 @@ class AssetController extends Controller
     }
 
     /**
-     * API AJAX: Actualizar bien patrimonial existente
+     * API AJAX: EDICIÓN de un bien. Fase 8: el código patrimonial no se modifica (identifica al bien en AVALON, en el QR y
+     * en el inventario; su corrección queda como trámite administrativo pendiente de definir) y un bien DADO DE BAJA no se
+     * edita (sólo histórico). Un bien ARCHIVADO sí puede editarse.
      */
     public function ajaxUpdate(array $params)
     {
@@ -559,34 +621,21 @@ class AssetController extends Controller
 
         $id = (int)$params['id'];
         $asset = $this->assetModel->find($id);   // fila real de assets (sin columnas de relaciones)
-
         if (!$asset) {
             $this->response->error("El bien patrimonial solicitado no existe.", 404);
             return;
         }
-
-        if (!$this->canAccess($asset)) {
-            $this->response->error("No cuenta con permisos para modificar este bien patrimonial.", 403);
+        if ($asset['operational_status'] === Asset::STATUS_DISCHARGED) {
+            $this->response->error("El bien {$asset['custom_code']} está DADO DE BAJA: sólo puede consultarse.", 422);
+            return;
+        }
+        $sentCode = $this->request->input('custom_code');
+        if ($sentCode !== null && trim((string)$sentCode) !== (string)$asset['custom_code']) {
+            $this->response->error('El código patrimonial no puede modificarse.', 422);
             return;
         }
 
         $assetData = $this->collectAssetData($asset);
-
-        if ($assetData['custom_code'] === '' || $assetData['subgroup_id'] <= 0 || $assetData['type'] === '' || $assetData['entry_date'] === ''
-            || $assetData['responsible_id'] <= 0 || $assetData['office_id'] <= 0 || $assetData['location_id'] <= 0 || $assetData['funding_source_id'] <= 0) {
-            $this->response->error('Por favor, complete todos los campos obligatorios.');
-            return;
-        }
-
-        // Validar que el código patrimonial no pertenezca a otro bien (activo o dado de baja)
-        $db = \App\Core\Database::getConnection();
-        $conflict = $this->assetModel->uniqueConflict(['custom_code' => $assetData['custom_code']], $id);
-        if ($conflict !== null) {
-            $this->response->error($conflict === 'deleted'
-                ? 'El código patrimonial ingresado ya existió en un bien dado de baja; no puede reutilizarse.'
-                : 'El código patrimonial ingresado ya está registrado en otro bien.');
-            return;
-        }
 
         // Fase 5: motivo / documento del movimiento (opcionales) y ficha de concurrencia (updated_at visto por el usuario)
         [$reason, $document, $err] = $this->movementInputs();
@@ -597,12 +646,6 @@ class AssetController extends Controller
         $expectedUpdatedAt = $this->request->input('expected_updated_at');
         $expectedUpdatedAt = ($expectedUpdatedAt === null || $expectedUpdatedAt === '') ? null : (string)$expectedUpdatedAt;
 
-        $assetData['main_photo'] = $asset['main_photo'];
-        $responsibleId = $assetData['responsible_id'];
-        $officeId = $assetData['office_id'];
-        $locationId = $assetData['location_id'];
-
-        // §3.5: validación de servidor antes de tocar disco o BD
         if (($invalid = $this->validateAssetInput($assetData, $asset)) !== null) {
             $this->response->error($invalid, 422);
             return;
@@ -620,20 +663,23 @@ class AssetController extends Controller
         }
         $newFiles = array_merge($mainPhoto ? [$mainPhoto] : [], $additionalPhotos);
 
-        // §3.4: movimientos + actualización + fotos, todo o nada (antes el movimiento quedaba aunque fallara el UPDATE)
+        // §3.4: movimientos + actualización + fotos, todo o nada
+        $db = Database::getConnection();
         $db->beginTransaction();
         $conflict = false;
         try {
             // Fase 5: fila bloqueada; los movimientos se calculan sobre el estado REAL del bien en este instante
             $locked = $this->assetModel->findForUpdate($id);
             if (!$locked) {
-                throw new \DomainException('El bien patrimonial solicitado no existe o fue dado de baja.');
+                throw new \DomainException('El bien patrimonial solicitado no existe.', 404);
             }
-            // Fase 5: concurrencia. La pantalla envía el updated_at del bien que mostró al usuario; si otro usuario lo
-            // modificó entretanto (p.ej. cambió el custodio), se responde 409 en vez de devolverlo a su valor anterior.
+            if ($locked['operational_status'] === Asset::STATUS_DISCHARGED) {
+                throw new \DomainException("El bien {$locked['custom_code']} fue dado de baja: sólo puede consultarse.", 422);
+            }
+            // Fase 5: concurrencia (409 si otro usuario lo modificó mientras se editaba)
             if ($expectedUpdatedAt !== null && $expectedUpdatedAt !== (string)$locked['updated_at']) {
                 $conflict = true;
-                throw new \DomainException('conflicto');
+                throw new \DomainException('conflicto', 409);
             }
             $movementModel = new Movement();
             $before = $movementModel->snapshot($locked);
@@ -641,18 +687,18 @@ class AssetController extends Controller
             $common = ['source' => Movement::SOURCE_ADMIN, 'asset_id' => $id, 'reason' => $reason, 'document_reference' => $document,
                        'created_by' => (int)Session::get('user_id'), 'snapshot_before' => $before, 'snapshot_after' => $after];
 
-            if ((int)$locked['responsible_id'] !== $responsibleId) {
+            if ((int)$locked['responsible_id'] !== $assetData['responsible_id']) {
                 $movementModel->record($common + [
                     'movement_type' => 'Cambio Responsable',
-                    'origin_responsible_id' => $locked['responsible_id'], 'target_responsible_id' => $responsibleId,
+                    'origin_responsible_id' => $locked['responsible_id'], 'target_responsible_id' => $assetData['responsible_id'],
                     'observations' => 'Reasignación de custodia de bienes patrimoniales',
                 ]);
             }
-            if ((int)$locked['office_id'] !== $officeId || (int)$locked['location_id'] !== $locationId) {
+            if ((int)$locked['office_id'] !== $assetData['office_id'] || (int)$locked['location_id'] !== $assetData['location_id']) {
                 $movementModel->record($common + [
                     'movement_type' => 'Cambio Ubicacion',
-                    'origin_office_id' => $locked['office_id'], 'target_office_id' => $officeId,
-                    'origin_location_id' => $locked['location_id'], 'target_location_id' => $locationId,
+                    'origin_office_id' => $locked['office_id'], 'target_office_id' => $assetData['office_id'],
+                    'origin_location_id' => $locked['location_id'], 'target_location_id' => $assetData['location_id'],
                     'observations' => 'Traslado físico del bien patrimonial',
                 ]);
             }
@@ -671,12 +717,7 @@ class AssetController extends Controller
                 $this->response->error('Otro usuario modificó este bien mientras usted lo editaba. Vuelva a abrir la edición para ver los datos vigentes; no se guardó ningún cambio.', 409);
                 return;
             }
-            if ($e instanceof \DomainException) {
-                $this->response->error($e->getMessage(), 404);
-                return;
-            }
-            error_log('AssetController::ajaxUpdate: ' . $e->getMessage());
-            $this->response->error("Ocurrió un error al actualizar el bien patrimonial.");
+            $this->failOperation($e, 'ajaxUpdate');
             return;
         }
 
@@ -684,73 +725,39 @@ class AssetController extends Controller
     }
 
     /**
-     * §3.5 / Fase 2 · Validación de servidor de un bien (alta y edición). Devuelve el primer error o null.
-     * $current: fila actual en edición. Las reglas nuevas que podrían chocar con datos ya existentes
-     * (referencias inactivas, coherencia de fechas, códigos de catálogo) sólo se aplican a los valores que cambian.
+     * Validación de servidor de los datos operativos (alta y edición). Devuelve el primer error o null.
+     * $current: fila actual en edición; las reglas que podrían chocar con datos heredados (referencias hoy inactivas,
+     * fechas 0000-00-00) sólo se aplican a los valores que cambian.
      */
     private function validateAssetInput(array $data, ?array $current = null): ?string
     {
         $changed = fn(string $f) => $current === null || (string)($current[$f] ?? '') !== (string)($data[$f] ?? '');
-        // Fase 3: una fecha que no cambia se conserva tal cual (incluye 0000-00-00 heredadas, pendientes de saneamiento)
-        $date = fn(string $f, string $label, bool $required = false) => $changed($f) ? Validator::date($data[$f] ?? null, $label, $required, true) : null;
 
+        if ($data['type'] === '') {
+            return 'El nombre del bien es obligatorio.';
+        }
+        // Categoría: obligatoria en el alta. En edición, un bien heredado puede seguir SIN CATEGORÍA, pero una categoría
+        // asignada no se puede quitar.
+        if ($data['category_id'] === null && ($current === null || $current['category_id'] !== null)) {
+            return 'Seleccione la categoría del bien.';
+        }
         $err = Validator::first(
             Validator::maxLengths('assets', $data),
-            Validator::inList($data['asset_status'], Asset::CONDITIONS, 'estado de conservación'),
-            $date('entry_date', 'ingreso', true),
-            $date('acquisition_date', 'adquisición'),
-            $date('delivery_date', 'entrega'),
-            $date('last_depreciation_date', 'última depreciación'),
-            $date('discharge_date', 'baja')
+            Validator::inList($data['asset_status'], Asset::CONDITIONS, 'condición'),
+            $changed('entry_date') ? Validator::date($data['entry_date'], 'ingreso', true, true) : null
         );
         if ($err !== null) {
             return $err;
         }
 
-        // Coherencia entre fechas relacionadas (0 casos contrarios en los datos existentes al 06/10/2026)
-        $acq = $data['acquisition_date'] ?? null;
-        $del = $data['delivery_date'] ?? null;
-        $dis = $data['discharge_date'] ?? null;
-        $real = fn($d) => $d && $d !== '0000-00-00';
-        if ($real($acq) && $real($del) && $del < $acq && ($changed('acquisition_date') || $changed('delivery_date'))) {
-            return 'La fecha de entrega no puede ser anterior a la de adquisición.';
-        }
-        if ($real($dis) && $dis < $data['entry_date'] && ($changed('discharge_date') || $changed('entry_date'))) {
-            return 'La fecha de baja no puede ser anterior a la de ingreso.';
-        }
-
-        // Fase 3: vida útil entera (antes "abc" se convertía en 0 sin aviso); vacía = sin dato
-        $life = $data['useful_life'] ?? null;
-        if ($life !== null && $life !== '' && (!preg_match('/^\d{1,3}$/', (string)$life) || (int)$life > 100)) {
-            return 'La vida útil debe ser un número entero entre 0 y 100 años.';
-        }
-        // DECIMAL(15,2): máximo 2 decimales. El valor neto puede ser negativo (existe en el padrón); los demás no.
-        foreach (['historical_cost', 'improvements', 'book_value', 'residual_value', 'accumulated_depreciation_prior', 'current_depreciation', 'net_value'] as $f) {
-            if (($e = Validator::money($data[$f] ?? null, $f, $f === 'net_value')) !== null) {
-                return $e;
-            }
-        }
-        if (($e = Validator::percentage($data['depreciation_percentage'] ?? null, 'porcentaje de depreciación')) !== null) {
-            return $e;
-        }
-
         // Referencias: deben existir, no estar dadas de baja y estar activas (salvo que sean las que el bien ya tiene)
-        $refs = ['subgroup_id' => ['subgroups', 'subgrupo'], 'responsible_id' => ['responsibles', 'responsable'],
-                 'office_id' => ['offices', 'oficina'], 'location_id' => ['locations', 'local'],
-                 'funding_source_id' => ['funding_sources', 'fuente de financiamiento']];
+        $refs = ['category_id' => ['asset_categories', 'categoría'], 'responsible_id' => ['responsibles', 'responsable'],
+                 'office_id' => ['offices', 'oficina'], 'location_id' => ['locations', 'ubicación']];
         foreach ($refs as $f => [$table, $label]) {
-            if (($e = Validator::reference($table, $data[$f], $label, true, $current[$f] ?? null)) !== null) {
-                return $e;
+            if ($f === 'category_id' && $data[$f] === null) {
+                continue;
             }
-        }
-
-        // Fase 3: códigos de catálogo guardados como texto. Se validan sólo si cambian: los valores históricos que hoy
-        // no están en el catálogo (p.ej. clase SUNASS "0", hallazgo de la Fase 2) no bloquean la edición del bien.
-        $codes = ['cost_center_code' => ['cost_centers', 'centro de costo'], 'asset_account' => ['accounting_accounts', 'cuenta del activo'],
-                  'depreciation_account_39' => ['accounting_accounts', 'cuenta 39'], 'depreciation_account_68' => ['accounting_accounts', 'cuenta 68'],
-                  'sunass_class' => ['sunass_classes', 'clase SUNASS'], 'discharge_reason' => ['discharge_reasons', 'causal de baja']];
-        foreach ($codes as $f => [$table, $label]) {
-            if ($changed($f) && ($e = Validator::code($table, $data[$f] ?? null, $label)) !== null) {
+            if (($e = Validator::reference($table, $data[$f], $label, true, $current[$f] ?? null)) !== null) {
                 return $e;
             }
         }
@@ -759,8 +766,8 @@ class AssetController extends Controller
 
     /**
      * Fase 3 · Fotos del formulario (main_photo y photos[]). Si se envió un archivo y no es una imagen válida
-     * (contenido real, tipo, tamaño, error de subida) se devuelve el error para responder 422; antes el bien se
-     * guardaba sin la foto y sin aviso. Ante un error se borran las fotos de esta petición que ya se guardaron.
+     * (contenido real, tipo, tamaño, error de subida) se devuelve el error para responder 422. Ante un error se borran
+     * las fotos de esta petición que ya se guardaron.
      *
      * @return array{0: ?string, 1: string[], 2: ?string} [foto principal, fotos adicionales, error]
      */
@@ -823,24 +830,18 @@ class AssetController extends Controller
 
     /**
      * API AJAX · Fase 5: historial de movimientos de un bien (sólo lectura), del más reciente al más antiguo.
-     * Filtros: type, source, from, to (AAAA-MM-DD), user_id. Paginado (page, per_page ≤ 100).
-     * Permiso ASSET_VIEW y el mismo aislamiento que el detalle del bien. Incluye los bienes dados de baja:
-     * su historial también debe poder consultarse.
+     * Filtros: type, source, from, to (AAAA-MM-DD), user_id. Paginado (page, per_page ≤ 100). Incluye los dados de baja.
      */
     public function ajaxHistory(array $params)
     {
         $this->authorize('ASSET_VIEW');
         $id = (int)($params['id'] ?? 0);
 
-        $stmt = \App\Core\Database::getConnection()->prepare('SELECT `id`, `custom_code`, `created_by`, `deleted_at` FROM `assets` WHERE `id` = :id');
+        $stmt = Database::getConnection()->prepare('SELECT `id`, `custom_code`, `operational_status` FROM `assets` WHERE `id` = :id');
         $stmt->execute(['id' => $id]);
         $asset = $stmt->fetch(\PDO::FETCH_ASSOC);
         if (!$asset) {
             $this->response->error('El bien patrimonial solicitado no existe.', 404);
-            return;
-        }
-        if (!$this->canAccess($asset)) {
-            $this->response->error('No cuenta con permisos para acceder a este bien patrimonial.', 403);
             return;
         }
 
@@ -861,42 +862,12 @@ class AssetController extends Controller
 
         $result = (new Movement())->getByAsset($id, $filters, $perPage, ($page - 1) * $perPage);
         $this->response->success('Historial obtenido', [
-            'asset'    => ['id' => (int)$asset['id'], 'custom_code' => $asset['custom_code'], 'dado_de_baja' => $asset['deleted_at'] !== null],
+            'asset'    => ['id' => (int)$asset['id'], 'custom_code' => $asset['custom_code'], 'operational_status' => $asset['operational_status'],
+                           'dado_de_baja' => $asset['operational_status'] === Asset::STATUS_DISCHARGED],
             'total'    => $result['total'],
             'page'     => $page,
             'per_page' => $perPage,
             'rows'     => $result['rows'],
         ]);
-    }
-
-    /**
-     * Fase 3 · Aislamiento de registros: el rol 1 accede a todo; los demás, sólo a los bienes que registraron.
-     * Comparación entera (el id de rol puede llegar como texto según el origen de la sesión).
-     */
-    private function canAccess(array $asset): bool
-    {
-        return (int)Session::get('user_role_id') === 1 || (int)($asset['created_by'] ?? 0) === (int)Session::get('user_id');
-    }
-
-    /** null para el rol 1 (ve todo); el id del usuario para los demás */
-    private function scopeUserId(): ?int
-    {
-        return (int)Session::get('user_role_id') === 1 ? null : (int)Session::get('user_id');
-    }
-
-    /**
-     * Convertir cadenas de UTF-8 a ISO-8859-1 para compatibilidad con FPDF
-     */
-    private function cleanString(?string $str): string
-    {
-        if ($str === null || $str === '') {
-            return '';
-        }
-        if (function_exists('mb_convert_encoding')) {
-            return mb_convert_encoding($str, 'ISO-8859-1', 'UTF-8');
-        } elseif (function_exists('iconv')) {
-            return @iconv('UTF-8', 'ISO-8859-1//TRANSLIT//IGNORE', $str) ?: '';
-        }
-        return utf8_decode($str);
     }
 }

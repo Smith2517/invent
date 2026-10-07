@@ -42,6 +42,22 @@ CREATE TABLE `accounting_accounts` (
   KEY `idx_acc_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `archive_reasons`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `archive_reasons` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `code` varchar(20) NOT NULL,
+  `name` varchar(150) NOT NULL,
+  `status` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_archive_reasons_code` (`code`),
+  KEY `idx_archive_reasons_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Fase 8: motivos de archivamiento (los define el área usuaria desde el catálogo)';
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `asset_accounts`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -68,6 +84,23 @@ CREATE TABLE `asset_accounts` (
   KEY `idx_asset_account_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `asset_categories`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `asset_categories` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `code` varchar(20) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
+  `status` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_asset_categories_code` (`code`),
+  KEY `idx_asset_categories_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Fase 8: categorías operativas de INVENT (no son grupos/subgrupos de AVALON)';
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `asset_photos`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -89,13 +122,15 @@ CREATE TABLE `assets` (
   `custom_code` varchar(50) NOT NULL,
   `previous_code` varchar(100) DEFAULT NULL,
   `correlative` varchar(20) DEFAULT NULL,
-  `subgroup_id` int(10) unsigned NOT NULL,
+  `subgroup_id` int(10) unsigned DEFAULT NULL,
   `type` varchar(255) NOT NULL,
+  `category_id` int(10) unsigned DEFAULT NULL,
   `entry_date` date NOT NULL,
   `acquisition_date` date DEFAULT NULL,
   `delivery_date` date DEFAULT NULL,
   `useful_life` int(10) unsigned DEFAULT 0,
   `asset_status` enum('Bueno','Regular','Malo','Chatarra') NOT NULL DEFAULT 'Bueno',
+  `operational_status` varchar(20) NOT NULL DEFAULT 'ACTIVO',
   `serial_number` varchar(100) DEFAULT NULL,
   `brand` varchar(100) DEFAULT NULL,
   `model` varchar(100) DEFAULT NULL,
@@ -133,11 +168,17 @@ CREATE TABLE `assets` (
   `discharge_reason` varchar(255) DEFAULT NULL,
   `discharge_document` varchar(100) DEFAULT NULL,
   `discharge_observations` text DEFAULT NULL,
+  `discharged_at` datetime DEFAULT NULL,
+  `discharged_by` int(10) unsigned DEFAULT NULL,
+  `archived_at` datetime DEFAULT NULL,
+  `archived_by` int(10) unsigned DEFAULT NULL,
+  `archive_reason_id` int(10) unsigned DEFAULT NULL,
+  `archive_observations` text DEFAULT NULL,
   `is_insured` tinyint(1) DEFAULT 0,
   `is_revalued` tinyint(1) DEFAULT 0,
   `is_in_progress` tinyint(1) DEFAULT 0,
   `is_excluded_abc` tinyint(1) DEFAULT 0,
-  `funding_source_id` int(10) unsigned NOT NULL,
+  `funding_source_id` int(10) unsigned DEFAULT NULL,
   `observations` text DEFAULT NULL,
   `qr_code` varchar(255) DEFAULT NULL,
   `main_photo` varchar(255) DEFAULT NULL,
@@ -157,12 +198,22 @@ CREATE TABLE `assets` (
   KEY `idx_asset_status` (`status`),
   KEY `idx_asset_deleted` (`deleted_at`),
   KEY `idx_created_by` (`created_by`),
+  KEY `idx_assets_operational_status` (`operational_status`),
+  KEY `idx_assets_category` (`category_id`),
+  KEY `idx_assets_discharged_by` (`discharged_by`),
+  KEY `idx_assets_archived_by` (`archived_by`),
+  KEY `idx_assets_archive_reason` (`archive_reason_id`),
   CONSTRAINT `assets_ibfk_1` FOREIGN KEY (`subgroup_id`) REFERENCES `subgroups` (`id`),
   CONSTRAINT `assets_ibfk_2` FOREIGN KEY (`responsible_id`) REFERENCES `responsibles` (`id`),
   CONSTRAINT `assets_ibfk_3` FOREIGN KEY (`office_id`) REFERENCES `offices` (`id`),
   CONSTRAINT `assets_ibfk_4` FOREIGN KEY (`location_id`) REFERENCES `locations` (`id`),
   CONSTRAINT `assets_ibfk_5` FOREIGN KEY (`funding_source_id`) REFERENCES `funding_sources` (`id`),
-  CONSTRAINT `fk_assets_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
+  CONSTRAINT `fk_assets_archive_reason` FOREIGN KEY (`archive_reason_id`) REFERENCES `archive_reasons` (`id`),
+  CONSTRAINT `fk_assets_archived_by` FOREIGN KEY (`archived_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_assets_category` FOREIGN KEY (`category_id`) REFERENCES `asset_categories` (`id`),
+  CONSTRAINT `fk_assets_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_assets_discharged_by` FOREIGN KEY (`discharged_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `chk_assets_operational_status` CHECK (`operational_status` in ('ACTIVO','ARCHIVADO','DADO_DE_BAJA'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `audit_logs`;
@@ -368,7 +419,9 @@ CREATE TABLE `locations` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `code` varchar(50) NOT NULL,
   `name` varchar(150) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
   `address` varchar(255) DEFAULT NULL,
+  `office_id` int(10) unsigned DEFAULT NULL,
   `status` tinyint(1) DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -376,7 +429,9 @@ CREATE TABLE `locations` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `code` (`code`),
   KEY `idx_location_status` (`status`),
-  KEY `idx_location_deleted` (`deleted_at`)
+  KEY `idx_location_deleted` (`deleted_at`),
+  KEY `idx_locations_office` (`office_id`),
+  CONSTRAINT `fk_locations_office` FOREIGN KEY (`office_id`) REFERENCES `offices` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `movements`;
@@ -384,7 +439,7 @@ DROP TABLE IF EXISTS `movements`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `movements` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `movement_type` enum('Alta','Baja','Transferencia','Cambio Responsable','Cambio Ubicacion','Reasignacion') NOT NULL,
+  `movement_type` enum('Alta','Baja','Transferencia','Cambio Responsable','Cambio Ubicacion','Reasignacion','Archivamiento','Reactivacion') NOT NULL,
   `source` enum('ADMINISTRATIVO','INVENTARIO') DEFAULT NULL,
   `campaign_id` int(11) DEFAULT NULL,
   `asset_id` int(10) unsigned NOT NULL,

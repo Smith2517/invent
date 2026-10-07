@@ -161,7 +161,7 @@ class OfficeController extends Controller
         $db = \App\Core\Database::getConnection();
 
         // 1. Validar que no tenga bienes patrimoniales asignados activos
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `office_id` = :id AND `deleted_at` IS NULL");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `office_id` = :id AND `operational_status` IN ('ACTIVO', 'ARCHIVADO')");
         $stmt->execute(['id' => $id]);
         if ($stmt->fetchColumn() > 0) {
             $this->response->error("No se puede eliminar la oficina porque tiene bienes patrimoniales asociados activos.");
