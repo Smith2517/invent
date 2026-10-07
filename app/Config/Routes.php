@@ -28,6 +28,12 @@ $router->get('/', 'DashboardController@index', ['DASHBOARD_VIEW'], $auth);
 // -----------------------------------------------------
 $router->get('/reports', 'ReportController@index', ['REPORT_VIEW'], $auth);
 $router->post('/api/reports/buscar', 'ReportController@ajaxSearch', ['REPORT_VIEW'], $auth);
+// Fase 6: consultas de inventario por campaña, movimientos y bajas; exportación CSV/PDF con los mismos filtros
+$router->post('/api/reports/inventario', 'ReportController@ajaxInventory', ['REPORT_VIEW', 'INVENTORY_VIEW'], $auth);
+$router->post('/api/reports/movimientos', 'ReportController@ajaxMovements', ['REPORT_VIEW', 'ASSET_VIEW'], $auth);
+$router->post('/api/reports/bajas', 'ReportController@ajaxDischarges', ['REPORT_VIEW', 'ASSET_VIEW'], $auth);
+$router->get('/reports/csv/{tipo}', 'ReportController@exportCsv', ['REPORT_VIEW', 'REPORT_EXCEL'], $auth);
+$router->get('/reports/pdf/{tipo}', 'ReportController@exportPdf', ['REPORT_VIEW', 'REPORT_PDF'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Bienes Patrimoniales (Cambiado de /assets a /bienes para evitar conflicto de carpeta física)

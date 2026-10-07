@@ -14,6 +14,7 @@ use App\Models\Location;
 use App\Models\FundingSource;
 use App\Services\QrService;
 use App\Services\ImageUploadService;
+use App\Services\CsvExport;
 
 class AssetController extends Controller
 {
@@ -320,115 +321,15 @@ class AssetController extends Controller
         $userId = $this->scopeUserId();
         $assets = $this->assetModel->allWithRelations($userId);
 
-        $fileName = 'inventario_bienes_' . date('Ymd_His') . '.csv';
-
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="' . $fileName . '"');
-
-        $output = fopen('php://output', 'w');
-
-        // Escribir el BOM UTF-8 para compatibilidad directa con Microsoft Excel
-        fputs($output, "\xEF\xBB\xBF");
-
-        // Cabeceras de las columnas
-        fputcsv($output, [
-            'Código Patrimonial', 'Código Anterior', 'Correlativo', 'Tipo de Activo', 
-            'Grupo', 'Subgrupo', 'Marca', 'Modelo', 'Número de Serie', 
-            'Estado de Conservación', 'Responsable Custodio', 'Área / Oficina', 
-            'Localidad / Sede', 'Fuente de Financiamiento', 'Fecha de Ingreso',
-            'Centro Costo Código', 'Centro Costo Desc', 'Cuenta Activo', 'Cuenta Desc',
-            'Clase Contable', 'Costo Histórico', 'Mejoras/Ajustes', 'Valor Libros', 'Valor Residual',
-            'Cta Dep. 39', 'Cta Dep. 68', '% Depreciación', 'Dep. Acumulada Previa', 'Última Fecha Dep.',
-            'Dep. Ejercicio', 'Valor Neto', 'C.C. Depreciación', 'Clase SUNASS', 'Desc. SUNASS',
-            'Tipo Servicio', 'Modalidad Origen', 'Tipo Regulatorio', 'SNT', 'Tipo Ingreso',
-            'Doc Ingreso', 'Nro Doc Ingreso', 'Fecha Baja', 'Motivo Baja', 'Doc Baja', 'Asegurado',
-            'Revaluado', 'En Curso', 'Excluido ABC',
-            // Fase 3: columnas agregadas AL FINAL (no se altera la posición de las anteriores)
-            'Fecha Adquisición', 'Fecha Entrega', 'Vida Útil (años)', 'Obs. Baja'
-        ], ';');
-
-        // Filas de datos
+        // Fase 6: columnas, BOM, fechas y neutralización de fórmulas en App\Services\CsvExport (compartido con Reportes).
+        // El archivo es idéntico al anterior: mismas 52 columnas en el mismo orden.
+        $output = CsvExport::open('inventario_bienes_' . date('Ymd_His') . '.csv');
+        CsvExport::row($output, CsvExport::ASSET_HEADER);
         foreach ($assets as $asset) {
-            fputcsv($output, array_map([$this, 'csvSafe'], [
-                $asset['custom_code'],
-                $asset['previous_code'] ?? '',
-                $asset['correlative'] ?? '',
-                $asset['type'],
-                $asset['group_name'] ?? '',
-                $asset['subgroup_name'] ?? '',
-                $asset['brand'] ?? 'S/M',
-                $asset['model'] ?? 'S/M',
-                $asset['serial_number'] ?? 'S/N',
-                $asset['asset_status'],
-                $asset['responsible_name'],
-                $asset['office_name'],
-                $asset['location_name'],
-                $asset['funding_name'],
-                $this->csvDate($asset['entry_date'] ?? null),
-                $asset['cost_center_code'] ?? '',
-                $asset['cost_center_desc'] ?? '',
-                $asset['asset_account'] ?? '',
-                $asset['asset_account_desc'] ?? '',
-                $asset['accounting_class'] ?? '',
-                $asset['historical_cost'] ?? '0.00',
-                $asset['improvements'] ?? '0.00',
-                $asset['book_value'] ?? '0.00',
-                $asset['residual_value'] ?? '0.00',
-                $asset['depreciation_account_39'] ?? '',
-                $asset['depreciation_account_68'] ?? '',
-                $asset['depreciation_percentage'] ?? '0.00',
-                $asset['accumulated_depreciation_prior'] ?? '0.00',
-                $this->csvDate($asset['last_depreciation_date'] ?? null),
-                $asset['current_depreciation'] ?? '0.00',
-                $asset['net_value'] ?? '0.00',
-                $asset['depreciation_cost_center'] ?? '',
-                $asset['sunass_class'] ?? '',
-                $asset['sunass_class_desc'] ?? '',
-                $asset['service_type'] ?? '',
-                $asset['origin_modality'] ?? '',
-                $asset['regulatory_type'] ?? '',
-                $asset['snt_type_code'] ?? '',
-                $asset['entry_type'] ?? '',
-                $asset['entry_document'] ?? '',
-                $asset['entry_document_number'] ?? '',
-                $this->csvDate($asset['discharge_date'] ?? null),
-                $asset['discharge_reason'] ?? '',
-                $asset['discharge_document'] ?? '',
-                $asset['is_insured'] ? 'Sí' : 'No',
-                $asset['is_revalued'] ? 'Sí' : 'No',
-                $asset['is_in_progress'] ? 'Sí' : 'No',
-                $asset['is_excluded_abc'] ? 'Sí' : 'No',
-                $this->csvDate($asset['acquisition_date'] ?? null),
-                $this->csvDate($asset['delivery_date'] ?? null),
-                $asset['useful_life'] ?? '',
-                $asset['discharge_observations'] ?? ''
-            ]), ';');
+            CsvExport::row($output, CsvExport::assetRow($asset));
         }
-
         fclose($output);
         exit;
-    }
-
-    /** Fase 3 · Fecha d/m/Y para el CSV; vacía, 0000-00-00 o no válida → '' (antes salía 30/11/-0001) */
-    private function csvDate(?string $date): string
-    {
-        if ($date === null || $date === '' || strncmp($date, '0000-00-00', 10) === 0) {
-            return '';
-        }
-        $d = \DateTime::createFromFormat('!Y-m-d', substr($date, 0, 10));
-        return ($d && $d->format('Y-m-d') === substr($date, 0, 10)) ? $d->format('d/m/Y') : '';   // 2026-02-30 no se desborda a marzo
-    }
-
-    /**
-     * §4.16: neutralizar fórmulas en celdas CSV (=, +, -, @, tabulador, retorno) anteponiendo un apóstrofo.
-     * Los valores numéricos (p.ej. importes negativos) se dejan intactos para que Excel los trate como números.
-     */
-    private function csvSafe($value)
-    {
-        if (!is_string($value) || $value === '' || is_numeric($value)) {
-            return $value;
-        }
-        return in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'" . $value : $value;
     }
 
     /**
