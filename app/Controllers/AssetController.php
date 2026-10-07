@@ -6,6 +6,7 @@ use App\Core\Controller;
 use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Asset;
+use App\Models\Movement;
 use App\Models\Group;
 use App\Models\Responsible;
 use App\Models\Office;
@@ -200,23 +201,37 @@ class AssetController extends Controller
             return;
         }
 
+        // Fase 5: motivo y documento de sustento opcionales (su obligatoriedad es una regla de negocio no definida)
+        [$reason, $document, $err] = $this->movementInputs();
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
+
         // Fase 2: eliminación lógica + movimiento de Baja como una sola unidad (antes, si fallaba el movimiento,
         // el bien quedaba eliminado sin rastro de la baja)
         $db = \App\Core\Database::getConnection();
         $db->beginTransaction();
         try {
+            // Fase 5: fila bloqueada; si otra sesión la dio de baja entretanto, no hay doble baja
+            $locked = $this->assetModel->findForUpdate($id);
+            if (!$locked) {
+                $db->rollBack();
+                $this->response->error("El bien solicitado no existe o ya fue dado de baja.", 404);
+                return;
+            }
+            $movementModel = new Movement();
+            $before = $movementModel->snapshot($locked);
             if (!$this->assetModel->delete($id)) {
                 throw new \RuntimeException('delete() devolvió false');
             }
-            $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `origin_office_id`, `origin_location_id`, `movement_date`, `observations`, `created_by`)
-                VALUES ('Baja', :asset_id, :resp_id, :office_id, :loc_id, CURDATE(), 'Baja del sistema por eliminación lógica', :user_id)
-            ")->execute([
-                'asset_id'  => $id,
-                'resp_id'   => $asset['responsible_id'],
-                'office_id' => $asset['office_id'],
-                'loc_id'    => $asset['location_id'],
-                'user_id'   => Session::get('user_id')
+            $movementModel->record([
+                'movement_type' => 'Baja', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $id,
+                'origin_responsible_id' => $locked['responsible_id'], 'origin_office_id' => $locked['office_id'],
+                'origin_location_id' => $locked['location_id'],
+                'observations' => 'Baja del sistema por eliminación lógica', 'reason' => $reason, 'document_reference' => $document,
+                'created_by' => (int)Session::get('user_id'),
+                'snapshot_before' => $before, 'snapshot_after' => ['dado_de_baja' => true] + $before,
             ]);
             $db->commit();
         } catch (\Throwable $e) {
@@ -591,16 +606,15 @@ class AssetController extends Controller
             if ($additionalPhotos) {
                 $this->assetModel->savePhotos($assetId, $additionalPhotos);
             }
-            $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `target_responsible_id`, `target_office_id`, `target_location_id`, `movement_date`, `observations`, `created_by`)
-                VALUES ('Alta', :asset_id, :resp_id, :office_id, :loc_id, :entry_date, 'Registro inicial de alta del bien patrimonial', :user_id)
-            ")->execute([
-                'asset_id'   => $assetId,
-                'resp_id'    => $assetData['responsible_id'],
-                'office_id'  => $assetData['office_id'],
-                'loc_id'     => $assetData['location_id'],
-                'entry_date' => $assetData['entry_date'],
-                'user_id'    => Session::get('user_id')
+            // Movimiento de Alta en la misma transacción (Fase 5: con origen y estado inicial del bien)
+            $movementModel = new Movement();
+            $movementModel->record([
+                'movement_type' => 'Alta', 'source' => Movement::SOURCE_ADMIN, 'asset_id' => $assetId,
+                'target_responsible_id' => $assetData['responsible_id'], 'target_office_id' => $assetData['office_id'],
+                'target_location_id' => $assetData['location_id'], 'movement_date' => $assetData['entry_date'],
+                'observations' => 'Registro inicial de alta del bien patrimonial',
+                'created_by' => (int)Session::get('user_id'),
+                'snapshot_before' => null, 'snapshot_after' => $movementModel->snapshot(['id' => $assetId] + $assetData),
             ]);
             $db->commit();
         } catch (\Throwable $e) {
@@ -673,6 +687,15 @@ class AssetController extends Controller
             return;
         }
 
+        // Fase 5: motivo / documento del movimiento (opcionales) y ficha de concurrencia (updated_at visto por el usuario)
+        [$reason, $document, $err] = $this->movementInputs();
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
+        $expectedUpdatedAt = $this->request->input('expected_updated_at');
+        $expectedUpdatedAt = ($expectedUpdatedAt === null || $expectedUpdatedAt === '') ? null : (string)$expectedUpdatedAt;
+
         $assetData['main_photo'] = $asset['main_photo'];
         $responsibleId = $assetData['responsible_id'];
         $officeId = $assetData['office_id'];
@@ -698,30 +721,38 @@ class AssetController extends Controller
 
         // §3.4: movimientos + actualización + fotos, todo o nada (antes el movimiento quedaba aunque fallara el UPDATE)
         $db->beginTransaction();
+        $conflict = false;
         try {
-            if ($asset['responsible_id'] != $responsibleId) {
-                $db->prepare("
-                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`)
-                    VALUES ('Cambio Responsable', :asset_id, :origin_id, :target_id, CURDATE(), 'Reasignación de custodia de bienes patrimoniales', :user_id)
-                ")->execute([
-                    'asset_id'  => $id,
-                    'origin_id' => $asset['responsible_id'],
-                    'target_id' => $responsibleId,
-                    'user_id'   => Session::get('user_id')
+            // Fase 5: fila bloqueada; los movimientos se calculan sobre el estado REAL del bien en este instante
+            $locked = $this->assetModel->findForUpdate($id);
+            if (!$locked) {
+                throw new \DomainException('El bien patrimonial solicitado no existe o fue dado de baja.');
+            }
+            // Fase 5: concurrencia. La pantalla envía el updated_at del bien que mostró al usuario; si otro usuario lo
+            // modificó entretanto (p.ej. cambió el custodio), se responde 409 en vez de devolverlo a su valor anterior.
+            if ($expectedUpdatedAt !== null && $expectedUpdatedAt !== (string)$locked['updated_at']) {
+                $conflict = true;
+                throw new \DomainException('conflicto');
+            }
+            $movementModel = new Movement();
+            $before = $movementModel->snapshot($locked);
+            $after = $movementModel->snapshot(array_merge($locked, $assetData));
+            $common = ['source' => Movement::SOURCE_ADMIN, 'asset_id' => $id, 'reason' => $reason, 'document_reference' => $document,
+                       'created_by' => (int)Session::get('user_id'), 'snapshot_before' => $before, 'snapshot_after' => $after];
+
+            if ((int)$locked['responsible_id'] !== $responsibleId) {
+                $movementModel->record($common + [
+                    'movement_type' => 'Cambio Responsable',
+                    'origin_responsible_id' => $locked['responsible_id'], 'target_responsible_id' => $responsibleId,
+                    'observations' => 'Reasignación de custodia de bienes patrimoniales',
                 ]);
             }
-
-            if ($asset['office_id'] != $officeId || $asset['location_id'] != $locationId) {
-                $db->prepare("
-                    INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`)
-                    VALUES ('Cambio Ubicacion', :asset_id, :origin_off, :target_off, :origin_loc, :target_loc, CURDATE(), 'Traslado físico del bien patrimonial', :user_id)
-                ")->execute([
-                    'asset_id'   => $id,
-                    'origin_off' => $asset['office_id'],
-                    'target_off' => $officeId,
-                    'origin_loc' => $asset['location_id'],
-                    'target_loc' => $locationId,
-                    'user_id'    => Session::get('user_id')
+            if ((int)$locked['office_id'] !== $officeId || (int)$locked['location_id'] !== $locationId) {
+                $movementModel->record($common + [
+                    'movement_type' => 'Cambio Ubicacion',
+                    'origin_office_id' => $locked['office_id'], 'target_office_id' => $officeId,
+                    'origin_location_id' => $locked['location_id'], 'target_location_id' => $locationId,
+                    'observations' => 'Traslado físico del bien patrimonial',
                 ]);
             }
 
@@ -735,6 +766,14 @@ class AssetController extends Controller
         } catch (\Throwable $e) {
             $db->rollBack();
             $this->deleteUploadedFiles($newFiles);
+            if ($conflict) {
+                $this->response->error('Otro usuario modificó este bien mientras usted lo editaba. Vuelva a abrir la edición para ver los datos vigentes; no se guardó ningún cambio.', 409);
+                return;
+            }
+            if ($e instanceof \DomainException) {
+                $this->response->error($e->getMessage(), 404);
+                return;
+            }
             error_log('AssetController::ajaxUpdate: ' . $e->getMessage());
             $this->response->error("Ocurrió un error al actualizar el bien patrimonial.");
             return;
@@ -862,6 +901,71 @@ class AssetController extends Controller
             }
         }
         return [$main, $extras, null];
+    }
+
+    /**
+     * Fase 5 · Motivo y documento de sustento de un movimiento (opcionales). Devuelve [motivo, documento, error].
+     * Longitudes según el esquema: movements.reason 255, movements.document_reference 150.
+     */
+    private function movementInputs(): array
+    {
+        $reason = trim((string)$this->request->input('movement_reason', ''));
+        $document = trim((string)$this->request->input('movement_document', ''));
+        if (mb_strlen($reason) > 255) {
+            return [null, null, 'El motivo del movimiento admite hasta 255 caracteres.'];
+        }
+        if (mb_strlen($document) > 150) {
+            return [null, null, 'El documento de sustento admite hasta 150 caracteres.'];
+        }
+        return [$reason !== '' ? $reason : null, $document !== '' ? $document : null, null];
+    }
+
+    /**
+     * API AJAX · Fase 5: historial de movimientos de un bien (sólo lectura), del más reciente al más antiguo.
+     * Filtros: type, source, from, to (AAAA-MM-DD), user_id. Paginado (page, per_page ≤ 100).
+     * Permiso ASSET_VIEW y el mismo aislamiento que el detalle del bien. Incluye los bienes dados de baja:
+     * su historial también debe poder consultarse.
+     */
+    public function ajaxHistory(array $params)
+    {
+        $this->authorize('ASSET_VIEW');
+        $id = (int)($params['id'] ?? 0);
+
+        $stmt = \App\Core\Database::getConnection()->prepare('SELECT `id`, `custom_code`, `created_by`, `deleted_at` FROM `assets` WHERE `id` = :id');
+        $stmt->execute(['id' => $id]);
+        $asset = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$asset) {
+            $this->response->error('El bien patrimonial solicitado no existe.', 404);
+            return;
+        }
+        if (!$this->canAccess($asset)) {
+            $this->response->error('No cuenta con permisos para acceder a este bien patrimonial.', 403);
+            return;
+        }
+
+        $q = fn(string $k) => trim((string)($this->request->query($k) ?? $this->request->input($k, '')));
+        $filters = ['type' => $q('type'), 'source' => $q('source'), 'from' => $q('from'), 'to' => $q('to'), 'user_id' => (int)$q('user_id')];
+        $err = Validator::first(
+            $filters['type'] !== '' ? Validator::inList($filters['type'], Movement::TYPES, 'tipo de movimiento') : null,
+            $filters['source'] !== '' ? Validator::inList($filters['source'], [Movement::SOURCE_ADMIN, Movement::SOURCE_INVENTORY], 'origen') : null,
+            Validator::date($filters['from'] !== '' ? $filters['from'] : null, 'inicio del filtro'),
+            Validator::date($filters['to'] !== '' ? $filters['to'] : null, 'fin del filtro')
+        );
+        if ($err !== null) {
+            $this->response->error($err, 422);
+            return;
+        }
+        $perPage = max(1, min(100, (int)($q('per_page') ?: 20)));
+        $page = max(1, (int)($q('page') ?: 1));
+
+        $result = (new Movement())->getByAsset($id, $filters, $perPage, ($page - 1) * $perPage);
+        $this->response->success('Historial obtenido', [
+            'asset'    => ['id' => (int)$asset['id'], 'custom_code' => $asset['custom_code'], 'dado_de_baja' => $asset['deleted_at'] !== null],
+            'total'    => $result['total'],
+            'page'     => $page,
+            'per_page' => $perPage,
+            'rows'     => $result['rows'],
+        ]);
     }
 
     /**

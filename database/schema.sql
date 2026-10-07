@@ -385,6 +385,8 @@ DROP TABLE IF EXISTS `movements`;
 CREATE TABLE `movements` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `movement_type` enum('Alta','Baja','Transferencia','Cambio Responsable','Cambio Ubicacion','Reasignacion') NOT NULL,
+  `source` enum('ADMINISTRATIVO','INVENTARIO') DEFAULT NULL,
+  `campaign_id` int(11) DEFAULT NULL,
   `asset_id` int(10) unsigned NOT NULL,
   `origin_responsible_id` int(10) unsigned DEFAULT NULL,
   `target_responsible_id` int(10) unsigned DEFAULT NULL,
@@ -394,28 +396,73 @@ CREATE TABLE `movements` (
   `target_location_id` int(10) unsigned DEFAULT NULL,
   `movement_date` date NOT NULL,
   `document_reference` varchar(150) DEFAULT NULL,
+  `reason` varchar(255) DEFAULT NULL,
   `observations` text DEFAULT NULL,
   `created_by` int(10) unsigned NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `snapshot_before` longtext DEFAULT NULL CHECK (`snapshot_before` is null or json_valid(`snapshot_before`)),
+  `snapshot_after` longtext DEFAULT NULL CHECK (`snapshot_after` is null or json_valid(`snapshot_after`)),
   PRIMARY KEY (`id`),
   KEY `asset_id` (`asset_id`),
-  KEY `origin_responsible_id` (`origin_responsible_id`),
-  KEY `target_responsible_id` (`target_responsible_id`),
-  KEY `origin_office_id` (`origin_office_id`),
-  KEY `target_office_id` (`target_office_id`),
-  KEY `origin_location_id` (`origin_location_id`),
-  KEY `target_location_id` (`target_location_id`),
   KEY `created_by` (`created_by`),
+  KEY `idx_mov_campaign` (`campaign_id`),
+  KEY `movements_ibfk_2` (`origin_responsible_id`),
+  KEY `movements_ibfk_3` (`target_responsible_id`),
+  KEY `movements_ibfk_4` (`origin_office_id`),
+  KEY `movements_ibfk_5` (`target_office_id`),
+  KEY `movements_ibfk_6` (`origin_location_id`),
+  KEY `movements_ibfk_7` (`target_location_id`),
+  CONSTRAINT `fk_mov_campaign` FOREIGN KEY (`campaign_id`) REFERENCES `inventory_campaigns` (`id`),
   CONSTRAINT `movements_ibfk_1` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`),
-  CONSTRAINT `movements_ibfk_2` FOREIGN KEY (`origin_responsible_id`) REFERENCES `responsibles` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `movements_ibfk_3` FOREIGN KEY (`target_responsible_id`) REFERENCES `responsibles` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `movements_ibfk_4` FOREIGN KEY (`origin_office_id`) REFERENCES `offices` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `movements_ibfk_5` FOREIGN KEY (`target_office_id`) REFERENCES `offices` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `movements_ibfk_6` FOREIGN KEY (`origin_location_id`) REFERENCES `locations` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `movements_ibfk_7` FOREIGN KEY (`target_location_id`) REFERENCES `locations` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movements_ibfk_2` FOREIGN KEY (`origin_responsible_id`) REFERENCES `responsibles` (`id`),
+  CONSTRAINT `movements_ibfk_3` FOREIGN KEY (`target_responsible_id`) REFERENCES `responsibles` (`id`),
+  CONSTRAINT `movements_ibfk_4` FOREIGN KEY (`origin_office_id`) REFERENCES `offices` (`id`),
+  CONSTRAINT `movements_ibfk_5` FOREIGN KEY (`target_office_id`) REFERENCES `offices` (`id`),
+  CONSTRAINT `movements_ibfk_6` FOREIGN KEY (`origin_location_id`) REFERENCES `locations` (`id`),
+  CONSTRAINT `movements_ibfk_7` FOREIGN KEY (`target_location_id`) REFERENCES `locations` (`id`),
   CONSTRAINT `movements_ibfk_8` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_general_ci */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' */ ;
+DELIMITER ;;
+/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_movements_sin_update` BEFORE UPDATE ON `movements` FOR EACH ROW
+BEGIN
+    IF COALESCE(@movimientos_mantenimiento, '') <> 'AUTORIZADO' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El historial de movimientos es de solo insercion: no se puede modificar';
+    END IF;
+END */;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_general_ci */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION' */ ;
+DELIMITER ;;
+/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_movements_sin_delete` BEFORE DELETE ON `movements` FOR EACH ROW
+BEGIN
+    IF COALESCE(@movimientos_mantenimiento, '') <> 'AUTORIZADO' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El historial de movimientos es de solo insercion: no se puede eliminar';
+    END IF;
+END */;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
 DROP TABLE IF EXISTS `offices`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;

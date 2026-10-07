@@ -10,6 +10,8 @@
 $root = dirname(__DIR__);
 require_once "{$root}/database/tools/_guard.php";
 [$pdo] = guard_connect([__FILE__]);   // sólo db_patrimonio_test
+// Fase 5: el historial de movimientos es de sólo inserción (triggers); la limpieza de la copia usa la sesión de mantenimiento
+$pdo->exec("SET @movimientos_mantenimiento = 'AUTORIZADO'");
 $fails = 0;
 function check(string $label, bool $ok, string $detail = ''): void
 {

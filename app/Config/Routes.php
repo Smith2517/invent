@@ -57,6 +57,8 @@ $router->get('/api/inventario/datatable', 'InventoryController@ajaxDatatable', [
 
 // Endpoints AJAX para CRUD en Modales
 $router->get('/api/bienes/detalle/{id}', 'AssetController@ajaxDetail', ['ASSET_VIEW'], $auth);
+// Fase 5: historial de movimientos de un bien (sólo lectura)
+$router->get('/api/bienes/historial/{id}', 'AssetController@ajaxHistory', ['ASSET_VIEW'], $auth);
 $router->post('/api/bienes/guardar', 'AssetController@ajaxSave', ['ASSET_CREATE'], $auth);
 $router->post('/api/bienes/actualizar/{id}', 'AssetController@ajaxUpdate', ['ASSET_EDIT'], $auth);
 $router->post('/api/bienes/datatable', 'AssetController@ajaxDatatable', ['ASSET_VIEW'], $auth);

@@ -653,7 +653,12 @@ class InventoryController extends Controller
                 if ($newPhotoPath) {
                     $updAsset['main_photo'] = $newPhotoPath;
                 }
-                $this->registerFieldMovements($asset, $responsibleId, $officeId, $campaignId, $userId);
+                // Fase 5: el bien se relee bloqueado: los movimientos parten de su estado real en este instante
+                $lockedAsset = $this->assetModel->findForUpdate($assetId);
+                if (!$lockedAsset) {
+                    throw new \DomainException('El bien patrimonial no existe o fue dado de baja.');
+                }
+                $this->registerFieldMovements($lockedAsset, $updAsset, $campaignId, $userId);
                 $this->assetModel->update($assetId, $updAsset);
             }
             $db->commit();
@@ -894,26 +899,30 @@ class InventoryController extends Controller
      * §3.2: un cambio de custodio u oficina constatado en campo deja su movimiento, igual que la edición
      * del bien (AssetController::ajaxUpdate). Se llama dentro de la transacción de ajaxVerify.
      */
-    private function registerFieldMovements(array $asset, int $responsibleId, int $officeId, int $campaignId, int $userId): void
+    private function registerFieldMovements(array $asset, array $updAsset, int $campaignId, int $userId): void
     {
-        $db = Database::getConnection();
-        $note = "Constatado en toma de inventario (campaña {$campaignId})";
+        // Fase 5: movimientos con origen INVENTARIO y la campaña que los originó (antes sólo se sabía por el texto de la
+        // observación), más el estado del bien antes y después. La condición física y la foto no generan movimiento:
+        // quedan en la verificación y en la auditoría.
+        $responsibleId = (int)($updAsset['responsible_id'] ?? 0);
+        $officeId = (int)($updAsset['office_id'] ?? 0);
+        $movementModel = new \App\Models\Movement();
+        $before = $movementModel->snapshot($asset);
+        $after = $movementModel->snapshot(array_merge($asset, $updAsset));
+        $common = ['source' => \App\Models\Movement::SOURCE_INVENTORY, 'campaign_id' => $campaignId, 'asset_id' => (int)$asset['id'],
+                   'observations' => "Constatado en toma de inventario (campaña {$campaignId})", 'created_by' => $userId,
+                   'snapshot_before' => $before, 'snapshot_after' => $after];
         if ($responsibleId > 0 && (int)$asset['responsible_id'] !== $responsibleId) {
-            $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_responsible_id`, `target_responsible_id`, `movement_date`, `observations`, `created_by`)
-                VALUES ('Cambio Responsable', :asset_id, :origin_id, :target_id, CURDATE(), :obs, :user_id)
-            ")->execute([
-                'asset_id' => $asset['id'], 'origin_id' => $asset['responsible_id'], 'target_id' => $responsibleId,
-                'obs' => $note, 'user_id' => $userId,
+            $movementModel->record($common + [
+                'movement_type' => 'Cambio Responsable',
+                'origin_responsible_id' => $asset['responsible_id'], 'target_responsible_id' => $responsibleId,
             ]);
         }
         if ($officeId > 0 && (int)$asset['office_id'] !== $officeId) {
-            $db->prepare("
-                INSERT INTO `movements` (`movement_type`, `asset_id`, `origin_office_id`, `target_office_id`, `origin_location_id`, `target_location_id`, `movement_date`, `observations`, `created_by`)
-                VALUES ('Cambio Ubicacion', :asset_id, :origin_off, :target_off, :loc, :loc2, CURDATE(), :obs, :user_id)
-            ")->execute([
-                'asset_id' => $asset['id'], 'origin_off' => $asset['office_id'], 'target_off' => $officeId,
-                'loc' => $asset['location_id'], 'loc2' => $asset['location_id'], 'obs' => $note, 'user_id' => $userId,
+            $movementModel->record($common + [
+                'movement_type' => 'Cambio Ubicacion',
+                'origin_office_id' => $asset['office_id'], 'target_office_id' => $officeId,
+                'origin_location_id' => $asset['location_id'], 'target_location_id' => $asset['location_id'],
             ]);
         }
     }

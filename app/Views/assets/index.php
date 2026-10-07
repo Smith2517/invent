@@ -812,6 +812,18 @@
                                 <textarea class="form-control rounded-3" id="observations" name="observations" rows="4" placeholder="Ej. Entregado con cargador y maletín..."></textarea>
                             </div>
                         </div>
+                        <!-- Fase 5: datos del movimiento (sólo se registran si la edición cambia custodio, oficina o local) -->
+                        <div class="row" id="movementFieldsRow">
+                            <div class="col-md-8 mb-3">
+                                <label for="movement_reason" class="form-label small fw-semibold text-secondary">Motivo del cambio de custodio / ubicación (opcional)</label>
+                                <input type="text" class="form-control rounded-3" id="movement_reason" name="movement_reason" maxlength="255" placeholder="Ej. Rotación de personal, traslado de oficina...">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="movement_document" class="form-label small fw-semibold text-secondary">Documento de sustento (opcional)</label>
+                                <input type="text" class="form-control rounded-3" id="movement_document" name="movement_document" maxlength="150" placeholder="Ej. Memorándum N° 012-2026">
+                            </div>
+                        </div>
+                        <input type="hidden" id="expected_updated_at" name="expected_updated_at" value="">
                     </div>
                 </div>
             </div>
@@ -1298,6 +1310,39 @@
                         </div>
                     </div>
                 </div>
+                <!-- Fase 5: historial de movimientos patrimoniales (sólo lectura) -->
+                <div class="card border rounded-3 p-3 bg-white shadow-xs mt-3" id="movementHistoryCard">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom pb-2 mb-2">
+                        <h6 class="fw-bold text-primary mb-0 fs-7"><i class="fa-solid fa-clock-rotate-left me-1.5"></i> Historial de Movimientos</h6>
+                        <div class="d-flex flex-wrap gap-1">
+                            <select class="form-select form-select-sm" id="mvFilterType" style="width:auto">
+                                <option value="">Todos los tipos</option>
+                                <option>Alta</option><option>Baja</option><option>Cambio Responsable</option><option>Cambio Ubicacion</option>
+                                <option>Transferencia</option><option>Reasignacion</option>
+                            </select>
+                            <select class="form-select form-select-sm" id="mvFilterSource" style="width:auto">
+                                <option value="">Todo origen</option><option value="ADMINISTRATIVO">Administrativo</option><option value="INVENTARIO">Inventario</option>
+                            </select>
+                            <input type="date" class="form-control form-control-sm" id="mvFilterFrom" style="width:auto" title="Desde">
+                            <input type="date" class="form-control form-control-sm" id="mvFilterTo" style="width:auto" title="Hasta">
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-1 fs-8">
+                            <thead class="table-light">
+                                <tr><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Antes</th><th>Después</th><th>Motivo / Documento</th><th>Usuario</th></tr>
+                            </thead>
+                            <tbody id="mvHistoryBody"><tr><td colspan="7" class="text-muted text-center">-</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between fs-8 text-muted">
+                        <span id="mvHistoryInfo"></span>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" id="mvPrev" disabled>&laquo; Anterior</button>
+                            <button type="button" class="btn btn-outline-secondary" id="mvNext" disabled>Siguiente &raquo;</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Pie del Modal con Trazabilidad y Botones de Acción -->
@@ -1482,6 +1527,8 @@
             document.getElementById('current_photo_preview').src = "";
             
             currentActionUrl = `<?= BASE_URL ?>/api/bienes/guardar`;
+            document.getElementById('expected_updated_at').value = '';
+            document.getElementById('movementFieldsRow').classList.add('d-none');   // Fase 5: sólo en edición
             assetModal.show();
         });
 
@@ -1538,7 +1585,13 @@
 
             Swal.fire({
                 title: '¿Está seguro de eliminar?',
-                text: `El bien patrimonial con código "${assetCode}" será dado de baja lógica del inventario activo.`,
+                html: `<p class="mb-2">El bien patrimonial con código "<strong>${esc(String(assetCode))}</strong>" será dado de baja lógica del inventario activo.</p>
+                       <input id="swDischargeReason" class="form-control form-control-sm mb-2" maxlength="255" placeholder="Motivo de la baja (opcional)">
+                       <input id="swDischargeDoc" class="form-control form-control-sm" maxlength="150" placeholder="Documento de sustento (opcional)">`,
+                preConfirm: () => ({
+                    reason: document.getElementById('swDischargeReason').value,
+                    document: document.getElementById('swDischargeDoc').value
+                }),
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#dc3545',
@@ -1552,7 +1605,9 @@
                         url: `<?= BASE_URL ?>/bienes/eliminar/${assetId}`,
                         type: 'POST',
                         data: {
-                            csrf_token: '<?= $csrf_token ?>'
+                            csrf_token: '<?= $csrf_token ?>',
+                            movement_reason: result.value?.reason || '',      // Fase 5
+                            movement_document: result.value?.document || ''
                         },
                         dataType: 'json',
                         success: function(response) {
@@ -1582,6 +1637,87 @@
 
         // Configuración de Modal de Detalle
         const detailAssetModal = new bootstrap.Modal(document.getElementById('detailAssetModal'));
+
+        // ------------------------------------------------------------------
+        // Fase 5 · Historial de movimientos del bien (sólo lectura, paginado)
+        // ------------------------------------------------------------------
+        let mvAssetId = null;
+        let mvPage = 1;
+        const mvPerPage = 10;
+        const mvPlace = (s, part) => {
+            if (!s || !s[part]) return '';
+            return s[part].name || (s[part].id ? `#${s[part].id}` : '');
+        };
+        const mvState = (s) => {
+            if (!s) return '<span class="text-muted">(no registrado)</span>';
+            const lines = [
+                ['Custodio', mvPlace(s, 'responsible')], ['Oficina', mvPlace(s, 'office')],
+                ['Local', mvPlace(s, 'location')], ['Condición', s.asset_status || '']
+            ].filter(x => x[1]).map(x => `<div><span class="text-muted">${x[0]}:</span> ${esc(String(x[1]))}</div>`);
+            if (s.dado_de_baja) lines.push('<div class="text-danger fw-semibold">Dado de baja</div>');
+            return lines.join('') || '-';
+        };
+        // Movimientos anteriores a la Fase 5 no tienen estado guardado: se muestran origen/destino registrados
+        const mvLegacy = (m, side) => {
+            const r = side === 'o' ? m.origin_responsible_name : m.target_responsible_name;
+            const o = side === 'o' ? m.origin_office_name : m.target_office_name;
+            const l = side === 'o' ? m.origin_location_name : m.target_location_name;
+            const parts = [['Custodio', r], ['Oficina', o], ['Local', l]].filter(x => x[1] && x[1].trim())
+                .map(x => `<div><span class="text-muted">${x[0]}:</span> ${esc(x[1].trim())}</div>`);
+            return parts.join('') || '<span class="text-muted">-</span>';
+        };
+        function loadMovementHistory(assetId, page) {
+            mvAssetId = assetId;
+            mvPage = page;
+            $('#mvHistoryBody').html('<tr><td colspan="7" class="text-center text-muted">Cargando...</td></tr>');
+            $.ajax({
+                url: `<?= BASE_URL ?>/api/bienes/historial/${assetId}`,
+                type: 'GET',
+                dataType: 'json',
+                data: {
+                    page: page, per_page: mvPerPage,
+                    type: $('#mvFilterType').val(), source: $('#mvFilterSource').val(),
+                    from: $('#mvFilterFrom').val(), to: $('#mvFilterTo').val()
+                },
+                success: function(res) {
+                    const d = res.data || {};
+                    const rows = d.rows || [];
+                    if (rows.length === 0) {
+                        $('#mvHistoryBody').html('<tr><td colspan="7" class="text-center text-muted">Sin movimientos registrados con estos filtros.</td></tr>');
+                    } else {
+                        $('#mvHistoryBody').html(rows.map(m => `
+                            <tr>
+                                <td class="text-nowrap">${esc(fmtMovementDate(m))}</td>
+                                <td><span class="badge bg-light text-dark border">${esc(m.movement_type)}</span></td>
+                                <td>${m.source ? esc(m.source === 'INVENTARIO' ? 'Inventario' + (m.campaign_year ? ' ' + m.campaign_year : '') : 'Administrativo') : '<span class="text-muted">(no registrado)</span>'}</td>
+                                <td>${m.snapshot_before !== null ? mvState(m.snapshot_before) : mvLegacy(m, 'o')}</td>
+                                <td>${m.snapshot_after !== null ? mvState(m.snapshot_after) : mvLegacy(m, 't')}</td>
+                                <td>${esc(m.reason || m.observations || '-')}${m.document_reference ? '<div class="text-muted">Doc.: ' + esc(m.document_reference) + '</div>' : ''}</td>
+                                <td>${esc(m.user_name || '-')}</td>
+                            </tr>`).join(''));
+                    }
+                    const total = d.total || 0;
+                    const pages = Math.max(1, Math.ceil(total / mvPerPage));
+                    $('#mvHistoryInfo').text(`${total} movimiento(s) · página ${d.page || 1} de ${pages}`);
+                    $('#mvPrev').prop('disabled', (d.page || 1) <= 1);
+                    $('#mvNext').prop('disabled', (d.page || 1) >= pages);
+                },
+                error: function(xhr) {
+                    $('#mvHistoryBody').html(`<tr><td colspan="7" class="text-center text-danger">${esc(xhr.responseJSON?.message || 'No se pudo cargar el historial.')}</td></tr>`);
+                    $('#mvPrev, #mvNext').prop('disabled', true);
+                }
+            });
+        }
+        function fmtMovementDate(m) {
+            const d = (m.movement_date || '').split('-');
+            const t = (m.created_at || '').substring(11, 16);
+            return (d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : '-') + (t ? ` ${t}` : '');
+        }
+        $('#mvFilterType, #mvFilterSource, #mvFilterFrom, #mvFilterTo').on('change', function() {
+            if (mvAssetId) loadMovementHistory(mvAssetId, 1);
+        });
+        $('#mvPrev').on('click', function() { if (mvAssetId && mvPage > 1) loadMovementHistory(mvAssetId, mvPage - 1); });
+        $('#mvNext').on('click', function() { if (mvAssetId) loadMovementHistory(mvAssetId, mvPage + 1); });
 
         $(document).on('click', '.btn-detail-asset', function() {
             const assetId = $(this).data('id');
@@ -1867,6 +2003,7 @@
                             setTimeout(function() {
                                 detailAssetModal.show();
                             }, 50);
+                            loadMovementHistory(asset.id, 1);   // Fase 5
 
                         } else {
                             hideLoader();
@@ -2004,6 +2141,9 @@
                         }
                         
                         currentActionUrl = `<?= BASE_URL ?>/api/bienes/actualizar/${assetId}`;
+                        // Fase 5: si otro usuario modifica el bien mientras se edita, el servidor responde 409
+                        document.getElementById('expected_updated_at').value = asset.updated_at || '';
+                        document.getElementById('movementFieldsRow').classList.remove('d-none');
                         assetModal.show();
                     } else {
                         Swal.fire({ titleText: 'Error', text: response.message, icon: 'error' });

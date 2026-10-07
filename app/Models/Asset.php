@@ -196,6 +196,18 @@ class Asset extends Model
     }
 
     /**
+     * Fase 5 · Fila vigente del bien bloqueada para escritura (SELECT … FOR UPDATE), dentro de una transacción.
+     * Dos ediciones simultáneas del mismo bien quedan en fila: los movimientos se calculan sobre el estado real.
+     */
+    public function findForUpdate(int $id): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM `{$this->table}` WHERE `id` = :id AND `deleted_at` IS NULL FOR UPDATE");
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
      * Obtener fotos adicionales de un bien
      */
     public function getAdditionalPhotos(int $assetId): array
