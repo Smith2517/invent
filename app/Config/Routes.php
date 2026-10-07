@@ -22,6 +22,11 @@ $router->get('/forbidden', 'AuthController@forbidden');
 // Dashboard Principal
 // -----------------------------------------------------
 $router->get('/', 'DashboardController@index', ['DASHBOARD_VIEW'], $auth);
+// Fase 7: indicadores por bloque (padrón actual, ingresos por mes de un año, inventario de una campaña, movimientos de un período)
+$router->get('/api/dashboard/padron', 'DashboardController@ajaxPadron', ['DASHBOARD_VIEW'], $auth);
+$router->get('/api/dashboard/ingresos', 'DashboardController@ajaxEntries', ['DASHBOARD_VIEW'], $auth);
+$router->get('/api/dashboard/inventario', 'DashboardController@ajaxInventory', ['DASHBOARD_VIEW', 'INVENTORY_VIEW'], $auth);
+$router->get('/api/dashboard/movimientos', 'DashboardController@ajaxMovements', ['DASHBOARD_VIEW', 'ASSET_VIEW'], $auth);
 
 // -----------------------------------------------------
 // Reportes Analíticos Detallados

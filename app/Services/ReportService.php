@@ -129,6 +129,9 @@ class ReportService
         'group' => ['g.id', "COALESCE(g.description, '(sin grupo)')"],
         'asset_status' => ['a.asset_status', 'a.asset_status'],
         'asset_account' => ['a.asset_account', "COALESCE(NULLIF(a.asset_account, ''), '(sin cuenta)')"],
+        // Fase 7 (Dashboard): subgrupo y mes de ingreso (el mes sólo tiene sentido junto al filtro de un año)
+        'subgroup' => ['s.id', "COALESCE(s.description, '(sin subgrupo)')"],
+        'entry_month' => ['MONTH(a.entry_date)', 'MONTH(a.entry_date)'],
     ];
 
     /**
@@ -138,7 +141,8 @@ class ReportService
      */
     public function assetFilters(array $in): array
     {
-        $w = [];
+        // Fase 7: '1 = 1' garantiza un WHERE válido con "todos" y sin otros filtros (antes, error de SQL)
+        $w = ['1 = 1'];
         $p = [];
         $applied = [];
         $error = null;
@@ -314,6 +318,8 @@ class ReportService
         $where = implode(' AND ', $w);
         $st = $this->db->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(a.historical_cost), 0) AS historical_cost,
                 COALESCE(SUM(a.net_value), 0) AS net_value,
+                COALESCE(SUM(COALESCE(a.accumulated_depreciation_prior, 0) + COALESCE(a.current_depreciation, 0)), 0) AS depreciation,
+                SUM(a.historical_cost IS NULL) AS sin_costo, SUM(a.net_value IS NULL) AS sin_valor_neto,
                 SUM(a.asset_status = 'Bueno') AS bueno, SUM(a.asset_status = 'Regular') AS regular,
                 SUM(a.asset_status = 'Malo') AS malo, SUM(a.asset_status = 'Chatarra') AS chatarra,
                 SUM(a.deleted_at IS NULL) AS vigentes, SUM(a.deleted_at IS NOT NULL) AS dados_de_baja " . self::ASSET_FROM . " WHERE {$where}");
@@ -323,21 +329,44 @@ class ReportService
             'total' => (int)$t['total'], 'historical_cost' => round((float)$t['historical_cost'], 2), 'net_value' => round((float)$t['net_value'], 2),
             'by_condition' => ['Bueno' => (int)$t['bueno'], 'Regular' => (int)$t['regular'], 'Malo' => (int)$t['malo'], 'Chatarra' => (int)$t['chatarra']],
             'vigentes' => (int)$t['vigentes'], 'dados_de_baja' => (int)$t['dados_de_baja'], 'groups' => [], 'applied' => $applied,
+            // Fase 7: depreciación acumulada registrada (anterior + del ejercicio) y bienes sin importe (NULL se suma como 0)
+            'depreciation' => round((float)$t['depreciation'], 2), 'sin_costo' => (int)$t['sin_costo'], 'sin_valor_neto' => (int)$t['sin_valor_neto'],
         ];
         $gb = (string)($in['group_by'] ?? '');
         if ($gb !== '') {
             if (!isset(self::ASSET_GROUP_BY[$gb])) {
                 return ['error' => "La agrupación de totales no es válida."];
             }
-            [$key, $labelExpr] = self::ASSET_GROUP_BY[$gb];
-            $g = $this->db->prepare("SELECT {$labelExpr} AS label, COUNT(*) AS total, COALESCE(SUM(a.historical_cost), 0) AS historical_cost
-                " . self::ASSET_FROM . " WHERE {$where} GROUP BY {$key}, label ORDER BY total DESC, label ASC LIMIT 100");
-            $g->execute($p);
-            $totals['groups'] = array_map(fn($r) => ['label' => $r['label'] !== '' ? $r['label'] : '(sin dato)', 'total' => (int)$r['total'],
-                'historical_cost' => round((float)$r['historical_cost'], 2)], $g->fetchAll(PDO::FETCH_ASSOC));
+            $totals['groups'] = $this->groupRows($gb, $where, $p, 100);
             $totals['group_by'] = $gb;
         }
         return $totals;
+    }
+
+    /**
+     * Fase 7 · Sólo la agrupación (sin recalcular los totales) del conjunto filtrado de bienes: la usa el Dashboard para
+     * varias distribuciones sobre el mismo filtro. $groupBy debe estar en ASSET_GROUP_BY (lista blanca).
+     */
+    public function assetsGroup(array $in, string $groupBy, int $limit = 100): array
+    {
+        if (!isset(self::ASSET_GROUP_BY[$groupBy])) {
+            return ['error' => 'La agrupación de totales no es válida.'];
+        }
+        [$w, $p, $error] = $this->assetFilters($in);
+        if ($error !== null) {
+            return ['error' => $error];
+        }
+        return ['groups' => $this->groupRows($groupBy, implode(' AND ', $w), $p, max(1, min(1000, $limit)))];
+    }
+
+    private function groupRows(string $groupBy, string $where, array $p, int $limit): array
+    {
+        [$key, $labelExpr] = self::ASSET_GROUP_BY[$groupBy];
+        $g = $this->db->prepare("SELECT {$labelExpr} AS label, COUNT(*) AS total, COALESCE(SUM(a.historical_cost), 0) AS historical_cost
+            " . self::ASSET_FROM . " WHERE {$where} GROUP BY {$key}, label ORDER BY total DESC, label ASC LIMIT {$limit}");
+        $g->execute($p);
+        return array_map(fn($r) => ['label' => ($r['label'] !== '' && $r['label'] !== null) ? $r['label'] : '(sin dato)', 'total' => (int)$r['total'],
+            'historical_cost' => round((float)$r['historical_cost'], 2)], $g->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /** Filas para CSV (todas las columnas del bien) en el mismo orden que la pantalla. Generador: fila a fila. */
@@ -490,10 +519,22 @@ class ReportService
             'campaign' => ['id' => (int)$c['id'], 'year' => (int)$c['year'], 'title' => $c['title'], 'status' => $c['status'],
                            'start_date' => $c['start_date'], 'end_date' => $c['end_date'], 'closed_at' => $c['closed_at'] ?? null],
             'campaign_stats' => (new InventoryCampaign())->getCampaignStats((int)$c['id']),
+            // Fase 7: anulaciones (verificaciones revertidas, conservadas en el historial) de ESTA campaña
+            'annulled' => $this->campaignAnnulments((int)$c['id']),
             'filtered' => ['total' => (int)$f['total'], 'pendientes' => (int)$f['pendientes'], 'encontrados' => (int)$f['encontrados'],
                            'no_encontrados' => (int)$f['no_encontrados']],
             'applied' => $applied,
         ];
+    }
+
+    /** Fase 7 · Anulaciones registradas en una campaña: cantidad y bienes distintos afectados */
+    private function campaignAnnulments(int $campaignId): array
+    {
+        $st = $this->db->prepare("SELECT COUNT(*) AS total, COUNT(DISTINCT asset_id) AS assets FROM `inventory_verification_history`
+                                  WHERE campaign_id = :c AND action = 'ANULADA'");
+        $st->execute(['c' => $campaignId]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return ['total' => (int)$r['total'], 'assets' => (int)$r['assets']];
     }
 
     public function inventoryAll(array $in, ?int $max = null): \Generator
@@ -638,7 +679,11 @@ class ReportService
         $st = $this->db->prepare('SELECT m.movement_type AS label, COUNT(*) AS total' . self::MOVEMENT_FROM . ' WHERE ' . implode(' AND ', $w) . ' GROUP BY m.movement_type ORDER BY total DESC');
         $st->execute($p);
         $by = $st->fetchAll(PDO::FETCH_KEY_PAIR);
-        return ['total' => array_sum(array_map('intval', $by)), 'by_type' => array_map('intval', $by), 'applied' => $applied];
+        // Fase 7: también por origen (los movimientos anteriores a la Fase 5 no lo registran)
+        $so = $this->db->prepare("SELECT COALESCE(m.source, 'NO_REGISTRADO') AS label, COUNT(*) AS total" . self::MOVEMENT_FROM . ' WHERE ' . implode(' AND ', $w) . ' GROUP BY label');
+        $so->execute($p);
+        $bySource = array_map('intval', $so->fetchAll(PDO::FETCH_KEY_PAIR)) + ['ADMINISTRATIVO' => 0, 'INVENTARIO' => 0, 'NO_REGISTRADO' => 0];
+        return ['total' => array_sum(array_map('intval', $by)), 'by_type' => array_map('intval', $by), 'by_source' => $bySource, 'applied' => $applied];
     }
 
     public function movementsAll(array $in, ?int $max = null): \Generator
