@@ -1,0 +1,26 @@
+OK     §2.1 usuario activo inicia sesión
+OK     §2.3 ID de sesión regenerado al iniciar sesión
+OK     §2.3 session.use_strict_mode = 1
+OK     §2.3 session.use_only_cookies = 1
+OK     §2.3 cookie HttpOnly
+OK     §2.3 cookie SameSite=Lax
+OK     §2.3 cookie sin Secure en HTTP (local)
+OK     §2.1 usuario desactivado NO inicia sesión
+OK     §2.1 rechazo no suma intentos fallidos — intentos=0
+OK     §2.6 (precondición) el hash heredado NO valida la clave real
+OK     §2.6 contraseña heredada (escapada) sigue funcionando
+OK     §2.6 el login re-hashea: el hash guardado cambió
+OK     §2.6 hash migrado a la contraseña real
+OK     §2.6 la forma escapada ya no valida contra el hash nuevo
+OK     §2.6 control: una clave distinta sigue rechazada
+OK     §2.6 login con el hash migrado
+OK     §2.6 usuario heredado (guardado escapado) inicia sesión
+OK     control: contraseña incorrecta no inicia sesión
+OK     §2.7 mensaje idéntico en los 5 rechazos — {"usuario inexistente":"Credenciales de acceso incorrectas."}
+OK     §2.7 sin "intentos" ni "bloqueada" en el mensaje
+OK     §2.11 GET /logout NO cierra la sesión
+OK     §2.11 POST /logout cierra la sesión
+OK     HA-05 ID de sesión nuevo al cerrar sesión
+OK     usuario 2 restaurado
+
+Todas las pruebas de autenticación OK

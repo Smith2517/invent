@@ -218,6 +218,8 @@ $invPerms = $invPerms ?? ['manage' => false, 'verify' => false, 'annul' => false
     <span>· Regular <strong id="kpiCondRegular"><?= (int)$stats['status_regular'] ?></strong></span>
     <span>· Malo <strong id="kpiCondMalo"><?= (int)$stats['status_malo'] ?></strong></span>
     <span>· Chatarra <strong id="kpiCondChatarra"><?= (int)$stats['status_chatarra'] ?></strong></span>
+    <span>· Para reparación <strong id="kpiCondParaReparacion"><?= (int)($stats['status_para_reparacion'] ?? 0) ?></strong></span>
+    <span>· Para baja <strong id="kpiCondParaBaja"><?= (int)($stats['status_para_baja'] ?? 0) ?></strong></span>
     <span>· Con observaciones <strong id="kpiWithObs"><?= (int)($stats['with_observations'] ?? 0) ?></strong></span>
 </div>
 
@@ -378,13 +380,15 @@ $invPerms = $invPerms ?? ['manage' => false, 'verify' => false, 'annul' => false
                             <div class="border rounded-3 p-2 bg-light text-center mb-2 position-relative" style="height: 240px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
                                 <img id="scanAssetPhoto" src="" class="img-fluid rounded-2" style="max-height: 100%; max-width: 100%; object-fit: contain;" alt="Foto del Bien">
                                 <span id="badgeNewPhoto" class="badge bg-primary position-absolute top-0 start-0 m-2 shadow-xs d-none">
-                                    <i class="fa-solid fa-camera me-1"></i> Foto Nueva Lista
+                                    <i class="fa-solid fa-camera me-1"></i> Evidencia lista
                                 </span>
                                 <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-2 rounded-circle p-0 lh-1 d-none shadow-sm" id="btnResetPhoto" title="Deshacer cambio de foto" style="width: 26px; height: 26px;">
                                     <i class="fa-solid fa-xmark"></i>
                                 </button>
                             </div>
 
+                            <!-- Ajuste Fase 10: la foto de campo es EVIDENCIA; no reemplaza la foto principal del bien -->
+                            <div class="form-text fs-9 text-muted text-center mb-1">La foto tomada aquí se guarda como evidencia (fotografía adicional); no reemplaza la foto principal del bien.</div>
                             <!-- Botones para Tomar / Cambiar Foto -->
                             <div class="d-flex gap-2 justify-content-center mb-3">
                                 <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fs-8" id="btnTriggerFileInput">
@@ -463,6 +467,30 @@ $invPerms = $invPerms ?? ['manage' => false, 'verify' => false, 'annul' => false
                                             </select>
                                             <span class="form-text fs-9 text-muted d-block mt-1">Persona física responsable de la custodia del bien.</span>
                                         </div>
+
+                                        <!-- Ajuste Fase 10: ubicación física, categoría y características constatadas en campo -->
+                                        <div class="col-md-6">
+                                            <label for="verifyLocationId" class="form-label fs-8 fw-bold text-secondary mb-1"><i class="fa-solid fa-location-dot text-danger me-1"></i> Ubicación física:</label>
+                                            <select class="form-select rounded-3 fs-8" id="verifyLocationId" name="location_id">
+                                                <option value="">-- Pendiente (sin dato) --</option>
+                                                <?php foreach ($locations as $loc): ?>
+                                                    <option value="<?= (int)$loc['id'] ?>"><?= htmlspecialchars($loc['name']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="verifyCategoryId" class="form-label fs-8 fw-bold text-secondary mb-1"><i class="fa-solid fa-tags text-secondary me-1"></i> Categoría:</label>
+                                            <select class="form-select rounded-3 fs-8" id="verifyCategoryId" name="category_id">
+                                                <option value="">-- Sin categoría --</option>
+                                                <?php foreach ($categories as $cat): ?>
+                                                    <option value="<?= (int)$cat['id'] ?>"><?= htmlspecialchars($cat['name']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="col-12">
+                                            <label for="verifyCharacteristics" class="form-label fs-8 fw-bold text-secondary mb-1">Características del bien:</label>
+                                            <textarea class="form-control rounded-3 fs-8" id="verifyCharacteristics" name="characteristics" rows="2"></textarea>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -491,11 +519,24 @@ $invPerms = $invPerms ?? ['manage' => false, 'verify' => false, 'annul' => false
                                         <div class="col-md-6">
                                             <label for="verifyAssetStatus" class="form-label fs-8 fw-bold text-secondary mb-1">Estado de Conservación:</label>
                                             <select class="form-select rounded-3 fs-8 fw-bold" id="verifyAssetStatus" name="asset_status">
-                                                <option value="Bueno">Bueno (Operativo en óptimas condiciones)</option>
-                                                <option value="Regular">Regular (Operativo con desgaste menor)</option>
-                                                <option value="Malo">Malo (Inoperativo o con fallas severas)</option>
-                                                <option value="Chatarra">Chatarra (Irrecuperable / Para baja)</option>
+                                                <?php foreach ($inventoryConditions as $value => $text): ?>
+                                                    <option value="<?= htmlspecialchars($value) ?>"><?= htmlspecialchars($text) ?></option>
+                                                <?php endforeach; ?>
                                             </select>
+                                        </div>
+
+                                        <!-- Corrección Fase 15: motivo de baja del estado PARA BAJA (discharge_reasons; se guarda su id) -->
+                                        <div class="col-md-6 d-none" id="verifyReasonWrap">
+                                            <label for="verifyConditionReasonId" class="form-label fs-8 fw-bold text-secondary mb-1">Motivo de baja:</label>
+                                            <select class="form-select rounded-3 fs-8 fw-bold" id="verifyConditionReasonId" name="condition_reason_id" disabled>
+                                                <option value="">-- Seleccione --</option>
+                                                <?php foreach ($conditionReasons as $r): ?>
+                                                    <option value="<?= (int)$r['id'] ?>"><?= htmlspecialchars($r['name']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <?php if (!$conditionReasons): ?>
+                                                <div class="alert alert-warning fs-8 py-1 px-2 mt-2 mb-0">No hay motivos de baja registrados: no se puede guardar el estado PARA BAJA.</div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
 
@@ -796,7 +837,7 @@ $invPerms = $invPerms ?? ['manage' => false, 'verify' => false, 'annul' => false
 </div>
 
 <!-- Biblioteca html5-qrcode para lectura nativa por cámara -->
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/html5-qrcode-2.3.8/html5-qrcode.min.js"></script>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
@@ -1029,7 +1070,8 @@ document.addEventListener("DOMContentLoaded", function() {
     // 4. Búsqueda por Escáner, Código o Selección Directa
     let searchInFlight = false;   // Fase 4: un lector USB que repite Enter no dispara búsquedas en paralelo
     function searchAsset(query, assetId = null) {
-        if (!assetId && (!query || !query.trim())) return;
+        query = (query === null || query === undefined) ? '' : String(query);   // un código puede llegar como número
+        if (!assetId && !query.trim()) return;
         if (searchInFlight) return;
         query = query ? query.trim() : '';
 
@@ -1132,7 +1174,12 @@ document.addEventListener("DOMContentLoaded", function() {
         $('#scanAssetResponsibleText').text('-');
         $('#verifyOfficeId').val('');
         $('#verifyResponsibleId').val('');
+        $('#verifyLocationId').val('');
+        $('#verifyCategoryId').val('');
+        $('#verifyCharacteristics').val('');
         $('#verifyAssetStatus').val('Bueno');
+        $('#verifyConditionReasonId').val('');
+        syncVerifyReason();
         $('#verifyObservations').val('');
         $('#scanAssetPhoto').attr('src', `<?= BASE_URL ?>/assets/logo.png`);
         $('#alreadyVerifiedAlert').addClass('d-none');
@@ -1207,6 +1254,11 @@ document.addEventListener("DOMContentLoaded", function() {
             $('#verifyResponsibleId').val('');
         }
 
+        // Ajuste Fase 10: ubicación física, categoría y características actuales del bien (se pueden completar o corregir)
+        $('#verifyLocationId').val(asset.location_id || '');
+        $('#verifyCategoryId').val(asset.category_id || '');
+        $('#verifyCharacteristics').val(asset.characteristics || '');
+
         // Enlace para Impresión Térmica 1x1 manual
         $('#btnScanThermalPrint').attr('href', `<?= BASE_URL ?>/bienes/etiqueta/${asset.id}?print=true&year=${activeYear}`);
 
@@ -1229,6 +1281,9 @@ document.addEventListener("DOMContentLoaded", function() {
             $('#foundYes').prop('checked', true);
             $('#btnSubmitVerify').html('<i class="fa-solid fa-check-circle me-2"></i> Confirmar como Inventariado ' + activeYear);
         }
+        // Corrección Fase 15: motivo de baja guardado del bien (condition_reason_id) y visibilidad del selector
+        $('#verifyConditionReasonId').val(asset.condition_reason_id ? String(asset.condition_reason_id) : '');
+        syncVerifyReason();
 
         // Fase 4: ficha de concurrencia (si otro usuario verifica el bien entretanto, el servidor responde 409)
         currentVerificationToken = data.verification_token ?? '';
@@ -1344,6 +1399,18 @@ document.addEventListener("DOMContentLoaded", function() {
             $('#scanAssetPhoto').attr('src', `<?= BASE_URL ?>/assets/logo.png`);
         }
     });
+
+    // Corrección Fase 15 · «Motivo de baja»: visible, habilitado y obligatorio sólo con PARA BAJA. Deshabilitado no se
+    // envía; el servidor además lo valida y lo descarta con otro estado.
+    // Con «Faltante» el bien no cambia (Fase 4): el motivo no se exige.
+    function syncVerifyReason() {
+        const isPB = $('#verifyAssetStatus').val() === 'Para Baja';
+        const found = $('#foundYes').prop('checked');
+        $('#verifyReasonWrap').toggleClass('d-none', !isPB);
+        $('#verifyConditionReasonId').prop('disabled', !isPB).prop('required', isPB && found);
+    }
+    $('#verifyAssetStatus').on('change', syncVerifyReason);
+    $('input[name="found"]').on('change', syncVerifyReason);
 
     // 6. Enviar Verificación Física y Confirmar Inventario
     let verifySubmitting = false;   // Fase 4: evita el doble envío (doble clic o Enter repetido)
@@ -1494,7 +1561,8 @@ document.addEventListener("DOMContentLoaded", function() {
     // 8. Botón rápido de verificación desde la tabla del Padrón
     $(document).on('click', '.btn-quick-verify', function() {
         const id = $(this).data('id');
-        const code = $(this).data('code');
+        // .attr y no .data: jQuery convierte a número los códigos numéricos sin cero inicial (y .trim() fallaba)
+        const code = $(this).attr('data-code');
         // Cambiar a la pestaña de Toma de Inventario si no está activa
         const tabEl = document.querySelector('#tab-scan-btn');
         if (tabEl) {
@@ -1774,6 +1842,8 @@ document.addEventListener("DOMContentLoaded", function() {
         $('#kpiCondRegular').text(stats.status_regular ?? 0);
         $('#kpiCondMalo').text(stats.status_malo ?? 0);
         $('#kpiCondChatarra').text(stats.status_chatarra ?? 0);
+        $('#kpiCondParaReparacion').text(stats.status_para_reparacion ?? 0);
+        $('#kpiCondParaBaja').text(stats.status_para_baja ?? 0);
         $('#kpiWithObs').text(stats.with_observations ?? 0);
         $('#badgePadronCount').text(`${Number(stats.total_assets).toLocaleString()} bienes`);
     }

@@ -116,9 +116,7 @@
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         $('#reasonsTable').DataTable({
-            language: {
-                url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
-            },
+            language: window.DT_ES,
             order: [[0, 'asc']]
         });
 

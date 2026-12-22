@@ -1,0 +1,60 @@
+OK     Login sin credenciales → 422 CREDENTIALS_REQUIRED — status 422
+OK     Login con identificador de dispositivo inválido → 422 DEVICE_UUID_INVALID — status 422
+OK     Login incorrecto, usuario inexistente o desactivado → 401 con el MISMO mensaje genérico — 401/401/401
+OK     Login incorrecto suma un intento fallido (misma regla que la web)
+OK     Usuario sin INVENTORY_VIEW → 403 MOBILE_ACCESS_DENIED — status 403
+OK     Login correcto → 200 con usuario, permisos, capacidades, dispositivo y tokens con vencimientos — status 200
+OK     Vencimientos: acceso 60 min; renovación 7 días; trabajo offline 7 días — acceso 3600s, renovación 604800s, offline 604800s
+OK     La respuesta no expone contraseña, hash ni datos internos del usuario
+OK     En el servidor sólo se guarda el hash de los tokens (no el token en claro)
+OK     Login: dispositivo registrado (ACTIVO) y auditoría MOBILE_LOGIN
+OK     GET /me con token → 200 (usuario, capacidades, sesión, estados oficiales) — status 200
+OK     Sin token → 401 TOKEN_MISSING — status 401
+OK     Token inexistente → 401 TOKEN_INVALID — status 401
+OK     Un token de RENOVACIÓN no sirve como token de acceso → 401 — status 401
+OK     Token de acceso vencido → 401 TOKEN_EXPIRED — status 401
+OK     Renovar con otro dispositivo → 401 TOKEN_INVALID — status 401
+OK     Renovación → 200 con un par nuevo, distinto del anterior — status 200
+OK     El nuevo token de acceso funciona — status 200
+OK     Reutilizar un token de renovación ya rotado → 401 TOKEN_REUSED (posible robo) — status 401
+OK     …y se revoca TODA la sesión: el acceso y la renovación nuevos dejan de servir — 401/401
+OK     Token de renovación vencido (7 días) → 401 TOKEN_EXPIRED — status 401
+OK     Logout → 200; el acceso y la renovación de esa sesión quedan revocados — 200/401/401
+OK     No hace falta CSRF en la API móvil (se autentica sólo con el token)
+OK     Usuario desactivado después del login → 401 USER_DISABLED — status 401
+OK     Actualizar datos del dispositivo autenticado → 200 — status 200
+OK     Datos de dispositivo inválidos → 422 — status 422
+OK     Listar dispositivos propios (sólo los del usuario) — status 200
+OK     Listar dispositivos de todos sin USER_EDIT → 403 — status 403
+OK     Revocar el dispositivo de otro usuario sin USER_EDIT → 404 (no se revela) — status 404
+OK     Con USER_EDIT se listan los dispositivos de todos — status 200
+OK     Con USER_EDIT se revoca el dispositivo de otro usuario → 200; sus tokens quedan revocados — status 200
+OK     Dispositivo revocado: su acceso y su renovación responden 401 DEVICE_REVOKED (la app debe bloquearse y borrar sus datos) — 401/401
+OK     Volver a iniciar sesión desde un dispositivo revocado → 403 DEVICE_REVOKED — status 403
+OK     Revocar un dispositivo ya revocado → 409 — status 409
+OK     Revocación auditada (MOBILE_DEVICE_REVOKE)
+OK     El usuario puede entrar desde otro dispositivo (nuevo registro) — status 200
+OK     Sin asignaciones: la campaña ABIERTA no aparece (abierta ≠ asignada) — status 200
+OK     Descargar una campaña no asignada → 403 CAMPAIGN_NOT_ASSIGNED — status 403
+OK     Con asignación de OFICINA: aparece sólo la campaña abierta asignada (no la cerrada), con su alcance y cantidad — status 200
+OK     Descargar una campaña asignada pero CERRADA → 409 CAMPAIGN_CLOSED — status 409
+OK     Campaña inexistente o id no numérico → 404 — 404/404
+OK     Descarga: total = bienes de la oficina asignada dentro del universo de la campaña; todos de esa oficina — status 200, total 1
+OK     Descarga: cada bien trae sólo campos físicos + versión (sin datos administrativos ni de auditoría)
+OK     Página 1: catálogos (5 estados oficiales, motivos de baja ACTIVOS, oficinas, ubicaciones, categorías, responsables sin datos personales)
+OK     Descarga: versión de datos y hora del servidor
+OK     Descarga auditada (MOBILE_CAMPAIGN_DOWNLOAD)
+OK     Página 1: catálogos sólo en la primera
+OK     Paginación: todas las páginas suman el total, sin duplicados y con la misma versión — 1 de 1 en 1 páginas
+OK     Paginación inválida → 422 (per_page > 500, page 0, página inexistente) — 422/422/422
+OK     Bien dentro del alcance → 200; fuera del alcance → 403 ASSET_OUT_OF_SCOPE; inexistente → 404 — 200/403/404
+OK     LISTA: incluye un bien sin oficina ni ubicación (siguen NULL) y otro de otra oficina — 200/200
+OK     Varias asignaciones: el alcance es la UNIÓN (oficina ∪ ubicación ∪ lista), sin duplicados — status 200, total 101 / esperado 101
+OK     El CHECK de la tabla impide un alcance incoherente (OFICINA sin oficina)
+OK     Asignaciones revocadas → 403 CAMPAIGN_NOT_ASSIGNED — status 403
+OK     Permiso INVENTORY_VIEW retirado después del login → 403 en cada endpoint de campañas — status 403
+OK     Ruta móvil inexistente → 404 JSON — status 404
+OK     Método no permitido en login (GET) → 404 JSON — status 404
+OK     final: base aislada sin datos de prueba (usuarios, dispositivos, tokens, asignaciones, campañas, bien, auditoría)
+
+Todas las pruebas de la API móvil OK

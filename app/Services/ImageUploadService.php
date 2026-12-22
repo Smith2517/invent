@@ -80,7 +80,7 @@ class ImageUploadService
             return null;
         }
 
-        $dir = PUBLIC_DIR . '/assets/uploads';
+        $dir = UPLOADS_DIR;
         if (!is_dir($dir)) {
             mkdir($dir, 0755, true);
         }

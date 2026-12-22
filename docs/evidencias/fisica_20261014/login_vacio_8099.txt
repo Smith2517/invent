@@ -1,0 +1,2 @@
+{"success":false,"error_code":"DEVICE_UUID_INVALID","message":"Identificador de dispositivo no válido."}
+HTTP 422

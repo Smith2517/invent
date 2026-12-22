@@ -1,0 +1,26 @@
+OK     16 · Pantallas, ficha, etiqueta, CSV e inventario sin campos administrativos de AVALON — []
+OK     16 · La vista sin uso assets/print.php (grupo, subgrupo, vida útil, fuente) fue retirada
+OK     2 · Registro de un bien de prueba sin datos administrativos — status 200
+OK     6 · Código patrimonial único: repetir el de prueba o uno del padrón → 422 — 422/422
+OK     1 · Listado de bienes: pantalla sin errores y búsqueda por código con los datos físicos — /200
+OK     3 · Edición de un bien de prueba — status 200
+OK     5 · Actualización manual de ubicación, responsable, oficina, categoría y condición («Para Baja» sigue siendo condición, no baja)
+OK     6 · Código patrimonial estable: no cambia en la edición (422) — status 422
+OK     4 · Edición que no envía oficina, ubicación, responsable ni características: siguen vacíos (no se completan ni se inventan) — status 200
+OK     4 · Formulario con los selectores vacíos: los pendientes siguen pendientes — status 200
+OK     4 · Inventario «encontrado» sin cambios: los vacíos siguen vacíos y la condición no cambia — status 200
+OK     8 · Fotografía principal por edición explícita — status 200
+OK     9 · Evidencia del inventario: foto adicional, la principal no cambia — status 200
+OK     7 · QR generado con el código patrimonial y mostrado en el detalle
+OK     7 · Etiqueta imprimible: código patrimonial y su QR, sin errores — status 
+OK     15 · Ficha PDF (ruta activa de impresión) generada — status NULL, 79391 bytes
+OK     10 · Archivamiento (Motivo de Baja) y reactivación — 200/200
+OK     11 · Movimientos (Alta, Cambio Responsable, Cambio Ubicacion, Archivamiento, Reactivacion) y auditoría registrados
+OK     12 · Reporte de bienes: encuentra los bienes de prueba con sus datos físicos — status 200
+OK     12 · Reporte de movimientos filtrado por usuario y por campaña (antes: error 500) — 200/200
+OK     12 · Reporte de bajas por usuario, CSV de movimientos por usuario y pantalla de reportes — 200//
+OK     13 · Dashboard: indicadores físicos del padrón y pantalla sin errores — 200/
+OK     14 · Sólo ASSET_VIEW: consulta el padrón institucional; registrar, editar, archivar, dar de baja, inventariar e imprimir → denegado — 200/403/403/403/403/403/302
+OK     final: bienes existentes idénticos; sin bienes, movimientos, auditoría, fotos, campaña ni rol de prueba
+
+Todas las pruebas de la Fase 12 OK

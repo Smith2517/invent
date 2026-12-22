@@ -1,0 +1,52 @@
+OK     precondición: la copia aún no está conciliada (hay valores demo y «None»)
+OK     1 · Simulación: Excel 713 · INVENT activos 713 · coincidencias 713 · sólo Excel 0 · sólo INVENT 0 — rc 0
+OK     1 · Cambios deterministas calculados por el sistema (24 / 124 / 4 / 98 / 579 / 39 / 2 / 2) — {"nombres_truncados":24,"oficina_demo_retirada":124,"responsable_demo_retirado":4,"ubicacion_demo_retirada":98,"caracteristicas_none_limpiadas":579,"condicion_para_baja":39,"condicion_para_reparacion":2,"condicion_otra":0,"fecha_baja_restaurada":2,"oficina_por_codigo":0,"responsable_por_codigo":0}
+OK     1 · La simulación no modifica nada
+OK     1 · Pendientes informados (ubicación física, oficina, responsable, bajas en AVALON, texto, series duplicadas)
+OK     22 · EDO_ACT se informa pero no se usa para modificar
+OK     3 · Excel con un código duplicado → DETENIDO (salida 3) y nada se modifica — rc 3
+OK     7 · Si no hay 713/713 (un bien no ACTIVO) → DETENIDO y nada se modifica — rc 3
+OK     Aplicar con --confirmar-cambios distinto del calculado → abortado sin cambios — rc 2
+OK     Aplicar sin un usuario activo responsable → abortado sin cambios — rc 2
+OK     La base real exige respaldo y su SHA-256 (_guard) — rc 2
+OK     14 · Fallo a mitad de la aplicación (300 de 603 bienes) → rollback completo: ningún bien ni auditoría parcial — rc 4
+OK     Aplicación: 603 bienes, 872 campos, 603 auditorías — rc 0
+OK     2 · Ningún código patrimonial cambió (incluidos los 694 con ceros iniciales)
+OK     3 · No se crearon ni eliminaron bienes; 0 códigos duplicados
+OK     4 · 24 nombres truncados restaurados con el nombre completo (el anterior es prefijo del nuevo)
+OK     4 · Ningún otro nombre cambió y los caracteres dañados se conservan tal cual (MOTOGUADA¥A)
+OK     5 · Oficina demo retirada: 124 bienes con oficina PENDIENTE (NULL) y ninguno de los 713 con oficina demo
+OK     5 · Las oficinas con código AVALON se conservan (589) y no se crearon ni modificaron oficinas
+OK     6 · Responsable demo retirado: 4 bienes PENDIENTES; 709 con responsable por código
+OK     7 · Ubicación demo retirada: 98 PENDIENTES; 615 conservan RIOJA (sede AVALON, no se convirtió en otra ubicación)
+OK     8 · «None» limpiado: 0 restantes; los «None - None» (455) quedan NULL y «MOTOR - None» → «MOTOR» — None 0 · NULL 456 · 030010130="MOTOR"
+OK     8 · Características con contenido real sin «None» no se tocaron (134)
+OK     9 · Condición PARA BAJA conservada (39) y sigue ACTIVO (no es DADO DE BAJA)
+OK     10 · Condición PARA REPARACIÓN conservada (2); Bueno 503 / Regular 98 / Malo 71
+OK     11 · Fechas de ingreso conservadas (ninguna cambió; 259 siguen en 2006-01-04)
+OK     12 · Los 2 bienes con fecha de baja en AVALON: fecha 2016-01-04 restaurada, siguen ACTIVOS (pendiente), sin baja ni usuario inventados
+OK     Ninguna modificación no autorizada (código, marca, modelo, serie, foto, QR, datos AVALON, registrador…)
+OK     Bienes no conciliados (bajas demo) intactos
+OK     13 · Auditoría: 603 registros (uno por bien) con usuario, fecha, bien, código, campo, anterior, nuevo y motivo
+OK     13 · La auditoría no contiene contraseñas ni hashes
+OK     13 · El registro de un nombre restaurado guarda el valor anterior (50) y el nuevo completo
+OK     Validación posterior: nueva comparación 713/713 sin cambios pendientes de aplicar (idempotente) — rc 0
+OK     16 · No se fabricaron movimientos (ni 713 «Alta»)
+OK     16 · Historial y reporte de movimientos siguen funcionando
+OK     17 · Reporte de bienes: totales de pendientes y nuevas condiciones = SQL
+OK     17 · Filtros PENDIENTE (oficina 124, ubicación 98, responsable 4) y condición Para Baja (39)
+OK     17 · CSV (125 líneas) y PDF de bienes con pendientes / Para Baja
+OK     17 · Dashboard: condición con las 7 condiciones (Fase 15: + Nuevo) y suma = padrón operativo
+OK     Listado de bienes: oficina pendiente se muestra como PENDIENTE
+OK     Detalle, ficha PDF y etiqueta con QR de un bien con ubicación PENDIENTE — detalle 200 loc="falta" · pdf  %PDF  · etiqueta 
+OK     15 · Inventario: escanear por código un bien con oficina PENDIENTE — status 200
+OK     15 · Inventario: verificar ese bien (condición Para Reparación, oficina constatada) funciona y registra el movimiento de inventario — status 200
+OK     15 · Padrón de la campaña = 713 operativos (incluye los pendientes)
+OK     Edición: un bien con ubicación PENDIENTE puede editarse dejándola pendiente (sin movimientos falsos) — status 200
+OK     Edición: asignar la ubicación pendiente → se guarda con su movimiento Cambio Ubicacion — status 200
+OK     Edición: una ubicación ya asignada no se puede quitar (422) — status 422
+OK     Alta: oficina, ubicación y responsable siguen obligatorios (sin ubicación → 422) — status 422
+OK     Baja de un bien conciliado con condición Para Baja → DADO_DE_BAJA (la condición se conserva) — status 200
+OK     final: copia restaurada (bienes idénticos, sin auditoría, movimientos ni campañas de prueba)
+
+Todas las pruebas de la Fase 9 OK

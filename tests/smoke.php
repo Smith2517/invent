@@ -17,8 +17,6 @@ $runner  = __DIR__ . '/smoke_runner.php';
 
 $assetId    = 10;
 $assetCode  = '010010012';
-$costCenter = 3;
-$account    = 2548;
 // Campos obligatorios de un bien (sólo se usan en altas que deben ser rechazadas)
 $assetBase  = ['subgroup_id' => 1, 'type' => 'PRUEBA', 'entry_date' => '2026-10-01', 'responsible_id' => 1,
                'office_id' => 1, 'location_id' => 1, 'funding_source_id' => 7];
@@ -30,14 +28,10 @@ $cases = [
     ['Bienes (listado)',          'GET', '/bienes',            [], 'html'],
     ['Toma de inventario',        'GET', '/inventario',        [], 'html'],
     ['Reportes',                  'GET', '/reports',           [], 'html'],
-    ['Grupos',                    'GET', '/groups',            [], 'html'],
     ['Responsables',              'GET', '/responsibles',      [], 'html'],
     ['Oficinas',                  'GET', '/offices',           [], 'html'],
-    ['Fuentes de financiamiento', 'GET', '/funding-sources',   [], 'html'],
     ['Locales',                   'GET', '/locations',         [], 'html'],
-    ['Centros de costo',          'GET', '/cost-centers',      [], 'html'],
-    ['Cuentas del activo',        'GET', '/asset-accounts',    [], 'html'],
-    ['Clases SUNASS',             'GET', '/sunass-classes',    [], 'html'],
+    ['Categorías de bienes',      'GET', '/asset-categories',  [], 'html'],
     ['Causales de baja',          'GET', '/discharge-reasons', [], 'html'],
     ['Roles',                     'GET', '/roles',             [], 'html'],
     ['Usuarios',                  'GET', '/users',             [], 'html'],
@@ -45,22 +39,16 @@ $cases = [
 
     // Documentos
     ['Ficha PDF',                 'GET', "/bienes/ficha/{$assetId}", [], 'pdf'],
-    ['Exportar CSV',              'GET', '/bienes/exportar',   [], 'csv', '§1.1'],
+    ['Exportar Excel (antes CSV)',  'GET', '/bienes/exportar',   [], 'xlsx', '§1.1'],
 
     // APIs de lectura
     ['API detalle bien',          'GET',  "/api/bienes/detalle/{$assetId}", [], 'json_ok'],
     ['API datatable bienes',      'POST', '/api/bienes/datatable', ['draw' => 1, 'start' => 0, 'length' => 10], 'json_dt'],
     ['API buscar por código',     'GET',  "/api/bienes/buscar-por-codigo?code={$assetCode}", [], 'json_ok'],
-    ['API subgrupos por grupo',   'GET',  '/api/subgroups/by-group/1', [], 'json_any'],
     ['API lookup responsables',   'GET',  '/api/responsibles/lookup?term=a', [], 'json_ok'],
-    ['API lookup centros costo',  'GET',  '/api/cost-centers/lookup?term=1', [], 'json_any'],
-    ['API lookup cuentas',        'GET',  '/api/asset-accounts/lookup?term=33', [], 'json_any'],
-    ['API datatable cuentas',     'POST', '/api/asset-accounts/datatable', ['draw' => 1, 'start' => 0, 'length' => 10], 'json_dt'],
-    ['API lookup SUNASS',         'GET',  '/api/sunass-classes/lookup?term=a', [], 'json_any'],
     ['API lookup causales',       'GET',  '/api/discharge-reasons/lookup?term=a', [], 'json_any'],
     ['API detalle rol',           'GET',  '/api/roles/detalle/1', [], 'json_ok'],
     ['API detalle usuario',       'GET',  '/api/users/detalle/1', [], 'json_ok'],
-    ['API detalle grupo',         'GET',  '/api/groups/detalle/1', [], 'json_ok'],
     ['API inventario: escanear',  'GET',  "/api/inventario/buscar-bien?query={$assetCode}", [], 'json_ok'],
     ['API inventario: catálogo',  'GET',  '/api/inventario/buscar-catalogo?query=silla', [], 'json_ok'],
     ['API inventario: datatable', 'POST', '/api/inventario/datatable', ['draw' => 1, 'start' => 0, 'length' => 10, 'campaign_id' => 1], 'json_dt'],
@@ -69,8 +57,6 @@ $cases = [
 
     // APIs de escritura (rechazadas por validación o acotadas a la BD de prueba)
     ['Crear campaña 2099',        'POST', '/api/inventario/campana/crear', ['year' => 2099, 'title' => 'SMOKE TEST'], 'json_handled', '§1.2'],
-    ['Eliminar centro de costo vinculado', 'POST', "/api/cost-centers/eliminar/{$costCenter}", [], 'json_handled', '§1.4'],
-    ['Eliminar cuenta vinculada', 'POST', "/api/asset-accounts/eliminar/{$account}", [], 'json_handled', '§1.5'],
 
     ['Verificar con estado inválido', 'POST', '/api/inventario/verificar', ['campaign_id' => 1, 'asset_id' => $assetId, 'asset_status' => 'Excelente'], 'json_rejected', '§1.7'],
 
@@ -79,9 +65,9 @@ $cases = [
 
     // Control de acceso
     ['Sin sesión → redirige',     'GET', '/bienes', [], 'redirect', null, 'anon'],
-    ['Inventariador: Grupos sin CATALOG_VIEW → redirige', 'GET', '/groups', [], 'redirect', '§2.2', '2'],
+    ['Inventariador: Oficinas sin CATALOG_VIEW → redirige', 'GET', '/offices', [], 'redirect', '§2.2', '2'],   // Fase 13: /groups retirada
     ['Inventariador: búsqueda de responsables (ASSET_VIEW)', 'GET', '/api/responsibles/lookup?q=a', [], 'json_any', '§2.2', '2'],
-    ['Inventariador: guardar grupo → rechazo', 'POST', '/api/groups/guardar', ['code' => 'ZZ', 'description' => 'ZZ'], 'json_rejected', '§2.2', '2'],
+    ['Inventariador: guardar oficina → rechazo', 'POST', '/api/offices/guardar', ['code' => 'ZZ', 'name' => 'ZZ'], 'json_rejected', '§2.2', '2'],
 ];
 
 function runCase(string $runner, string $method, string $uri, array $post, string $user): array
@@ -128,6 +114,8 @@ function evaluate(string $expect, array $r): array
             return [stripos($out, '</html>') !== false, 'HTML incompleto (' . strlen($out) . ' bytes)'];
         case 'pdf':
             return [strncmp($out, '%PDF', 4) === 0, 'no es PDF'];
+        case 'xlsx':   // 2026-11-11: la exportación de bienes es Excel (.xlsx = ZIP con la hoja)
+            return [strncmp($out, 'PK', 2) === 0 && strpos($out, 'xl/worksheets/sheet1.xml') !== false, 'no es un Excel .xlsx'];
         case 'csv':
             return [strncmp($out, "\xEF\xBB\xBF", 3) === 0 && strpos($out, ';') !== false, 'no es CSV'];
         case 'json_ok':

@@ -2,23 +2,52 @@
 /**
  * Reportes y consultas patrimoniales (Fase 6; Fase 8: modelo operativo, sin datos contables de AVALON). Cuatro
  * consultas de sólo lectura con filtros en servidor,
- * paginación del lado del servidor, totales del conjunto filtrado y exportación CSV / PDF con los mismos filtros.
+ * paginación del lado del servidor, totales del conjunto filtrado y exportación Excel / PDF con los mismos filtros.
  */
 $opt = fn($v, $label) => '<option value="' . htmlspecialchars((string)$v) . '">' . htmlspecialchars((string)$label) . '</option>';
 $respName = fn($r) => trim(($r['names'] ?? '') . ' ' . ($r['surnames'] ?? '')) . (!empty($r['dni']) ? ' (' . $r['dni'] . ')' : '');
-$conditions = ['Bueno', 'Regular', 'Malo', 'Chatarra'];
+$conditions = \App\Models\Asset::CONDITIONS;   // Fase 9: incluye Para Reparación y Para Baja
 ?>
 <style>
 .report-chip { font-size: .72rem; }
-.report-totals .tot-value { font-size: 1.15rem; font-weight: 700; }
-.report-form .form-label { font-size: .75rem; margin-bottom: .2rem; }
-.report-form .filter-group-title { font-size: .7rem; letter-spacing: .04em; text-transform: uppercase; color: #64748b; font-weight: 700; }
+.report-form .form-label { font-size: .75rem; margin-bottom: .2rem; color: #475569; font-weight: 500; }
+.report-form .filter-group-title { font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; color: #1e3a8a; font-weight: 700;
+    border-left: 3px solid #2563eb; padding-left: .5rem; margin-top: .25rem; }
+/* 2026-11-11 · Aspecto visual: mismos colores que el PDF y el Excel */
+.report-hero { background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); color: #fff; border-radius: 14px; padding: 1rem 1.25rem;
+    box-shadow: 0 6px 18px rgba(30, 58, 138, .18); }
+.report-hero h5 { color: #fff; }
+.report-hero p { color: rgba(255, 255, 255, .82); }
+.report-hero-icon { width: 46px; height: 46px; border-radius: 12px; background: rgba(255, 255, 255, .16); display: flex; align-items: center;
+    justify-content: center; font-size: 1.3rem; flex: 0 0 auto; }
+.report-hero .hero-badge { background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .25); color: #fff; font-weight: 500; }
+#reportTabs .nav-link { background: #fff; border: 1px solid #e2e8f0; color: #334155; border-radius: 10px; font-weight: 500; padding: .5rem 1rem; }
+#reportTabs .nav-link:hover { border-color: #93c5fd; color: #1d4ed8; }
+#reportTabs .nav-link.active { background: #2563eb; border-color: #2563eb; color: #fff; box-shadow: 0 3px 10px rgba(37, 99, 235, .25); }
+.report-card { border-radius: 14px; }
+.report-actions { border-top: 1px dashed #e2e8f0; padding-top: .75rem; margin-top: .9rem; }
+.report-actions .export-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; font-weight: 600; }
+.report-totals .card-body { background: linear-gradient(90deg, #eff6ff 0%, #ffffff 70%); border-left: 4px solid #2563eb; border-radius: 12px; }
+.report-totals .tot-value { font-size: 1.35rem; font-weight: 700; color: #1e3a8a; line-height: 1.1; }
+.report-totals .text-muted.small { text-transform: uppercase; font-size: .66rem; letter-spacing: .04em; font-weight: 600; }
+.report-table thead th { background: #1e3a8a !important; color: #fff !important; font-weight: 600; font-size: .72rem; text-transform: uppercase;
+    letter-spacing: .03em; border-color: #1e3a8a !important; white-space: nowrap; vertical-align: middle; }
+.report-table thead th.sorting::before, .report-table thead th.sorting::after,
+.report-table thead th.sorting_asc::before, .report-table thead th.sorting_asc::after,
+.report-table thead th.sorting_desc::before, .report-table thead th.sorting_desc::after { color: #fff; }
+.report-table tbody tr:nth-child(even) > td { background: #f8fafc; }
+.report-table tbody tr:hover > td { background: #eff6ff; }
 </style>
 
-<div class="row mb-3">
-    <div class="col-12">
-        <h5 class="fw-bold text-dark m-0">Reportes y Consultas Patrimoniales</h5>
-        <p class="text-muted small m-0">Consultas de sólo lectura. Los filtros se aplican en el servidor y la exportación CSV/PDF incluye exactamente los registros filtrados.</p>
+<div class="report-hero d-flex flex-wrap align-items-center gap-3 mb-3">
+    <div class="report-hero-icon"><i class="fa-solid fa-chart-column"></i></div>
+    <div class="flex-grow-1">
+        <h5 class="fw-bold m-0">Reportes y Consultas Patrimoniales</h5>
+        <p class="small m-0">Consulte con filtros y descargue en Excel o PDF exactamente los registros que ve en pantalla.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <?php if ($repPerms['csv']): ?><span class="badge hero-badge rounded-pill px-3 py-2"><i class="fa-solid fa-file-excel me-1"></i> Excel con formato</span><?php endif; ?>
+        <?php if ($repPerms['pdf']): ?><span class="badge hero-badge rounded-pill px-3 py-2"><i class="fa-solid fa-file-pdf me-1"></i> PDF para imprimir</span><?php endif; ?>
     </div>
 </div>
 
@@ -38,14 +67,19 @@ $conditions = ['Bueno', 'Regular', 'Malo', 'Chatarra'];
 <?php
 // Barra de acciones común a cada consulta
 $actions = function (string $type) use ($repPerms) { ?>
-    <div class="d-flex flex-wrap gap-2 mt-2">
+    <div class="report-actions d-flex flex-wrap align-items-center gap-2">
         <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3"><i class="fa-solid fa-magnifying-glass me-1"></i> Consultar</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 btn-clear" data-type="<?= $type ?>"><i class="fa-solid fa-eraser me-1"></i> Limpiar filtros</button>
-        <?php if ($repPerms['csv']): ?>
-        <button type="button" class="btn btn-outline-success btn-sm rounded-3 btn-export" data-type="<?= $type ?>" data-format="csv"><i class="fa-solid fa-file-csv me-1"></i> CSV</button>
-        <?php endif; ?>
-        <?php if ($repPerms['pdf']): ?>
-        <button type="button" class="btn btn-outline-danger btn-sm rounded-3 btn-export" data-type="<?= $type ?>" data-format="pdf"><i class="fa-solid fa-file-pdf me-1"></i> PDF</button>
+        <button type="button" class="btn btn-light border btn-sm rounded-3 btn-clear" data-type="<?= $type ?>"><i class="fa-solid fa-eraser me-1"></i> Limpiar filtros</button>
+        <?php if ($repPerms['csv'] || $repPerms['pdf']): ?>
+        <div class="ms-md-auto d-flex flex-wrap align-items-center gap-2">
+            <span class="export-label me-1"><i class="fa-solid fa-download me-1"></i> Descargar</span>
+            <?php if ($repPerms['csv']): ?>
+            <button type="button" class="btn btn-excel btn-sm rounded-3 px-3 btn-export" data-type="<?= $type ?>" data-format="excel" title="Excel (.xlsx) con formato: encabezado, filtros, fechas y autofiltro"><i class="fa-solid fa-file-excel me-1"></i> Excel</button>
+            <?php endif; ?>
+            <?php if ($repPerms['pdf']): ?>
+            <button type="button" class="btn btn-pdf btn-sm rounded-3 px-3 btn-export" data-type="<?= $type ?>" data-format="pdf" title="PDF A4 horizontal, listo para imprimir y firmar"><i class="fa-solid fa-file-pdf me-1"></i> PDF</button>
+            <?php endif; ?>
+        </div>
         <?php endif; ?>
     </div>
 <?php }; ?>
@@ -53,7 +87,7 @@ $actions = function (string $type) use ($repPerms) { ?>
 <div class="tab-content">
     <!-- ============================== BIENES ============================== -->
     <div class="tab-pane fade show active" id="pane-bienes">
-        <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <div class="card border-0 shadow-sm mb-3 report-card"><div class="card-body">
             <form class="report-form" data-type="bienes" autocomplete="off">
                 <div class="filter-group-title mb-1">Identificación</div>
                 <div class="row g-2 mb-2">
@@ -67,9 +101,9 @@ $actions = function (string $type) use ($repPerms) { ?>
                 <div class="filter-group-title mb-1">Clasificación y asignación</div>
                 <div class="row g-2 mb-2">
                     <div class="col-md-2"><label class="form-label">Categoría</label><select class="form-select form-select-sm" name="category_id"><option value="">Todas</option><option value="SIN">SIN CATEGORÍA</option><?php foreach ($categories as $c) echo $opt($c['id'], $c['name']); ?></select></div>
-                    <div class="col-md-3"><label class="form-label">Oficina</label><select class="form-select form-select-sm" name="office_id"><option value="">Todas</option><?php foreach ($offices as $o) echo $opt($o['id'], $o['name']); ?></select></div>
-                    <div class="col-md-2"><label class="form-label">Ubicación</label><select class="form-select form-select-sm" name="location_id"><option value="">Todas</option><?php foreach ($locations as $l) echo $opt($l['id'], $l['name']); ?></select></div>
-                    <div class="col-md-3"><label class="form-label">Responsable</label><select class="form-select form-select-sm" name="responsible_id"><option value="">Todos</option><?php foreach ($responsibles as $r) echo $opt($r['id'], $respName($r)); ?></select></div>
+                    <div class="col-md-3"><label class="form-label">Oficina</label><select class="form-select form-select-sm" name="office_id"><option value="">Todas</option><option value="SIN">PENDIENTE (sin dato)</option><?php foreach ($offices as $o) echo $opt($o['id'], $o['name']); ?></select></div>
+                    <div class="col-md-2"><label class="form-label">Ubicación</label><select class="form-select form-select-sm" name="location_id"><option value="">Todas</option><option value="SIN">PENDIENTE (sin dato)</option><?php foreach ($locations as $l) echo $opt($l['id'], $l['name']); ?></select></div>
+                    <div class="col-md-3"><label class="form-label">Responsable</label><select class="form-select form-select-sm" name="responsible_id"><option value="">Todos</option><option value="SIN">PENDIENTE (sin dato)</option><?php foreach ($responsibles as $r) echo $opt($r['id'], $respName($r)); ?></select></div>
                     <div class="col-md-2"><label class="form-label">Estado operativo</label><select class="form-select form-select-sm" name="operational_status"><option value="OPERATIVOS">Activos y archivados</option><?php foreach ($statusLabels as $k => $v) echo $opt($k, $v); ?><option value="TODOS">Todos (incluye bajas)</option></select></div>
                 </div>
                 <div class="filter-group-title mb-1">Fechas y estado físico</div>
@@ -86,8 +120,8 @@ $actions = function (string $type) use ($repPerms) { ?>
         </div></div>
         <div class="report-chips mb-2" data-type="bienes"></div>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="bienes"><div class="card-body py-2"></div></div>
-        <div class="card border-0 shadow-sm"><div class="card-body">
-            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-bienes">
+        <div class="card border-0 shadow-sm report-card"><div class="card-body">
+            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7 report-table" id="table-bienes">
                 <thead class="table-light"><tr><th>Código</th><th>Nombre del bien</th><th>Categoría</th><th>Marca / Modelo / Serie</th><th>Oficina</th><th>Ubicación</th><th>Responsable</th><th>Estado operativo</th><th>Condición</th><th>Ingreso</th><th>Baja / Archivo</th><th>Foto</th><th>Observaciones</th></tr></thead>
             </table></div>
         </div></div>
@@ -96,7 +130,7 @@ $actions = function (string $type) use ($repPerms) { ?>
     <?php if ($repPerms['inventario']): ?>
     <!-- ============================== INVENTARIO ============================== -->
     <div class="tab-pane fade" id="pane-inventario">
-        <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <div class="card border-0 shadow-sm mb-3 report-card"><div class="card-body">
             <form class="report-form" data-type="inventario" autocomplete="off">
                 <div class="row g-2">
                     <div class="col-md-3"><label class="form-label">Campaña (obligatoria)</label><select class="form-select form-select-sm" name="campaign_id" required>
@@ -115,8 +149,8 @@ $actions = function (string $type) use ($repPerms) { ?>
         </div></div>
         <div class="report-chips mb-2" data-type="inventario"></div>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="inventario"><div class="card-body py-2"></div></div>
-        <div class="card border-0 shadow-sm"><div class="card-body">
-            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-inventario">
+        <div class="card border-0 shadow-sm report-card"><div class="card-body">
+            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7 report-table" id="table-inventario">
                 <thead class="table-light"><tr><th>Código</th><th>Nombre del bien</th><th>Oficina</th><th>Responsable</th><th>Ubicación</th><th>Resultado</th><th>Condición constatada</th><th>Verificado por</th><th>Fecha verificación</th><th>Anulaciones</th><th>Observaciones</th></tr></thead>
             </table></div>
         </div></div>
@@ -126,7 +160,7 @@ $actions = function (string $type) use ($repPerms) { ?>
     <?php if ($repPerms['movimientos']): ?>
     <!-- ============================== MOVIMIENTOS ============================== -->
     <div class="tab-pane fade" id="pane-movimientos">
-        <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <div class="card border-0 shadow-sm mb-3 report-card"><div class="card-body">
             <form class="report-form" data-type="movimientos" autocomplete="off">
                 <div class="row g-2">
                     <div class="col-md-2"><label class="form-label">Tipo</label><select class="form-select form-select-sm" name="movement_type"><option value="">Todos</option><?php foreach ($movementTypes as $t) echo $opt($t, $t); ?></select></div>
@@ -145,8 +179,8 @@ $actions = function (string $type) use ($repPerms) { ?>
         </div></div>
         <div class="report-chips mb-2" data-type="movimientos"></div>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="movimientos"><div class="card-body py-2"></div></div>
-        <div class="card border-0 shadow-sm"><div class="card-body">
-            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-movimientos">
+        <div class="card border-0 shadow-sm report-card"><div class="card-body">
+            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7 report-table" id="table-movimientos">
                 <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Código</th><th>Nombre del bien</th><th>Responsable (antes → después)</th><th>Oficina / Local (antes → después)</th><th>Condición</th><th>Motivo / Documento</th><th>Usuario</th></tr></thead>
             </table></div>
         </div></div>
@@ -158,7 +192,7 @@ $actions = function (string $type) use ($repPerms) { ?>
     <div class="tab-pane fade" id="pane-bajas">
         <div class="alert alert-light border small py-2 mb-2"><i class="fa-solid fa-circle-info me-1 text-primary"></i>
             <strong>Bien dado de baja</strong> = estado operativo DADO DE BAJA registrado en el sistema. No equivale a la condición física <strong>"Chatarra"</strong>, que se consulta en la pestaña Bienes.</div>
-        <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <div class="card border-0 shadow-sm mb-3 report-card"><div class="card-body">
             <form class="report-form" data-type="bajas" autocomplete="off">
                 <div class="row g-2">
                     <div class="col-md-3"><label class="form-label">Bien (código o nombre)</label><input type="text" class="form-control form-control-sm" name="search_text" maxlength="100"></div>
@@ -175,8 +209,8 @@ $actions = function (string $type) use ($repPerms) { ?>
         </div></div>
         <div class="report-chips mb-2" data-type="bajas"></div>
         <div class="card border-0 shadow-sm mb-3 report-totals d-none" data-type="bajas"><div class="card-body py-2"></div></div>
-        <div class="card border-0 shadow-sm"><div class="card-body">
-            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7" id="table-bajas">
+        <div class="card border-0 shadow-sm report-card"><div class="card-body">
+            <div class="table-responsive"><table class="table table-sm table-hover align-middle w-100 fs-7 report-table" id="table-bajas">
                 <thead class="table-light"><tr><th>Código</th><th>Nombre del bien</th><th>Fecha baja (sistema)</th><th>Fecha baja (documento)</th><th>Motivo</th><th>Documento / Observación</th><th>Responsable</th><th>Oficina</th><th>Ubicación</th><th>Condición física</th><th>Usuario</th></tr></thead>
             </table></div>
         </div></div>
@@ -194,7 +228,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const e = v => esc(v === null || v === undefined ? '' : String(v));
     const arrow = (a, b) => { a = (a || '').trim(); b = (b || '').trim(); return !a && !b ? '' : `${e(a || '-')} → ${e(b || '-')}`; };
     const badge = (t, cls) => `<span class="badge rounded-pill ${cls}">${e(t)}</span>`;
-    const condCls = { 'Bueno': 'bg-success', 'Regular': 'bg-info text-dark', 'Malo': 'bg-warning text-dark', 'Chatarra': 'bg-danger' };
+    const condCls = { 'Nuevo': 'bg-success', 'Bueno': 'bg-success', 'Regular': 'bg-info text-dark', 'Malo': 'bg-warning text-dark', 'Chatarra': 'bg-danger', 'Para Reparación': 'bg-primary', 'Para Baja': 'bg-dark' };
+    const pend = v => (v === null || v === undefined || String(v).trim() === '') ? '<span class="badge bg-warning text-dark bg-opacity-25 fw-normal">PENDIENTE</span>' : e(v);   // Fase 9
     const ST = <?= json_encode($statusLabels, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     const stCls = { 'ACTIVO': 'bg-success', 'ARCHIVADO': 'bg-secondary', 'DADO_DE_BAJA': 'bg-dark' };
 
@@ -210,7 +245,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return [`<span class="fw-bold text-primary">${e(a.custom_code)}</span>`, e(a.type),
                         a.category_name ? e(a.category_name) : '<span class="text-muted fst-italic">SIN CATEGORÍA</span>',
                         `${e([a.brand, a.model].filter(Boolean).join(' / '))}${a.serial_number ? `<div class="text-muted small">S/N ${e(a.serial_number)}</div>` : ''}`,
-                        e(a.office_name), e(a.location_name), e(a.responsible_name) + (a.responsible_code ? `<div class="text-muted small">${e(a.responsible_code)}</div>` : ''),
+                        pend(a.office_name), pend(a.location_name), (a.responsible_name ? e(a.responsible_name) : pend(null)) + (a.responsible_code ? `<div class="text-muted small">${e(a.responsible_code)}</div>` : ''),
                         badge(ST[a.operational_status] || a.operational_status, stCls[a.operational_status] || 'bg-light text-dark'),
                         badge(a.asset_status, condCls[a.asset_status] || 'bg-secondary'), fdate(a.entry_date),
                         when ? `${when}<div class="text-muted small">${e(why)}</div>` : '',
@@ -223,7 +258,8 @@ document.addEventListener('DOMContentLoaded', function () {
                          <div><div class="text-muted small">Estado operativo</div><div>Activos <strong>${o.ACTIVO}</strong> · Archivados <strong>${o.ARCHIVADO}</strong> · Dados de baja <strong>${o.DADO_DE_BAJA}</strong></div></div>
                          <div><div class="text-muted small">Condición física</div><div>${Object.entries(t.by_condition).map(([k, v]) => `${e(k)}: <strong>${v}</strong>`).join(' · ')}</div></div>
                          <div><div class="text-muted small">Foto / QR</div><div>Con foto <strong>${t.con_foto}</strong> · Sin foto <strong>${t.sin_foto}</strong> · Con QR <strong>${t.con_qr}</strong> · Sin QR <strong>${t.sin_qr}</strong></div></div>
-                         <div><div class="text-muted small">Sin categoría</div><div><strong>${t.sin_categoria}</strong></div></div></div>`;
+                         <div><div class="text-muted small">Sin categoría</div><div><strong>${t.sin_categoria}</strong></div></div>
+                         <div><div class="text-muted small">Pendientes (sin dato en AVALON)</div><div>Oficina <strong>${t.sin_oficina}</strong> · Ubicación <strong>${t.sin_ubicacion}</strong> · Responsable <strong>${t.sin_responsable}</strong></div></div></div>`;
                 if (t.groups && t.groups.length) {
                     h += `<div class="mt-2 small"><span class="text-muted">Totales del filtro por ${e({office:'oficina',responsible:'responsable',location:'ubicación',category:'categoría',asset_status:'condición',operational_status:'estado operativo'}[t.group_by] || '')}:</span>
                           <div class="d-flex flex-wrap gap-2 mt-1">${t.groups.map(g => `<span class="badge bg-light text-dark border">${e(g.label)}: ${g.total}</span>`).join('')}</div></div>`;
@@ -283,7 +319,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tables[type] = $(`#table-${type}`).DataTable({
             serverSide: true, processing: true, searching: false, pageLength: 25, lengthMenu: [10, 25, 50, 100, 200],
             order: [], columnDefs: cfg.order.map((k, i) => ({ targets: i, orderable: k !== null })),
-            language: { url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json' },
+            language: window.DT_ES,
             ajax: function (dt, callback) {
                 const o = dt.order && dt.order.length ? dt.order[0] : null;
                 const p = Object.assign(params(type), { csrf_token: CSRF, draw: dt.draw, start: dt.start, length: dt.length });

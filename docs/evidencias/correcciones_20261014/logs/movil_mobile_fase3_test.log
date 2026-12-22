@@ -1,0 +1,133 @@
+OK     base aislada reconstruida (copia de db_patrimonio_test + 014 + 015)
+OK     Web: la pantalla de asignaciones carga (administrador) con el panel y la selección de bienes — status 200
+OK     Web: con INVENTORY_VIEW sin INVENTORY_CREATE se consulta el panel, sin selección para asignar — status 200
+OK     Web: sin las migraciones (db_patrimonio_test) la pantalla informa que no está habilitada — status 200
+OK     Web: sin las migraciones, asignar responde 503 y no escribe — status 503
+OK     Web: el menú muestra «Campañas y asignaciones» (con y sin el módulo móvil: las campañas existen igual)
+OK     Campañas: el listado carga con «Nueva campaña» para quien gestiona — status 200
+OK     Campañas: con sólo INVENTORY_VIEW se consulta, sin crear — status 200
+OK     Campañas: sin sesión no se consulta el listado — status 302
+OK     Campañas: sin el módulo móvil (como la base real) el listado funciona; la asignación figura como no disponible (null), sin inventar cifras — status 200
+OK     Detalle sin el módulo móvil: datos y avance de la campaña, con aviso de asignación no habilitada — status 200
+OK     Crear campaña sin INVENTORY_CREATE → 403 — status 403
+OK     Crear campaña con fin anterior al inicio → 422 (validación en el servidor) — status 422: La fecha de fin de la campaña no puede ser anterior a la de inicio.
+OK     Crear campaña con año inválido → 422 — status 422
+OK     Crear campaña → ABIERTA y auditada (CREATE_CAMPAIGN) — status 200
+OK     Una campaña por año: repetir el año → 422 — status 422
+OK     La campaña creada aparece en el listado con sus indicadores reales (sin responsables) — status 200
+OK     Editar con fechas incoherentes → 422 — status 422
+OK     Editar campaña abierta → 200 — status 200
+OK     Detalle de la campaña: datos, indicadores, responsables y asignación — status 200
+OK     Cerrar con bienes sin verificar exige confirmación (409) — status 409
+OK     Cerrar confirmado → CERRADA (closed_by y closed_at) — status 200
+OK     Campaña cerrada: no se edita ni recibe responsables (422) — 422/422
+OK     Detalle de campaña cerrada: sólo consulta (sin acciones de gestión) — status 200
+OK     Búsqueda: filtro por oficina devuelve sus bienes de la campaña, sin responsable, con estado de conservación y código como texto — status 200, 10
+OK     Búsqueda: VARIAS oficinas a la vez = unión de ambas; «todo el resultado» trae todos los ids — 134 / 134
+OK     Búsqueda: «Sin oficina» y «Sin ubicación» encuentran el bien sin oficina ni ubicación — status 200
+OK     Búsqueda: por código — status 200
+OK     Web: un inventariador (sin INVENTORY_CREATE) no puede asignar → 403 — status 403
+OK     Web: no se asigna a un usuario sin INVENTORY_EDIT → 422 — status 422: El responsable no está activo o no tiene permiso para registrar verificaciones (INVENTORY_EDIT).
+OK     Web: selección vacía → 422 — status 422
+OK     Web: bien inexistente → 422; no se crean bienes — status 422
+OK     Web: bien dado de baja (fuera de la campaña) → 422 — status 422
+OK     Web: no se asigna en una campaña CERRADA → 422 — status 422
+OK     Revisión: antes de guardar, todos los bienes de A figuran como NUEVOS (no se guarda nada) — {"NUEVO":12,"YA_ES_SUYO":0,"DE_OTRO":0}
+OK     Asignar: A recibe bienes de dos oficinas y uno sin oficina → una asignación de LISTA activa con todos — status 200
+OK     Asignar: auditado (ASSIGNMENT_ASSIGN) con los códigos
+OK     Asignar otra vez lo mismo a A → 422 «ya están asignados»: no se duplica — status 422
+OK     Revisión para B: detecta el bien que ya es de A (DE_OTRO, con su nombre) — {"NUEVO":3,"YA_ES_SUYO":0,"DE_OTRO":1}
+OK     Asignar a B un bien de A → 409 con el detalle; NO se guarda nada (ni los libres) ni se reasigna en silencio — status 409
+OK     Asignar a B sólo bienes libres → 200 — status 200
+OK     Concurrencia: dos asignaciones simultáneas del mismo bien a A y a B → una 200 y otra 409; el bien queda con UN responsable — [200,409]
+OK     Concurrencia: la solicitud espera el bloqueo de la campaña y, al seguir, ve la asignación confirmada por la otra → 409 (sin duplicado) — esperaba=true status 409
+OK     Panel: total de la campaña, asignados, pendientes y desglose por responsable con datos reales; sin bienes duplicados — {"total":713,"assigned":17,"pending":696,"verified":0,"pending_verification":713,"progress_pct":0,"assigned_verified":0,"unassigned_verified":0,"conflicts":0}
+OK     Consulta: bienes asignados a A (incluye el sin oficina) — status 200
+OK     Retirar sin motivo → 422 — status 422
+OK     Retirar a A un bien que es de B → 409 (no se toca) — status 409
+OK     Reasignar: el bien pasa de A a B; la asignación anterior de A queda REVOCADA con motivo y otra conserva sus demás bienes; no se borra ninguna fila — status 200
+OK     Reasignar: auditado (ASSIGNMENT_REASSIGN) con origen, destino, motivo y bienes
+OK     Panel tras reasignar: mismos asignados, cambia el desglose
+OK     Listado de campañas: total, asignados, sin asignar y responsables coinciden con el panel (sin duplicar bienes) — {"id":1,"year":2026,"title":"Inventario F\u00edsico Anual 2026","description":"Toma de inventario f\u00edsico general de activos patrimoniales EPS RIOJA S.A.","start_date":"2026-01-01","end_date":null,"status":"OPEN","closed_at":null,"closed_by_name":null,"total":713,"verified":0,"progress_pct":0,"assigned":17,"pending_assignment":696,"responsibles":2}
+OK     Agregar responsables sin INVENTORY_CREATE → 403 — status 403
+OK     Agregar como responsable a un usuario sin INVENTORY_EDIT → 422 (no se le dan permisos) — status 422
+OK     Agregar varios responsables: D se agrega (sin bienes aún) y A, que ya lo era, no cambia; auditado — status 200
+OK     App: el responsable agregado ve la campaña y su descarga trae 0 bienes (nada que no se le haya asignado) — 200/200
+OK     Quitar responsable sin motivo → 422 — status 422
+OK     Quitar responsable: sus asignaciones quedan REVOCADAS (no se borran), auditado; ya no descarga (403) — 200/403
+OK     Base: aun saltándose la aplicación, un bien de A no entra en la lista activa de B (UNIQUE active_campaign_id+asset_id) — SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry '1-722' for key 'uq_assign_asset_active'
+OK     Base: la campaña de un bien no puede diferir de la de su asignación (el disparador la recalcula; FK compuesta)
+OK     Mismo bien en OTRA campaña → permitido (la exclusividad es por campaña); en esta sigue con un solo responsable — status 200
+OK     Varias asignaciones al mismo responsable se suman a su lista (no crean otra); repetir la misma solicitud → 422, sin duplicar — 200/200/422
+OK     Fallo a mitad de una reasignación (B ya revocada y relistada, falla el alta en A): error y NADA cambia (sin revocaciones, filas ni auditoría a medias) — status 500
+OK     Solape oficina + lista del mismo responsable: no cuenta como dos responsables (0 conflictos) y sus bienes no se duplican — o3=3
+OK     Retirar un bien cubierto por la lista Y por la oficina: ambas se revocan y queda UNA lista con el resto, sin bienes duplicados ni error de unicidad — status 200
+OK     Retirar el bien que sólo está en la lista: la lista se revoca y NO se re-listan los bienes que la oficina sigue cubriendo (sin duplicados); la oficina sigue — status 200
+OK     Revocar la antigua por oficina es legítimo (no lo impide la unicidad): E queda sin bienes — status 200
+OK     Estado coherente tras los rechazos y errores: ningún bien con dos filas activas en una campaña
+OK     Antigua por OFICINA que se solapa con A: el panel lo muestra como bienes con más de un responsable
+OK     Con el solape, asignar ese bien a A otra vez → 409 (también cuenta la asignación antigua) — status 409
+OK     Revocar la antigua (con motivo) elimina el solape — status 200
+OK     Revocar sin motivo → 422 — status 422
+OK     Detalle de una asignación con sus bienes (INVENTORY_VIEW) — status 200
+OK     /inventario/asignaciones muestra el detalle de la campaña (un solo módulo) — status 200
+OK     Historial (AJAX): activas y revocadas con autor y motivo — status 200
+OK     API: login de la inventariadora — status 200
+OK     API: A descarga exactamente sus bienes asignados (incluye el sin oficina; NO el reasignado a B) — 12 de 12
+OK     Sync: verificación hallada → ACCEPTED; verificación registrada por la usuaria y el bien actualizado — {"op_uuid":"ad57672d-b4fa-420c-8789-7da1dfc5111b","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1114,"server":{"asset":{"id":217,"custom_code":"050010257","asset_status":"Malo","condition_reason_id":null,"office_id":39,"responsible_id":46,"location_id":4,"category_id":null,"characteristics":"None - None","operational_status":"ACTIVO","version":"2026-10-14T09:56:30-05:00"},"verification":{"found":1,"asset_status":"Malo","office_id":39,"responsible_id":46,"observations":"Pata rota","verified_at":"2026-10-14T09:56:30-05:00","verified_by_name":"Prueba F3_ANA","token":"1114|2026-10-14 09:56:30"}}}
+OK     Sync: la respuesta trae el estado del servidor (versión del bien y ficha de la verificación)
+OK     Sync: auditoría VERIFY_ASSET (módulo Inventario) con usuario, origen APP_MOVIL, op_uuid y dispositivo
+OK     Sync: la bitácora del cambio del bien (UPDATE assets) se atribuye a la usuaria del token
+OK     Sync: registro de idempotencia SINCRONIZADA con la verificación
+OK     Sync: reenviar la MISMA operación → ALREADY_PROCESSED, sin duplicar verificación, historial ni auditoría — {"op_uuid":"ad57672d-b4fa-420c-8789-7da1dfc5111b","result":"ALREADY_PROCESSED","http_code":200,"error_code":null,"message":"La operaci\u00f3n ya hab\u00eda sido procesada; no se aplic\u00f3 de nuevo.","original":{"op_uuid":"ad57672d-b4fa-420c-8789-7da1dfc5111b","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1114,"server":{"asset":{"id":217,"custom_code":"050010257","asset_status":"Malo","condition_reason_id":null,"office_id":39,"responsible_id":46,"location_id":4,"category_id":null,"characteristics":"None - None","operational_status":"ACTIVO","version":"2026-10-14T09:56:30-05:00"},"verification":{"found":1,"asset_status":"Malo","office_id":39,"responsible_id":46,"observations":"Pata rota","verified_at":"2026-10-14T09:56:30-05:00","verified_by_name":"Prueba F3_ANA","token":"1114|2026-10-14 09:56:30"}}},"verification_status":"CURRENT"}
+OK     Sync: el mismo op_uuid con OTRO contenido → REJECTED OP_UUID_REUSED
+OK     Sync: consultar el resultado de una operación propia — status 200
+OK     Conflicto: el bien cambió en el servidor en un campo que la operación modifica → CONFLICT ASSET_CHANGED con los campos y la versión del servidor — {"op_uuid":"3002f5b0-7225-4925-b16d-2f82aaec6455","result":"CONFLICT","http_code":409,"error_code":"ASSET_CHANGED","message":"El bien cambi\u00f3 en el servidor despu\u00e9s de la descarga (location_id). No se aplic\u00f3 nada.","conflict":{"fields":["location_id"],"server":{"asset":{"id":248,"custom_code":"050010291","asset_status":"Bueno","condition_reason_id":null,"office_id":39,"responsible_id":44,"location_id":1,"category_id":null,"characteristics":"9 DIVISIONES - 01 CAJON","operational_status":"ACTIVO","version":"2026-10-14T09:56:31-05:00"},"verification":null}}}
+OK     Conflicto: no se sobrescribe nada (bien igual, sin verificación) y queda CONFLICTO, auditado
+OK     Conflicto: reenviarla devuelve ALREADY_PROCESSED con el conflicto original (no se reintenta sola)
+OK     Sin conflicto si el cambio del servidor no toca los campos que la operación modifica → ACCEPTED — {"op_uuid":"c7d824c5-9c63-4412-b92a-c2e6c37bdf4e","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1115,"server":{"asset":{"id":248,"custom_code":"050010291","asset_status":"Regular","condition_reason_id":null,"office_id":39,"responsible_id":44,"location_id":1,"category_id":null,"characteristics":"9 DIVISIONES - 01 CAJON","operational_status":"ACTIVO","version":"2026-10-14T09:56:31-05:00"},"verification":{"found":1,"asset_status":"Regular","office_id":39,"responsible_id":44,"observations":"sin cambiar ubicaci\u00f3n","verified_at":"2026-10-14T09:56:31-05:00","verified_by_name":"Prueba F3_ANA","token":"1115|2026-10-14 09:56:31"}}}
+OK     Web: otra persona verifica el bien Z desde la web después de la descarga (servicio común) — status 200
+OK     Conflicto: verificación hecha por otro después de la descarga → CONFLICT VERIFICATION_CHANGED con la verificación del servidor — {"op_uuid":"cabdad9f-fc49-4c9e-a695-4a6be4fc2b58","result":"CONFLICT","http_code":409,"error_code":"VERIFICATION_CHANGED","message":"El bien fue verificado por otra persona o desde otro dispositivo despu\u00e9s de la descarga. No se aplic\u00f3 nada.","conflict":{"fields":[],"server":{"asset":{"id":249,"custom_code":"050010292","asset_status":"Bueno","condition_reason_id":null,"office_id":39,"responsible_id":44,"location_id":4,"category_id":null,"characteristics":"ALTO 1.05CM - ANCHO 35CM","operational_status":"ACTIVO","version":"2026-09-25T09:22:16-05:00"},"verification":{"found":1,"asset_status":"Bueno","office_id":39,"responsible_id":44,"observations":"","verified_at":"2026-10-14T09:56:31-05:00","verified_by_name":"Administrador General","token":"1116|2026-10-14 09:56:31"}}}}
+OK     PARA BAJA hallado sin motivo, con motivo inactivo o estado inexistente → REJECTED 422 (cada una con su motivo) — [{"op_uuid":"41851886-ad30-4edd-976b-303cac55b983","result":"REJECTED","http_code":422,"error_code":"DISCHARGE_REASON_REQUIRED","message":"Seleccione el motivo de baja del estado de conservaci\u00f3n PARA BAJA."},{"op_uuid":"13992498-b567-48f7-8d05-09e069ee84bd","result":"REJECTED","http_code":422,"error_code":"DISCHARGE_REASON_REQUIRED","message":"El valor seleccionado para 'motivo de baja' no existe o no est\u00e1 activo."},{"op_uuid":"a6744da8-3d82-46b7-aaa1-fda31b345d23","result":"REJECTED","http_code":422,"error_code":"INVALID_CONDITION","message":"Estado de conservaci\u00f3n no v\u00e1lido."}]
+OK     PARA BAJA hallado con motivo activo → ACCEPTED; guarda condition_reason_id y NO da de baja, NO archiva ni genera movimientos — {"op_uuid":"478eae2b-8c91-4e3f-9058-6e5b0b77c051","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1117,"server":{"asset":{"id":298,"custom_code":"060010051","asset_status":"Para Baja","condition_reason_id":1,"office_id":39,"responsible_id":40,"location_id":4,"category_id":null,"characteristics":"None - None","operational_status":"ACTIVO","version":"2026-10-14T09:56:32-05:00"},"verification":{"found":1,"asset_status":"Para Baja","office_id":39,"responsible_id":40,"observations":"","verified_at":"2026-10-14T09:56:32-05:00","verified_by_name":"Prueba F3_ANA","token":"1117|2026-10-14 09:56:32"}}}
+OK     NO hallado (aun con PARA BAJA, sin motivo) → ACCEPTED y sus datos físicos NO se modifican (regla web vigente; sólo se genera su QR, como en la web) — {"op_uuid":"5b4a2ea2-3503-4862-ac19-ac2f4dc7d19b","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1118,"server":{"asset":{"id":316,"custom_code":"060010069","asset_status":"Bueno","condition_reason_id":null,"office_id":39,"responsible_id":49,"location_id":4,"category_id":null,"characteristics":"MELAMINE - None","operational_status":"ACTIVO","version":"2026-09-25T09:22:16-05:00"},"verification":{"found":0,"asset_status":"Para Baja","office_id":39,"responsible_id":49,"observations":"No ubicado","verified_at":"2026-10-14T09:56:32-05:00","verified_by_name":"Prueba F3_ANA","token":"1118|2026-10-14 09:56:32"}}}
+OK     Indicadores: verificados y pendientes de verificar de la campaña y avance de A con las verificaciones sincronizadas reales — {"user_id":96,"full_name":"Prueba F3_ANA","username":"f3_ana","assets":12,"verified":5,"pending_verification":7,"progress_pct":41.7}
+OK     Lote: un resultado por operación, en orden y sin afectarse entre sí
+OK     Alcance: bien fuera de las asignaciones (id manipulado) → REJECTED ASSET_OUT_OF_SCOPE
+OK     Bien inexistente → REJECTED ASSET_NOT_FOUND y no se crea ningún bien
+OK     Bien sin oficina ni ubicación de la LISTA → ACCEPTED (sigue sin oficina ni ubicación) — {"op_uuid":"ba3c8d18-5c0e-47f7-b19a-f80a62cc94f6","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1119,"server":{"asset":{"id":722,"custom_code":"130010001","asset_status":"Regular","condition_reason_id":null,"office_id":null,"responsible_id":39,"location_id":null,"category_id":null,"characteristics":"None - None","operational_status":"ACTIVO","version":"2026-10-14T09:56:32-05:00"},"verification":{"found":1,"asset_status":"Regular","office_id":null,"responsible_id":39,"observations":"","verified_at":"2026-10-14T09:56:32-05:00","verified_by_name":"Prueba F3_ANA","token":"1119|2026-10-14 09:56:32"}}}
+OK     Operación mal formada → REJECTED OPERATION_INVALID
+OK     Campaña CERRADA (aunque asignada) → REJECTED CAMPAIGN_CLOSED — {"op_uuid":"fe109c5b-e588-40c5-b310-758d0f2f6c82","result":"REJECTED","http_code":409,"error_code":"CAMPAIGN_CLOSED","message":"La campa\u00f1a est\u00e1 cerrada."}
+OK     API: B descarga sólo SUS bienes (el reasignado y los de su oficina), ninguno de A — status 200, 7
+OK     Usuario NO asignado (asignaciones revocadas) → REJECTED CAMPAIGN_NOT_ASSIGNED — {"op_uuid":"c349d31b-ed6e-446f-95d0-dc6ed917d206","result":"REJECTED","http_code":403,"error_code":"CAMPAIGN_NOT_ASSIGNED","message":"La campa\u00f1a ya no est\u00e1 asignada a su usuario (asignaci\u00f3n revocada o inexistente)."}
+OK     Una operación ajena no se puede consultar → 404 — status 404
+OK     Usuario sin asignación vigente no descarga → 403 — status 403
+OK     Fotos: 3 evidencias aceptadas (201); reenviar la misma → ALREADY_PROCESSED; la cuarta → 422 PHOTO_LIMIT — 201/200/201/201/422
+OK     Fotos: se guardan como fotografías adicionales (asset_photos); la foto principal NO cambia
+OK     Fotos: bien NO hallado → 422 PHOTO_NOT_ALLOWED; imagen inválida → 422; operación en conflicto → 409 — 422/422/409
+OK     Fotos: auditadas (MOBILE_EVIDENCE_PHOTO)
+OK     Lookup: en el alcance / fuera del alcance / inexistente / dado de baja / URL antigua del QR — IN_SCOPE/OUT_OF_SCOPE/NOT_FOUND/DISCHARGED/IN_SCOPE
+OK     Lookup: un código fuera del alcance no revela los datos del bien
+OK     Antes: la operación móvil op1 apunta a la verificación vigente de X
+OK     B-2 · Reenvío de una operación aceptada con su verificación vigente → ALREADY_PROCESSED + verification_status CURRENT (también en la consulta de estado) — ["CURRENT","CURRENT"]
+OK     Web: anular la verificación que llegó del teléfono → 200 (antes la FK lo impedía con ERROR 1451) — status 200: Verificación anulada: el bien vuelve a estado Pendiente. La verificación anterior queda en el historial.
+OK     Trazabilidad: queda en el historial (ANULADA, mismo verification_id, motivo, auditada) y la operación móvil se conserva con su referencia
+OK     Repetir la anulación → 404 «no tiene una verificación vigente», sin cambios — status 404
+OK     Evidencia nueva para la operación cuya verificación se anuló → 409 VERIFICATION_ANNULLED (no se registra) — status 409: VERIFICATION_ANNULLED
+OK     Reenviar la operación ya sincronizada → ALREADY_PROCESSED con su resultado original; NO recrea la verificación anulada
+OK     B-2 · El reenvío informa verification_status ANNULLED y conserva el resultado ORIGINAL (ACCEPTED, mismo verification_id): la app no lo muestra como vigente — {"vs":"ANNULLED"}
+OK     B-2 · La consulta de estado de la operación (recuperación tras un corte) también informa ANNULLED — status 200
+OK     B-2 · Reintentos repetidos del mismo UUID: siempre ALREADY_PROCESSED/ANNULLED, sin recrear la verificación ni duplicar operaciones, fotos ni historial — ALREADY_PROCESSED/ANNULLED ALREADY_PROCESSED/ANNULLED ALREADY_PROCESSED/ANNULLED
+OK     Operación offline PENDIENTE que tenía como base la verificación anulada → CONFLICT VERIFICATION_CHANGED (no se aplica a ciegas; queda guardada) — {"op_uuid":"9c01879a-31d5-427c-96ce-8420bc09d79c","result":"CONFLICT","http_code":409,"error_code":"VERIFICATION_CHANGED","message":"El bien fue verificado por otra persona o desde otro dispositivo despu\u00e9s de la descarga. No se aplic\u00f3 nada.","conflict":{"fields":[],"server":{"asset":{"id":217,"custom_code":"050010257","asset_status":"Malo","condition_reason_id":null,"office_id":39,"responsible_id":46,"location_id":4,"category_id":null,"characteristics":"None - None","operational_status":"ACTIVO","version":"2026-10-14T09:56:30-05:00"},"verification":null}}}
+OK     Una verificación NUEVA sobre el bien releído (sin verificación vigente: volvió a pendiente) se acepta y X queda verificado una sola vez — {"op_uuid":"a0f919c5-e2e3-401e-8d2b-ac5004d69443","result":"ACCEPTED","http_code":200,"error_code":null,"message":"Verificaci\u00f3n registrada.","verification_id":1120,"server":{"asset":{"id":217,"custom_code":"050010257","asset_status":"Bueno","condition_reason_id":null,"office_id":39,"responsible_id":46,"location_id":4,"category_id":null,"characteristics":"None - None","operational_status":"ACTIVO","version":"2026-10-14T09:56:38-05:00"},"verification":{"found":1,"asset_status":"Bueno","office_id":39,"responsible_id":46,"observations":"nueva verificaci\u00f3n tras la anulaci\u00f3n","verified_at":"2026-10-14T09:56:38-05:00","verified_by_name":"Prueba F3_ANA","token":"1120|2026-10-14 09:56:38"}}}
+OK     B-2 · Con una verificación NUEVA vigente del mismo bien, reenviar la operación antigua sigue informando ANNULLED (no la confunde con la nueva) — "ANNULLED"
+OK     Retiro: el bien R se retira a A (auditado) y sus demás bienes siguen asignados — status 200
+OK     Retiro: la operación offline registrada ANTES del retiro se RECHAZA al sincronizar (autorización vigente), con su motivo; no se pierde — {"op_uuid":"d36d5c77-8ad5-4a05-9601-634f182cc0b9","result":"REJECTED","http_code":403,"error_code":"ASSET_OUT_OF_SCOPE","message":"El bien ya no est\u00e1 dentro del alcance asignado en esta campa\u00f1a."}
+OK     Revocación: el rechazo queda guardado y auditado (MOBILE_SYNC_REJECTED)
+OK     Permiso INVENTORY_EDIT retirado → REJECTED FORBIDDEN — {"op_uuid":"19d2453b-b001-4813-a752-04d21646ec98","result":"REJECTED","http_code":403,"error_code":"FORBIDDEN","message":"Su usuario ya no tiene permiso para registrar verificaciones (INVENTORY_EDIT)."}
+OK     Formato: lote vacío o de más de 50 → 422; sin token → 401; siempre {success, error_code, message} — 422/422/401
+OK     Ningún bien fue creado durante la prueba
+OK     limpieza: archivos de prueba eliminados de la carpeta de pruebas (7)
+OK     limpieza: base aislada reconstruida (queda como recién preparada)
+
+Todas las pruebas de la Fase 3 (backend) OK

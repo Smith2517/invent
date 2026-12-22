@@ -16,9 +16,9 @@ class Session
             // Rechazar IDs de sesión no generados por el servidor (mitiga fijación de sesión)
             ini_set('session.use_strict_mode', 1);
 
-            // Cookie Secure sólo bajo HTTPS (algunos servidores envían HTTPS=off en HTTP)
-            $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
-                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+            // Cookie Secure bajo HTTPS (Https::isSecure: X-Forwarded-Proto sólo con TRUST_PROXY=1). En producción con
+            // FORCE_HTTPS=1 toda petición llega por HTTPS, así que la cookie de sesión siempre lleva Secure.
+            $isHttps = Https::isSecure();
 
             // Habilitar samesite lax
             if (PHP_VERSION_ID >= 70300) {

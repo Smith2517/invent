@@ -1,0 +1,339 @@
+{
+  "results": [
+    {
+      "area": "sesión",
+      "label": "Sin sesión, /bienes redirige al login",
+      "ok": true,
+      "detail": "/invent/login"
+    },
+    {
+      "area": "sesión",
+      "label": "Contraseña incorrecta: permanece en el login con un mensaje",
+      "ok": true,
+      "detail": "INVENTARIO EPS RIOJA Credenciales de acceso incorrectas"
+    },
+    {
+      "area": "sesión",
+      "label": "Credenciales correctas: entra al sistema",
+      "ok": true,
+      "detail": "/invent/"
+    },
+    {
+      "area": "sesión",
+      "label": "Rol Inventariador (sin INVENTORY_CREATE): ve campañas pero no el botón «Nueva campaña»",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "sesión",
+      "label": "Cerrar sesión (POST + CSRF) vuelve al login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "sesión",
+      "label": "Tras cerrar sesión, una página protegida vuelve a pedir login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "bienes",
+      "label": "Listado paginado por servidor (25 por página)",
+      "ok": true,
+      "detail": "Mostrando 1 a 25 de 713 registros"
+    },
+    {
+      "area": "bienes",
+      "label": "Paginación: la página 2 muestra otros bienes",
+      "ok": true,
+      "detail": "Mostrando 26 a 50 de 713 registros"
+    },
+    {
+      "area": "bienes",
+      "label": "Búsqueda por código patrimonial devuelve exactamente ese bien",
+      "ok": true,
+      "detail": "020020255"
+    },
+    {
+      "area": "bienes",
+      "label": "Detalle del bien: muestra el mismo código patrimonial (sin alterarlo)",
+      "ok": true,
+      "detail": "020020255"
+    },
+    {
+      "area": "bienes",
+      "label": "Búsqueda sin coincidencias: tabla vacía controlada",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "campañas",
+      "label": "Listado de campañas por AJAX con indicadores",
+      "ok": true,
+      "detail": "2026 | Inventario Físico Anual 2026\nToma de inventario físico general de activos patrimoniales EPS RIOJA S.A. | 2026-01-01 | ABIERTA | 713 | 0 (0%) | 0 | 713 | 0 | "
+    },
+    {
+      "area": "campañas",
+      "label": "Crear con fin anterior al inicio: rechazado por el servidor",
+      "ok": true,
+      "detail": "Error La fecha de fin de la campaña no puede ser anterior a la de inicio. OK"
+    },
+    {
+      "area": "campañas",
+      "label": "Crear campaña 2082: aparece en el listado sin recargar",
+      "ok": true,
+      "detail": "Operación exitosa Campaña de inventario 'Campaña PRUEBA validación' aperturada correctamente. Ir al detalle para asignar Quedarme aquí"
+    },
+    {
+      "area": "campañas",
+      "label": "Segunda campaña del mismo año: rechazada",
+      "ok": true,
+      "detail": "Error Ya existe una campaña registrada para el año fiscal 2082. OK"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Indicadores iniciales (total, verificados, pendientes, asignados)",
+      "ok": true,
+      "detail": "{\"total\":\"713\",\"assigned\":\"0\",\"unassigned\":\"713\",\"pending_verification\":\"713\",\"verified\":\"0\"}"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Sólo se ofrecen usuarios activos con INVENTORY_EDIT (Ana y Beto; no Carla «consulta» ni Dora inactiva)",
+      "ok": true,
+      "detail": "Ana PRUEBA VALIDACION (val_ana · Inventariador) / Beto PRUEBA VALIDACION (val_beto · Inventariador)"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Incorporar varios responsables a la vez",
+      "ok": true,
+      "detail": "Operación exitosa 2 responsable(s) agregado(s)."
+    },
+    {
+      "area": "asignaciones",
+      "label": "Asignación por varias oficinas a Ana (44+46)",
+      "ok": true,
+      "detail": "23 bien(es) · Se asignará: 23Ya es suyo (sin cambios): 0De otro responsable: 0 · Operación exitosa 23 bien(es) asignado(s)."
+    },
+    {
+      "area": "asignaciones",
+      "label": "Bien ya asignado a Ana: la revisión lo marca «De otro responsable» y no se puede confirmar para Beto",
+      "ok": true,
+      "detail": "{\"counts\":\"Se asignará: 0Ya es suyo (sin cambios): 0De otro responsable: 1\",\"disabled\":true}"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Petición directa para asignar a Beto un bien de Ana → rechazada (sin pasar por la interfaz)",
+      "ok": true,
+      "detail": "{\"status\":409,\"success\":false,\"message\":\"1 bien(es) ya están asignados a otro responsable en esta campaña. No se guardó nada: quítelos de la selección o use «Reasignar».\"}"
+    },
+    {
+      "area": "asignaciones",
+      "label": "POST sin token CSRF → rechazado",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Peticiones inválidas (sin bienes, bien inexistente, usuario sin permiso, campaña inexistente, tipos erróneos) → 4xx JSON controlado",
+      "ok": true,
+      "detail": "422:Seleccione al menos un bien. | 422:Algunos bienes seleccionados no existen. | 422:El responsable no está activo o no tiene | 404:La campaña no existe. | 404:La campaña no existe."
+    },
+    {
+      "area": "asignaciones",
+      "label": "Tras los rechazos, el total asignado no cambió (sin datos parciales)",
+      "ok": true,
+      "detail": "23 → 23"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Selección individual de 2 bienes → Beto",
+      "ok": true,
+      "detail": "asignados 25"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Reasignar 1 bien de Ana a Beto con motivo: total asignado sin cambios",
+      "ok": true,
+      "detail": "Operación exitosa 1 bien(es) reasignado(s)."
+    },
+    {
+      "area": "asignaciones",
+      "label": "Retirar 1 bien de Beto: el motivo es obligatorio y el total asignado baja en 1",
+      "ok": true,
+      "detail": "Indique el motivo · Operación exitosa 1 bien(es) retirado(s): quedan pendientes de asignar."
+    },
+    {
+      "area": "asignaciones",
+      "label": "Indicadores coherentes: asignados = suma por responsable; asignados + sin asignar = total",
+      "ok": true,
+      "detail": "{\"total\":\"713\",\"assigned\":\"24\",\"unassigned\":\"689\",\"conflicts\":\"0\",\"verified\":\"0\",\"pending_verification\":\"713\",\"byUser\":24}"
+    },
+    {
+      "area": "asignaciones",
+      "label": "Historial de asignaciones muestra las revocaciones con su motivo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "asignaciones",
+      "label": "Editar campaña desde el detalle",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "cierre",
+      "label": "Cerrar campaña con pendientes pide confirmación explícita y luego cierra",
+      "ok": true,
+      "detail": "! Quedan bienes sin verificar Quedan 713 de 713 bienes sin verificar. Si cierra la campaña, figurarán como pendientes en forma definitiva. Confirme para cerrar. Cerrar de todos modos Cancelar · Campaña 2082 cerrada. Queda como información histórica de sólo consulta. OK"
+    },
+    {
+      "area": "cierre",
+      "label": "Asignar en una campaña cerrada → rechazado",
+      "ok": true,
+      "detail": "{\"status\":422,\"success\":false,\"message\":\"La campaña está cerrada: no se pueden crear ni modificar asignaciones.\"}"
+    },
+    {
+      "area": "cierre",
+      "label": "La campaña cerrada no muestra controles de asignación",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "regresión",
+      "label": "Dashboard (/) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Dashboard Analítico"
+    },
+    {
+      "area": "regresión",
+      "label": "Toma de inventario (/inventario) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Toma de Inventario Físico Anual"
+    },
+    {
+      "area": "regresión",
+      "label": "Reportes (/reports) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Reportes Patrimoniales"
+    },
+    {
+      "area": "regresión",
+      "label": "Usuarios (/users) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Gestión de Usuarios"
+    },
+    {
+      "area": "regresión",
+      "label": "Oficinas (/offices) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Oficinas / Áreas"
+    },
+    {
+      "area": "regresión",
+      "label": "Responsables (/responsibles) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Responsables de Custodio"
+    },
+    {
+      "area": "regresión",
+      "label": "Roles (/roles) carga sin errores PHP visibles",
+      "ok": true,
+      "detail": "Gestión de Roles"
+    },
+    {
+      "area": "permisos",
+      "label": "Rol Consulta: ve el detalle sin controles de asignación",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "permisos",
+      "label": "Rol Consulta: POST de asignación → 403",
+      "ok": true,
+      "detail": "{\"status\":403,\"success\":false,\"message\":\"No cuenta con autorización para realizar esta operación (Permiso requerido: INVENTORY_CREATE).\"}"
+    },
+    {
+      "area": "permisos",
+      "label": "Rol Consulta: cerrar campaña → 403",
+      "ok": true,
+      "detail": "{\"status\":403,\"success\":false,\"message\":\"No cuenta con autorización para realizar esta operación (Permiso requerido: INVENTORY_CREATE).\"}"
+    },
+    {
+      "area": "permisos",
+      "label": "Rol Consulta: /users denegado",
+      "ok": true,
+      "detail": "403 Acceso Denegado No cuenta con los permisos necesarios para acceder a esta página o recurso del s"
+    },
+    {
+      "area": "navegador",
+      "label": "Sin errores de JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "navegador",
+      "label": "Sin respuestas HTTP >= 400 inesperadas (las 4xx provocadas a propósito se excluyen)",
+      "ok": false,
+      "detail": "[{\"status\":404,\"url\":\"/invent/public/assets/uploads/qrs/qrc_35_6688f14b.png\"}]"
+    }
+  ],
+  "jsErrors": [],
+  "http": [
+    {
+      "status": 404,
+      "url": "/invent/public/assets/uploads/qrs/qrc_35_6688f14b.png"
+    },
+    {
+      "status": 422,
+      "url": "/invent/api/inventario/campana/crear"
+    },
+    {
+      "status": 422,
+      "url": "/invent/api/inventario/campana/crear"
+    },
+    {
+      "status": 409,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 403,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 422,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 422,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 422,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 404,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 404,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 409,
+      "url": "/invent/api/inventario/campana/cerrar/669"
+    },
+    {
+      "status": 422,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 403,
+      "url": "/invent/api/inventario/asignaciones/asignar"
+    },
+    {
+      "status": 403,
+      "url": "/invent/api/inventario/campana/cerrar/1"
+    }
+  ]
+}

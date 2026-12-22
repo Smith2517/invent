@@ -1,0 +1,5 @@
+migracion_015_test rc=0 ok=17 falla=0 t=5s | Todas las pruebas de las migraciones 014/015 OK
+mobile_fase3_test rc=0 ok=126 falla=0 t=21s | Todas las pruebas de la Fase 3 (backend) OK
+preparar_bd_movil rc=0 ok=13 falla=0 t=2s | Base aislada lista: db_patrimonio_validacion_test
+mobile_api_test rc=0 ok=58 falla=0 t=8s | Todas las pruebas de la API móvil OK
+e2e_movil rc=0 ok=6 falla=0 t=25s | Prueba extremo a extremo OK

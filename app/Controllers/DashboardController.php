@@ -238,7 +238,8 @@ class DashboardController extends Controller
                 'annulled' => $t['annulled']['total'],
                 'annulled_assets' => $t['annulled']['assets'],
             ],
-            'by_condition' => ['Bueno' => (int)$s['status_bueno'], 'Regular' => (int)$s['status_regular'], 'Malo' => (int)$s['status_malo'], 'Chatarra' => (int)$s['status_chatarra']],
+            'by_condition' => ['Nuevo' => (int)$s['status_nuevo'], 'Bueno' => (int)$s['status_bueno'], 'Regular' => (int)$s['status_regular'], 'Malo' => (int)$s['status_malo'], 'Chatarra' => (int)$s['status_chatarra'],
+                               'Para Reparación' => (int)$s['status_para_reparacion'], 'Para Baja' => (int)$s['status_para_baja']],
         ]);
     }
 

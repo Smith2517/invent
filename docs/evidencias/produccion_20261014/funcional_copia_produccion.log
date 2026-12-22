@@ -1,0 +1,54 @@
+OK     base aislada db_patrimonio_prodrestaurada_test usada tal como está (copia restaurada, sin reconstruir)
+OK     Datos: oficinas de prueba con 10, 4-9 y 2-9 bienes; un bien sin oficina — A=39 B=41 B2=37
+OK     A.1 Crear la campaña de prueba (web) → ABIERTA — status 200
+OK     A.1 Agregar VARIOS responsables a la vez (A y B) — status 200
+OK     A.2 Búsqueda por UNA oficina (offices) → sólo sus 10 bienes — 10 bienes
+OK     T-1 reproducido: el parámetro antiguo «office» se ignora (todo el universo, ≥ 500) — por eso el entorno asignaba 501 — 713 bienes
+OK     A.2 Búsqueda por VARIAS oficinas → exactamente la unión de sus bienes — 9 de 9
+OK     A.2 «Sin oficina» encuentra el bien sin oficina
+OK     A.2 Revisión previa: los 11 bienes figuran como NUEVOS (aún no se guardó nada) — {"NUEVO":11,"YA_ES_SUYO":0,"DE_OTRO":0}
+OK     A.2 Asignar a A los 11 bienes (oficina + uno sin oficina) — 11 asignados
+OK     A.3 Asignar a B un conjunto distinto (otra oficina)
+OK     A.4 Asignar a B un bien que ya es de A (junto con otros libres) → 409, con el bien y su responsable — status 409: 1 bien(es) ya están asignados a otro responsable en esta campaña. No se guardó nada: quítelos de la selección o use «Reasignar».
+OK     A.4 Atómico: no se guardó NINGUNO de los bienes libres de esa petición
+OK     A.4 La base garantiza la exclusividad (UNIQUE): 0 bienes con dos responsables activos
+OK     A.5 Asignar UN bien individual a B → se guarda
+OK     A.5 Repetir la misma asignación → sin cambios (no duplica) — status 422
+OK     A.6 Retirar sin motivo → rechazado (422) y sin cambios — status 422
+OK     A.6 Retirar un bien de A con motivo → queda sin responsable
+OK     A.6 Reasignar un bien de A a B → pasa a B, sin duplicados — status 200
+OK     A.6 Revocar la asignación de B con motivo → B queda sin bienes — status 200
+OK     A.6 Reasignar los bienes ya libres (de la revocación y del retiro) a A → se guardan
+OK     A.6 Volver a asignar a B el resto → B tiene otra vez su conjunto, sin bienes de A
+OK     A.7 Totales: asignados = bienes distintos con responsable; pendiente = universo − asignados; 0 conflictos — asignados 18 de 713
+OK     A.7 Totales por responsable (A y B), con verificados y pendientes
+OK     A.7 «Bienes del responsable» muestra exactamente los de A
+OK     A.7 Historial con asignaciones activas y revocadas (con motivo) — status 200
+OK     A.7 Todo queda auditado (asignar, retirar, reasignar, revocar, responsables) — 10 registros
+OK     B.1 Login de A (el servidor identifica al usuario por sus credenciales; devuelve un token) — status 200
+OK     B.1 A ve la campaña asignada con su número de bienes
+OK     B.2 A descarga EXACTAMENTE sus bienes asignados (no el inventario completo) — 11 de 11 (universo 713)
+OK     B.2 Ningún bien de B en la descarga de A
+OK     B.2 Un user_id enviado por el cliente se ignora: el alcance es el del token
+OK     B.3 Código de un bien de B → OUT_OF_SCOPE sin datos del bien
+OK     B.3 QR antiguo (URL con el id) de un bien de B → OUT_OF_SCOPE, sin revelar su código
+OK     B.3 Un código inexistente y uno dado de baja reciben la MISMA respuesta (no se revela si el bien existe)
+OK     B.3 Petición directa al bien de B → 403 ASSET_OUT_OF_SCOPE, igual que un id inexistente — 403/403
+OK     B.3 Operación de A sobre un bien de B → REJECTED ASSET_OUT_OF_SCOPE (igual que un id inexistente) y nada se registra
+OK     B.4 Cierre de sesión de A: su token deja de servir — 200/401
+OK     B.5 B (mismo teléfono) descarga sólo SUS bienes
+OK     B.5 B tampoco consulta los bienes de A
+OK     B.5 B no consulta operaciones ajenas (estado de una operación desconocida → 404) — status 404
+OK     B.6 Retirar desde la web un bien de A — status 200
+OK     B.6 Tras el retiro: consulta directa 403, lookup OUT_OF_SCOPE y ya no está en la descarga
+OK     B.7 La operación pendiente sobre el bien retirado → REJECTED ASSET_OUT_OF_SCOPE, guardada como RECHAZADA (no se pierde)
+OK     B.8 Reenvío de la misma operación → ALREADY_PROCESSED con el rechazo original; 1 sola fila
+OK     B.8 Verificación de A sobre un bien suyo → ACCEPTED
+OK     B.8 Tres reintentos con el mismo UUID → ALREADY_PROCESSED; 1 operación y 1 verificación
+OK     B.9 B-2: tras anular en la web, el reintento informa ANNULLED y NO recrea la verificación
+OK     B.9 B-2: la nueva descarga trae el bien SIN verificación vigente
+OK     B.9 B-2: otra persona verifica después → la descarga trae ESA verificación (otra ficha) y el reintento antiguo sigue ANNULLED
+OK     Revocación completa: la campaña desaparece de la lista de A, la descarga da 403 CAMPAIGN_NOT_ASSIGNED y operar → REJECTED CAMPAIGN_NOT_ASSIGNED
+OK     Ningún bien se creó ni se borró
+
+Todas las pruebas de asignación y descarga exclusiva OK (base db_patrimonio_prodrestaurada_test)

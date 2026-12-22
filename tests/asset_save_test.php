@@ -6,6 +6,7 @@
  * se elimina al final. Deja la copia como estaba (bien 10, bienes y movimientos de prueba borrados).
  */
 $root = dirname(__DIR__);
+require_once __DIR__ . '/bootstrap_uploads.php';   // carpeta de archivos de prueba (fotos y QR), fuera de public/
 require_once "{$root}/database/tools/_guard.php";
 [$pdo] = guard_connect([__FILE__]);   // sólo db_patrimonio_test
 // Fase 5: el historial de movimientos es de sólo inserción (triggers); la limpieza de la copia usa la sesión de mantenimiento
@@ -33,9 +34,9 @@ $otherResp = (int)$one('SELECT id FROM responsibles WHERE id <> :r AND deleted_a
 $maxMov = (int)$one('SELECT COALESCE(MAX(id), 0) FROM movements');
 $maxAsset = (int)$one('SELECT COALESCE(MAX(id), 0) FROM assets');
 $code = 'ZZTX' . bin2hex(random_bytes(3));
-$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $code, 'subgroup_id' => $ref['subgroup_id'], 'type' => 'PRUEBA TRANSACCION', 'entry_date' => '2026-10-02',
+$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $code, 'type' => 'PRUEBA TRANSACCION', 'entry_date' => '2026-10-02',
          'responsible_id' => $ref['responsible_id'], 'office_id' => $ref['office_id'], 'location_id' => $ref['location_id'],
-         'funding_source_id' => $ref['funding_source_id'], 'asset_status' => 'Bueno'];
+         'asset_status' => 'Bueno'];
 // Fase 2: oficina distinta de la del bien 10, marcada inactiva durante la prueba (se restaura en finally)
 $inactiveOffice = (int)$one('SELECT id FROM offices WHERE id <> :o AND deleted_at IS NULL ORDER BY id LIMIT 1', ['o' => $ref['office_id']]);
 $inactiveStatus = (int)$one('SELECT status FROM offices WHERE id = :o', ['o' => $inactiveOffice]);
@@ -83,15 +84,14 @@ try {
     $newId = (int)$one('SELECT id FROM assets WHERE custom_code = :c', ['c' => $code]);
     $new = $newId ? $pdo->query("SELECT * FROM assets WHERE id = {$newId}")->fetch(PDO::FETCH_ASSOC) : [];
     check('Fase 8 · alta válida con datos administrativos basura → registrada (se ignoran)', ($j['success'] ?? null) === true && $newId > 0, "status {$st}");
-    check('Fase 8 · ningún dato administrativo enviado se guardó', $new && $new['subgroup_id'] === null && $new['funding_source_id'] === null
-        && $new['acquisition_date'] === null && $new['discharge_date'] === null && (int)$new['useful_life'] === 0 && $new['cost_center_code'] === null
-        && $new['sunass_class'] === null && (float)$new['historical_cost'] === 0.0);
+    check('Fase 14 · ningún dato administrativo enviado se guardó (assets ya no tiene esas columnas; la fecha de baja enviada se ignora)', $new
+        && $new['discharge_date'] === null && array_values(array_intersect(array_keys($new), array_keys($admin))) === ['discharge_date']);
     check('Fase 8 · alta: estado ACTIVO, categoría y código guardados tal cual', $new && $new['operational_status'] === 'ACTIVO'
         && (int)$new['category_id'] === (int)$base['category_id'] && $new['custom_code'] === $code && $new['deleted_at'] === null);
     check('§3.4 alta válida → movimiento de Alta', (int)$one("SELECT COUNT(*) FROM movements WHERE asset_id = :a AND movement_type = 'Alta'", ['a' => $newId]) === 1);
     if ($newId) {
         $pdo->exec("DELETE FROM movements WHERE asset_id = {$newId}");
-        array_map("unlink", glob(dirname(__DIR__) . "/public/assets/uploads/qrs/qrc_{$newId}_*.png") ?: []);   // Fase 8: QR local del bien de prueba
+        array_map("unlink", glob(test_uploads_dir() . "/qrs/qrc_{$newId}_*.png") ?: []);   // Fase 8: QR local del bien de prueba
         $pdo->exec("DELETE FROM assets WHERE id = {$newId}");
     }
     // §3.4 transacción del alta: si falla el movimiento, no queda el bien
@@ -104,8 +104,8 @@ try {
     check('§3.4 el error no expone el detalle SQL', strpos(json_encode($j), 'fallo forzado') === false);
 
     // §3.4 transacción de la edición: cambio de custodio con fallo en el movimiento → nada cambia
-    $edit = array_intersect_key($ref, array_flip(['custom_code', 'subgroup_id', 'type', 'entry_date', 'useful_life', 'asset_status',
-        'office_id', 'location_id', 'funding_source_id'])) + ['responsible_id' => $otherResp];
+    $edit = array_intersect_key($ref, array_flip(['custom_code', 'type', 'entry_date', 'asset_status',
+        'office_id', 'location_id'])) + ['responsible_id' => $otherResp];
     [$st, $j] = req('/api/bienes/actualizar/10', $edit);
     $now = $pdo->query('SELECT responsible_id, updated_at FROM assets WHERE id = 10')->fetch(PDO::FETCH_ASSOC);
     check('§3.4 edición con fallo en el movimiento → error controlado', ($j['success'] ?? null) === false, "status {$st}");
@@ -123,7 +123,8 @@ try {
     [$st] = req('/api/bienes/actualizar/10', array_merge($edit, ['responsible_id' => $ref['responsible_id'], 'entry_date' => '2099-12-31']));
     check('Fase 2 edición: fecha de ingreso futura → 422', $st === 422, "status {$st}");
     [$st] = req('/api/bienes/actualizar/10', array_merge($edit, ['responsible_id' => $ref['responsible_id'], 'historical_cost' => '1.999']));
-    check('Fase 8 edición: un importe administrativo enviado se ignora (no se valida ni se guarda)', $st === 200 && (string)$one('SELECT historical_cost FROM assets WHERE id = 10') === (string)$ref['historical_cost'], "status {$st}");
+    check('Fase 14 edición: un importe administrativo enviado (columna inexistente) se ignora sin error', $st === 200
+        && $pdo->query('SELECT * FROM assets WHERE id = 10')->fetch(PDO::FETCH_ASSOC) == $ref, "status {$st}");
     [$st] = req('/api/bienes/actualizar/10', array_merge($edit, ['responsible_id' => $ref['responsible_id'], 'custom_code' => $ref['custom_code'] . 'X']));
     check('Fase 8 edición: cambiar el código patrimonial → 422', $st === 422 && $one('SELECT custom_code FROM assets WHERE id = 10') === $ref['custom_code'], "status {$st}");
     $pdo->exec("UPDATE offices SET status = 0 WHERE id = {$ref['office_id']}");
@@ -138,7 +139,7 @@ try {
     $pdo->exec("UPDATE asset_categories SET status = 1 WHERE code = 'HER'");
     $pdo->exec("DELETE FROM movements WHERE id > {$maxMov}");
     foreach ($pdo->query("SELECT id FROM assets WHERE custom_code = " . $pdo->quote($code))->fetchAll(PDO::FETCH_COLUMN) as $qid) {
-        array_map("unlink", glob(dirname(__DIR__) . "/public/assets/uploads/qrs/qrc_{$qid}_*.png") ?: []);
+        array_map("unlink", glob(test_uploads_dir() . "/qrs/qrc_{$qid}_*.png") ?: []);
     }
     $pdo->prepare('DELETE FROM assets WHERE custom_code = :c')->execute(['c' => $code]);
     $cols = array_keys($ref);

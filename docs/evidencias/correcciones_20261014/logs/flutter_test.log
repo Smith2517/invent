@@ -1,0 +1,252 @@
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  code_assets 1.2.1 (2.1.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.0 (1.19.0 available)
+  native_toolchain_c 0.19.2 (0.19.5 available)
+  objective_c 9.5.0 (9.6.2 available)
+  petitparser 7.0.2 (7.1.0 available)
+  record_use 0.6.0 (1.1.1 available)
+  sqlite3 3.5.2 (3.7.0 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test_api 0.7.11 (0.7.15 available)
+  vector_math 2.2.0 (2.4.3 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart
+00:00 +0: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor sincronización inicial aceptada: SINCRONIZADA y verificación VIGENTE (no anulada)
+00:00 +1: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación login: tokens SÓLO en el almacén seguro; en la base sólo datos no secretos
+00:00 +2: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación login: tokens SÓLO en el almacén seguro; en la base sólo datos no secretos
+00:00 +3: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación login: tokens SÓLO en el almacén seguro; en la base sólo datos no secretos
+00:00 +4: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación login: tokens SÓLO en el almacén seguro; en la base sólo datos no secretos
+00:00 +5: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación login: tokens SÓLO en el almacén seguro; en la base sólo datos no secretos
+00:00 +6: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación login: tokens SÓLO en el almacén seguro; en la base sólo datos no secretos
+00:00 +7: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +8: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +9: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +10: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +11: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +12: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +13: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +14: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +15: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +16: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +17: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +18: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +19: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor anulación desde la web conocida en la SIGUIENTE DESCARGA: deja de figurar como verificado; se puede volver a verificar
+00:00 +20: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación acceso vencido (TOKEN_EXPIRED): se renueva con rotación y se reintenta una vez
+00:00 +21: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta ANNULLED: SINCRONIZADA con motivo, sin aplicar el estado viejo, se quita la verificación local anulada; reintentos sin duplicados; el estado se recupera al reabrir
+00:00 +22: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta ANNULLED: SINCRONIZADA con motivo, sin aplicar el estado viejo, se quita la verificación local anulada; reintentos sin duplicados; el estado se recupera al reabrir
+00:00 +23: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta ANNULLED: SINCRONIZADA con motivo, sin aplicar el estado viejo, se quita la verificación local anulada; reintentos sin duplicados; el estado se recupera al reabrir
+00:00 +24: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación DEVICE_REVOKED: se borran la base local, su clave y los tokens
+00:00 +25: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta ANNULLED con una verificación MÁS RECIENTE de otra persona: no se borra; el bien muestra la vigente
+00:00 +26: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta ANNULLED con una verificación MÁS RECIENTE de otra persona: no se borra; el bien muestra la vigente
+00:00 +27: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta ANNULLED con una verificación MÁS RECIENTE de otra persona: no se borra; el bien muestra la vigente
+00:00 +28: C:/xampp/htdocs/invent/mobile/test/auth_campaign_test.dart: Autenticación otro usuario con operaciones PENDIENTES del anterior: no entra y se cierra su sesión nueva
+00:00 +29: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta CURRENT: igual que antes (SINCRONIZADA, toma el estado del servidor, sube la foto)
+00:00 +30: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Verificación anulada en el servidor reenvío del MISMO op_uuid tras perder la respuesta CURRENT: igual que antes (SINCRONIZADA, toma el estado del servidor, sube la foto)
+00:00 +31: C:/xampp/htdocs/invent/mobile/test/fase3_test.dart: Esquema local v2 migración v1 → v2 conserva las operaciones pendientes y agrega base_asset y sync_photos
+00:00 +32: C:/xampp/htdocs/invent/mobile/test/fase3_test.dart: Esquema local v2 migración v1 → v2 conserva las operaciones pendientes y agrega base_asset y sync_photos
+00:00 +33: C:/xampp/htdocs/invent/mobile/test/fase3_test.dart: Esquema local v2 migración v1 → v2 conserva las operaciones pendientes y agrega base_asset y sync_photos
+00:00 +34: C:/xampp/htdocs/invent/mobile/test/fase3_test.dart: Esquema local v2 migración v1 → v2 conserva las operaciones pendientes y agrega base_asset y sync_photos
+00:00 +35: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:00 +36: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:00 +37: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +38: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +39: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +40: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +41: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +42: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +43: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +44: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +45: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +46: C:/xampp/htdocs/invent/mobile/test/anulacion_test.dart: B-2 · Presentación la tarjeta de una operación anulada lo dice y no la muestra como «Sincronizada»
+00:01 +47: C:/xampp/htdocs/invent/mobile/test/fase3_test.dart: Registro local de verificaciones (sin conexión) un bien con verificación PENDIENTE no admite otra hasta sincronizar
+00:01 +48: C:/xampp/htdocs/invent/mobile/test/fase3_test.dart: Registro local de verificaciones (sin conexión) bien no descargado: no se verifica ni se crea (nada en la cola)
+00:01 +49: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +50: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +51: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +52: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +53: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +54: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +55: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +56: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:01 +57: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +58: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +59: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +60: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +61: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +62: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +63: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +64: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +65: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +66: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +67: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +68: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +69: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +70: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +71: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +72: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +73: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +74: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +75: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +76: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +77: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +78: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +79: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +80: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +81: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +82: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +83: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +84: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +85: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +86: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +87: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +88: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +89: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +90: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +91: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +92: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +93: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +94: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +95: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +96: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +97: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +98: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +99: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +100: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +101: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +102: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +103: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +104: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +105: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +106: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +107: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +108: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +109: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +110: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +111: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +112: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +113: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:02 +114: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:03 +115: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:03 +116: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:04 +117: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:04 +118: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:04 +119: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:04 +120: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:05 +120: C:/xampp/htdocs/invent/mobile/test/printing_test.dart: Pantallas con QR_PRINT y sin internet ni impresora: vista previa y «Configurar impresora»
+
+Warning: A call to drag() with finder "Found 1 widget with type "Scrollable" (ignoring all but first): [
+  Scrollable(axisDirection: down, physics: AlwaysScrollableScrollPhysics, restorationId: null, dependencies: [InheritedCupertinoTheme, MediaQuery, ScrollConfiguration, UnmanagedRestorationScope, _InheritedTheme, _LocalizationsScope-[GlobalKey#30558]], state: ScrollableState#0363a(position: ScrollPositionWithSingleContext#d77fa(offset: 0.0, range: 0.0..239.0, viewport: 467.0, ScrollableState, AlwaysScrollableScrollPhysics -> ClampingScrollPhysics -> RangeMaintainingScrollPhysics, IdleScrollActivity#69c50, ScrollDirection.idle), effective physics: AlwaysScrollableScrollPhysics -> ClampingScrollPhysics -> RangeMaintainingScrollPhysics)),
+]" derived an Offset (Offset(400.0, 289.5)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderClipRect#63ce9 relayoutBoundary=up2
+The hit test result at that offset is: HitTestResult(RenderDecoratedBox#02f2d@Offset(184.0, 217.5), RenderSemanticsAnnotations#aa8b3@Offset(184.0, 217.5), RenderRepaintBoundary#c73c5@Offset(184.0, 217.5), RenderIndexedSemantics#86420@Offset(184.0, 217.5), RenderSliverList@(mainAxis: 217.5, crossAxis: 184.0), RenderSliverPadding@(mainAxis: 233.5, crossAxis: 200.0), RenderViewport#51d67@Offset(200.0, 233.5), RenderIgnorePointer#430d2@Offset(200.0, 233.5), RenderSemanticsAnnotations#de4c5@Offset(200.0, 233.5), RenderPointerListener#42cc0@Offset(200.0, 233.5), RenderSemanticsGestureHandler#5738b@Offset(200.0, 233.5), RenderPointerListener#a1d16@Offset(200.0, 233.5), _RenderScrollSemantics#b1251@Offset(200.0, 233.5), RenderClipRect#b61ea@Offset(200.0, 233.5), RenderFlex#7e202@Offset(200.0, 233.5), RenderCustomMultiChildLayoutBox#29c8f@Offset(200.0, 289.5), _RenderInkFeatures#18333@Offset(200.0, 289.5), RenderPhysicalModel#6ae23@Offset(200.0, 289.5), RenderSemanticsAnnotations#295e3@Offset(200.0, 289.5), RenderRepaintBoundary#64e09@Offset(200.0, 289.5), RenderIgnorePointer#93936@Offset(200.0, 289.5), RenderAnimatedOpacity#f8aec@Offset(200.0, 289.5), RenderAnimatedOpacity#3fdce@Offset(200.0, 289.5), _RenderColoredBox#1a78d@Offset(200.0, 289.5), RenderAnimatedOpacity#3d791@Offset(200.0, 289.5), RenderIgnorePointer#d6212@Offset(200.0, 289.5), RenderAnimatedOpacity#8d623@Offset(400.0, 289.5), RenderRepaintBoundary#6cd0e@Offset(400.0, 289.5), RenderSemanticsAnnotations#ddd07@Offset(400.0, 289.5), RenderOffstage#6f37c@Offset(400.0, 289.5), RenderSemanticsAnnotations#67854@Offset(400.0, 289.5), _RenderTheater#27ced@Offset(400.0, 289.5), RenderAbsorbPointer#aeb43@Offset(400.0, 289.5), RenderPointerListener#dbf46@Offset(400.0, 289.5), RenderSemanticsAnnotations#42cf9@Offset(400.0, 289.5), RenderCustomPaint#df36e@Offset(400.0, 289.5), RenderSemanticsAnnotations#ce2fc@Offset(400.0, 289.5), RenderSemanticsAnnotations#ed297@Offset(400.0, 289.5), RenderSemanticsAnnotations#bb908@Offset(400.0, 289.5), RenderTapRegionSurface#91faf@Offset(400.0, 289.5), RenderSemanticsAnnotations#4f90f@Offset(400.0, 289.5), RenderSemanticsAnnotations#80a44@Offset(400.0, 289.5), HitTestEntry<HitTestTarget>#1de34(_ReusableRenderView#282ee), HitTestEntry<HitTestTarget>#6f14c(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.drag (package:flutter_test/src/controller.dart:1604:7)
+#3      WidgetController.dragUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2476:17)
+#4      _rootRun (dart:async/zone_root.dart:35:13)
+#5      _CustomZone.run (dart:async/zone.dart:726:19)
+#6      TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#7      WidgetController.dragUntilVisible (package:flutter_test/src/controller.dart:2469:27)
+#8      WidgetController.scrollUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2439:13)
+#9      _rootRun (dart:async/zone_root.dart:35:13)
+#10     _CustomZone.run (dart:async/zone.dart:726:19)
+#11     TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#12     WidgetController.scrollUntilVisible (package:flutter_test/src/controller.dart:2427:27)
+#13     main.<anonymous closure>.reveal (file:///C:/xampp/htdocs/invent/mobile/test/printing_test.dart:586:56)
+#14     main.<anonymous closure>.<anonymous closure> (file:///C:/xampp/htdocs/invent/mobile/test/printing_test.dart:624:13)
+<asynchronous suspension>
+#15     testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#16     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#17     StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "drag()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to drag() with finder "Found 1 widget with type "Scrollable" (ignoring all but first): [
+  Scrollable(axisDirection: down, physics: AlwaysScrollableScrollPhysics, restorationId: null, dependencies: [InheritedCupertinoTheme, MediaQuery, ScrollConfiguration, UnmanagedRestorationScope, _InheritedTheme, _LocalizationsScope-[GlobalKey#30558]], state: ScrollableState#0363a(position: ScrollPositionWithSingleContext#d77fa(offset: 0.0, range: 0.0..239.0, viewport: 467.0, ScrollableState, AlwaysScrollableScrollPhysics -> ClampingScrollPhysics -> RangeMaintainingScrollPhysics, IdleScrollActivity#69c50, ScrollDirection.idle), effective physics: AlwaysScrollableScrollPhysics -> ClampingScrollPhysics -> RangeMaintainingScrollPhysics)),
+]" derived an Offset (Offset(375.9, 289.5)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderClipRect#63ce9 relayoutBoundary=up2
+The hit test result at that offset is: HitTestResult(RenderDecoratedBox#e55b7@Offset(184.0, 3.5), RenderRepaintBoundary#4b16e@Offset(184.0, 3.5), RenderIndexedSemantics#0e0e2@Offset(184.0, 3.5), RenderSliverList@(mainAxis: 233.5, crossAxis: 184.0), RenderSliverPadding@(mainAxis: 233.5, crossAxis: 200.0), RenderViewport#51d67@Offset(200.0, 233.5), RenderIgnorePointer#430d2@Offset(200.0, 233.5), RenderSemanticsAnnotations#de4c5@Offset(200.0, 233.5), RenderPointerListener#42cc0@Offset(200.0, 233.5), RenderSemanticsGestureHandler#5738b@Offset(200.0, 233.5), RenderPointerListener#a1d16@Offset(200.0, 233.5), _RenderScrollSemantics#b1251@Offset(200.0, 233.5), RenderClipRect#b61ea@Offset(200.0, 233.5), RenderFlex#7e202@Offset(200.0, 233.5), RenderCustomMultiChildLayoutBox#29c8f@Offset(200.0, 289.5), _RenderInkFeatures#18333@Offset(200.0, 289.5), RenderPhysicalModel#6ae23@Offset(200.0, 289.5), RenderSemanticsAnnotations#295e3@Offset(200.0, 289.5), RenderRepaintBoundary#64e09@Offset(200.0, 289.5), RenderIgnorePointer#93936@Offset(200.0, 289.5), RenderAnimatedOpacity#f8aec@Offset(200.0, 289.5), RenderAnimatedOpacity#3fdce@Offset(200.0, 289.5), _RenderColoredBox#1a78d@Offset(200.0, 289.5), RenderAnimatedOpacity#3d791@Offset(200.0, 289.5), RenderIgnorePointer#d6212@Offset(200.0, 289.5), RenderAnimatedOpacity#8d623@Offset(375.9, 289.5), RenderRepaintBoundary#6cd0e@Offset(375.9, 289.5), RenderSemanticsAnnotations#ddd07@Offset(375.9, 289.5), RenderOffstage#6f37c@Offset(375.9, 289.5), RenderSemanticsAnnotations#67854@Offset(375.9, 289.5), _RenderTheater#27ced@Offset(375.9, 289.5), RenderAbsorbPointer#aeb43@Offset(375.9, 289.5), RenderPointerListener#dbf46@Offset(375.9, 289.5), RenderSemanticsAnnotations#42cf9@Offset(375.9, 289.5), RenderCustomPaint#df36e@Offset(375.9, 289.5), RenderSemanticsAnnotations#ce2fc@Offset(375.9, 289.5), RenderSemanticsAnnotations#ed297@Offset(375.9, 289.5), RenderSemanticsAnnotations#bb908@Offset(375.9, 289.5), RenderTapRegionSurface#91faf@Offset(375.9, 289.5), RenderSemanticsAnnotations#4f90f@Offset(375.9, 289.5), RenderSemanticsAnnotations#80a44@Offset(375.9, 289.5), HitTestEntry<HitTestTarget>#3f66e(_ReusableRenderView#282ee), HitTestEntry<HitTestTarget>#d5e08(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.drag (package:flutter_test/src/controller.dart:1604:7)
+#3      WidgetController.dragUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2476:17)
+<asynchronous suspension>
+#4      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130:27)
+<asynchronous suspension>
+#5      WidgetController.scrollUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2439:7)
+<asynchronous suspension>
+#6      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130:27)
+<asynchronous suspension>
+#7      main.<anonymous closure>.<anonymous closure> (file:///C:/xampp/htdocs/invent/mobile/test/printing_test.dart:624:7)
+<asynchronous suspension>
+#8      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#9      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#10     StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "drag()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to drag() with finder "Found 1 widget with type "Scrollable" (ignoring all but first): [
+  Scrollable(axisDirection: down, physics: AlwaysScrollableScrollPhysics, restorationId: null, dependencies: [InheritedCupertinoTheme, MediaQuery, ScrollConfiguration, UnmanagedRestorationScope, _InheritedTheme, _LocalizationsScope-[GlobalKey#30558]], state: ScrollableState#0363a(position: ScrollPositionWithSingleContext#d77fa(offset: 0.0, range: 0.0..239.0, viewport: 467.0, ScrollableState, AlwaysScrollableScrollPhysics -> ClampingScrollPhysics -> RangeMaintainingScrollPhysics, IdleScrollActivity#69c50, ScrollDirection.idle), effective physics: AlwaysScrollableScrollPhysics -> ClampingScrollPhysics -> RangeMaintainingScrollPhysics)),
+]" derived an Offset (Offset(257.6, 289.5)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderClipRect#63ce9 relayoutBoundary=up2
+The hit test result at that offset is: HitTestResult(RenderDecoratedBox#e55b7@Offset(184.0, 153.5), RenderRepaintBoundary#4b16e@Offset(184.0, 153.5), RenderIndexedSemantics#0e0e2@Offset(184.0, 153.5), RenderSliverList@(mainAxis: 233.5, crossAxis: 184.0), RenderSliverPadding@(mainAxis: 233.5, crossAxis: 200.0), RenderViewport#51d67@Offset(200.0, 233.5), RenderIgnorePointer#430d2@Offset(200.0, 233.5), RenderSemanticsAnnotations#de4c5@Offset(200.0, 233.5), RenderPointerListener#42cc0@Offset(200.0, 233.5), RenderSemanticsGestureHandler#5738b@Offset(200.0, 233.5), RenderPointerListener#a1d16@Offset(200.0, 233.5), _RenderScrollSemantics#b1251@Offset(200.0, 233.5), RenderClipRect#b61ea@Offset(200.0, 233.5), RenderFlex#7e202@Offset(200.0, 233.5), RenderCustomMultiChildLayoutBox#29c8f@Offset(200.0, 289.5), _RenderInkFeatures#18333@Offset(200.0, 289.5), RenderPhysicalModel#6ae23@Offset(200.0, 289.5), RenderSemanticsAnnotations#295e3@Offset(200.0, 289.5), RenderRepaintBoundary#64e09@Offset(200.0, 289.5), RenderIgnorePointer#93936@Offset(200.0, 289.5), RenderAnimatedOpacity#f8aec@Offset(200.0, 289.5), RenderAnimatedOpacity#3fdce@Offset(200.0, 289.5), _RenderColoredBox#1a78d@Offset(200.0, 289.5), RenderAnimatedOpacity#3d791@Offset(200.0, 289.5), RenderIgnorePointer#d6212@Offset(200.0, 289.5), RenderAnimatedOpacity#8d623@Offset(257.6, 289.5), RenderRepaintBoundary#6cd0e@Offset(257.6, 289.5), RenderSemanticsAnnotations#ddd07@Offset(257.6, 289.5), RenderOffstage#6f37c@Offset(257.6, 289.5), RenderSemanticsAnnotations#67854@Offset(257.6, 289.5), _RenderTheater#27ced@Offset(257.6, 289.5), RenderAbsorbPointer#aeb43@Offset(257.6, 289.5), RenderPointerListener#dbf46@Offset(257.6, 289.5), RenderSemanticsAnnotations#42cf9@Offset(257.6, 289.5), RenderCustomPaint#df36e@Offset(257.6, 289.5), RenderSemanticsAnnotations#ce2fc@Offset(257.6, 289.5), RenderSemanticsAnnotations#ed297@Offset(257.6, 289.5), RenderSemanticsAnnotations#bb908@Offset(257.6, 289.5), RenderTapRegionSurface#91faf@Offset(257.6, 289.5), RenderSemanticsAnnotations#4f90f@Offset(257.6, 289.5), RenderSemanticsAnnotations#80a44@Offset(257.6, 289.5), HitTestEntry<HitTestTarget>#25cb5(_ReusableRenderView#282ee), HitTestEntry<HitTestTarget>#b3b85(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.drag (package:flutter_test/src/controller.dart:1604:7)
+#3      WidgetController.dragUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2476:17)
+<asynchronous suspension>
+#4      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130:27)
+<asynchronous suspension>
+#5      WidgetController.scrollUntilVisible.<anonymous closure> (package:flutter_test/src/controller.dart:2439:7)
+<asynchronous suspension>
+#6      TestAsyncUtils.guard.<anonymous closure> (package:flutter_test/src/test_async_utils.dart:130:27)
+<asynchronous suspension>
+#7      main.<anonymous closure>.<anonymous closure> (file:///C:/xampp/htdocs/invent/mobile/test/printing_test.dart:624:7)
+<asynchronous suspension>
+#8      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#9      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#10     StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "drag()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+00:05 +121: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:05 +122: C:/xampp/htdocs/invent/mobile/test/fase3_widget_test.dart: formulario: estados oficiales; PARA BAJA hallado exige motivo; guarda sin conexión
+00:05 +123: C:/xampp/htdocs/invent/mobile/test/widget_test.dart: login correcto: Inicio, estado de conexión, plazo offline y campañas asignadas
+00:06 +124: C:/xampp/htdocs/invent/mobile/test/widget_test.dart: login correcto: Inicio, estado de conexión, plazo offline y campañas asignadas
+00:06 +125: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Navegación Perfil: cerrar sesión pide confirmación, informa las pendientes y las conserva
+00:06 +126: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Navegación Perfil: cerrar sesión pide confirmación, informa las pendientes y las conserva
+00:06 +127: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Navegación Perfil: cerrar sesión pide confirmación, informa las pendientes y las conserva
+00:06 +128: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Navegación Perfil: cerrar sesión pide confirmación, informa las pendientes y las conserva
+00:06 +129: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Navegación Perfil: cerrar sesión pide confirmación, informa las pendientes y las conserva
+00:06 +130: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Navegación Perfil: cerrar sesión pide confirmación, informa las pendientes y las conserva
+00:06 +131: C:/xampp/htdocs/invent/mobile/test/printing_test.dart: Pantallas configuración: permiso denegado → Permitir; bloqueado → ajustes de la app
+00:07 +132: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Escáner y resultados resultado de un código no descargado: cada causa con su título
+00:07 +133: C:/xampp/htdocs/invent/mobile/test/printing_test.dart: Pantallas configuración del teléfono (ESC/POS, 300 dpi): sin verificar, aviso de resolución, prueba y verificación medida
+00:07 +134: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Formulario y evidencias miniaturas: contador, retirar una foto y límite de tres
+00:07 +135: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Formulario y evidencias miniaturas: contador, retirar una foto y límite de tres
+00:08 +136: C:/xampp/htdocs/invent/mobile/test/rediseno_test.dart: Formulario y evidencias operaciones: el detalle muestra el motivo y el identificador
+00:08 +137: All tests passed!
+rc=0

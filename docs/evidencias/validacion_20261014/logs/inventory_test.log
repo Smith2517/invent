@@ -1,0 +1,34 @@
+OK     precondición: hay una campaña abierta en la copia
+OK     §3.2 verificar en campaña CERRADA → 422 — status 422
+OK     §3.2 verificar en campaña INEXISTENTE → 422 — status 422
+OK     §3.2 revertir en campaña CERRADA → 422 — status 422
+OK     §3.2 nada registrado en campañas no abiertas
+OK     §3.2 FALTANTE: se registra la verificación — status 200
+OK     §3.2 FALTANTE: el padrón no cambia (oficina, custodio, estado)
+OK     §3.2 FALTANTE: sin movimientos
+OK     §3.2 cambio de custodio en campo → movimiento "Cambio Responsable"
+OK     §3.2 cambio de oficina en campo → movimiento "Cambio Ubicacion"
+OK     §3.2 movimiento con origen y destino correctos
+OK     §1.7 PARA REPARACION cuenta en las estadísticas — antes 0, ahora 1
+OK     §3.2 re-verificar sin cambios no duplica movimientos
+OK     Fase 2 verificar con found no numérico → 422 — status 422
+OK     Fase 2 verificar con found fuera de 0/1 → 422 — status 422
+OK     Fase 2 verificar con estado inexistente → 422 — status 422
+OK     Fase 2 verificar con oficina inexistente → 422 — status 422
+OK     Fase 2 verificar con responsable inexistente → 422 — status 422
+OK     Fase 2 verificar un bien inexistente → error controlado — status 404
+OK     Fase 2 ninguna verificación inválida quedó registrada
+OK     Fase 2 crear campaña sin fecha de inicio → 422 — status 422
+OK     Fase 2 crear campaña fecha imposible → 422 — status 422
+OK     Fase 2 crear campaña título de 151 caracteres → 422 — status 422
+OK     Fase 2 campañas inválidas no se registran
+OK     Fase 2 crear campaña válida → OPEN con fecha y creador — status 200
+OK     Fase 2 segunda campaña del mismo año → rechazada
+OK     §3.2 length=-1, start=-5 → respuesta válida acotada a 500 — filas 500
+OK     §3.2 length=0, start=-5 → respuesta válida acotada a 500 — filas 500
+OK     §3.2 length=100000, start=-5 → respuesta válida acotada a 500 — filas 500
+OK     §3.2 length=10 → 10 filas
+OK     final: bien 10 restaurado
+OK     final: verificaciones y movimientos restaurados
+
+Todas las pruebas de toma de inventario OK

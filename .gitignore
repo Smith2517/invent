@@ -1,10 +1,21 @@
 .env
 
+# Datos locales (backups SQL de producción, Excel patrimoniales, fotos masivas y scripts con credenciales)
+datos_locales/
+
 # Datos patrimoniales / personales (no versionar)
 *.xlsx
+*.xls
+*.XLS
+*.zip
+u500541674_*.sql
 
 # Script de importación con credenciales embebidas: se versionará cuando use .env
 import_all_catalogos_2.py
+
+# Carpetas temporales locales
+scratch/
+_uploads/
 
 # Archivos generados por usuarios (fotos y QR)
 public/assets/uploads/*

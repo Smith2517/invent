@@ -1,0 +1,22 @@
+OK     jpeg válido se guarda como .jpg — /assets/uploads/prueba_2a1ab7f8939bb8f8.jpg
+OK     png válido se guarda como .png — /assets/uploads/prueba_e64e2a648262b028.png
+OK     webp válido se guarda como .webp — /assets/uploads/prueba_4402960032a4bb16.webp
+OK     PHP con extensión de imagen → rechazado
+OK     texto plano → rechazado
+OK     GIF (no permitido) → rechazado
+OK     cabecera JPEG truncada → rechazada
+OK     JPEG con PHP pegado al final: se re-codifica y el PHP desaparece
+OK     metadatos (APP1/EXIF) eliminados al re-codificar
+OK     más de 5 MB → rechazado
+OK     más de 8000 px de lado → rechazado
+OK     nombres aleatorios sin colisión en el mismo segundo
+OK     prefijo saneado (sin ../ ni barras)
+OK     data URI válido
+OK     data URI con PHP declarado como image/png → rechazado
+OK     data URI con base64 inválido → rechazado
+OK     data URI que no es imagen → rechazado
+OK     fromUpload sin is_uploaded_file → rechazado
+OK     endpoint: "foto" con PHP → 422 y no se registra — status 422
+OK     endpoint: ningún archivo nuevo en la carpeta de subidas
+
+Todas las pruebas de subida OK

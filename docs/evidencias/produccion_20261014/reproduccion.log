@@ -1,0 +1,38 @@
+1. Estructura y datos esenciales → db_patrimonio_reproduccion_test
+2. Migraciones 014 y 015 (en orden)
+   aplicada 014_movil_dispositivos_tokens_asignaciones.sql
+   aplicada 015_movil_sincronizacion.sql
+3. Depuración de datos de prueba (sólo en db_patrimonio_reproduccion_test)
+   bienes de prueba: 7 · ubicaciones demo: 2 · responsables demo: 3 · usuarios no administradores: 1
+4. Validación
+OK     Migraciones 014 y 015: 6 tablas móviles y de asignación
+OK     Disparadores: movimientos inmutables (2) + asignación exclusiva (5) — trg_assign_assets_bi,trg_assign_assets_bu,trg_assign_au,trg_assign_bi,trg_assign_bu,trg_movements_sin_delete,trg_movements_sin_update
+OK     015: clave única de exclusividad (active_campaign_id + asset_id) presente
+OK     015: sin la FK prohibida de verificación (la anulación web no rompe el historial)
+OK     Bienes: 713 (los 720 del respaldo menos 7 de prueba), idénticos columna por columna
+OK     Códigos patrimoniales únicos y sin códigos de prueba
+OK     Claves foráneas: 59 revisadas, sin registros huérfanos — []
+OK     Un solo usuario: el administrador, con su id, rol y contraseña almacenada sin cambios
+OK     El administrador gestiona usuarios, campañas, responsables y asignaciones (permisos del rol 1) — 29 permisos
+OK     Maestro roles presente — 3 filas
+OK     Maestro permissions presente — 29 filas
+OK     Maestro role_permissions presente — 48 filas
+OK     Maestro offices presente — 28 filas
+OK     Maestro locations presente — 1 filas
+OK     Maestro responsibles presente — 30 filas
+OK     Maestro asset_categories presente — 7 filas
+OK     Maestro discharge_reasons presente — 6 filas
+OK     Sin datos de prueba: inventory_campaigns vacía
+OK     Sin datos de prueba: inventory_verifications vacía
+OK     Sin datos de prueba: inventory_verification_history vacía
+OK     Sin datos de prueba: movements vacía
+OK     Sin datos de prueba: asset_photos vacía
+OK     Sin datos de prueba: mobile_devices vacía
+OK     Sin datos de prueba: mobile_api_tokens vacía
+OK     Sin datos de prueba: inventory_campaign_assignments vacía
+OK     Sin datos de prueba: inventory_campaign_assignment_assets vacía
+OK     Sin datos de prueba: mobile_sync_operations vacía
+OK     Sin datos de prueba: mobile_sync_photos vacía
+OK     Auditoría: sólo la conciliación AVALON — 603 filas
+
+Base db_patrimonio_reproduccion_test preparada y validada.

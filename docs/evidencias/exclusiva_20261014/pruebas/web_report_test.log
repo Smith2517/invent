@@ -1,0 +1,87 @@
+OK     1 · General sin filtros → todos los bienes vigentes, paginado — status 200
+OK     22 · Totales = conjunto filtrado (cantidad, estado operativo, foto y QR iguales a SQL)
+OK     Fase 8 · Totales sin importes ni depreciación
+OK     Fase 8 · Filas sin columnas administrativas
+OK     2 · Oficina → 259 bienes (igual a SQL) — pantalla 259 / status 200
+OK     3 · Responsable → 270 bienes (igual a SQL) — pantalla 270 / status 200
+OK     4 · Ubicación → 615 bienes (igual a SQL) — pantalla 615 / status 200
+OK     5 · Categoría: SIN CATEGORÍA → 713 bienes (igual a SQL) — pantalla 713 / status 200
+OK     6 · Con QR → 15 bienes (igual a SQL) — pantalla 15 / status 200
+OK     7 · Sin foto → 713 bienes (igual a SQL) — pantalla 713 / status 200
+OK     8 · Condición física → 71 bienes (igual a SQL) — pantalla 71 / status 200
+OK     9 · Rango de fecha de ingreso → 154 bienes (igual a SQL) — pantalla 154 / status 200
+OK     9 · Sólo fecha "desde" → 192 bienes (igual a SQL) — pantalla 192 / status 200
+OK     9 · Sólo fecha "hasta" → 333 bienes (igual a SQL) — pantalla 333 / status 200
+OK     Marca (contiene) → 4 bienes (igual a SQL) — pantalla 4 / status 200
+OK     2 · Oficina: todas las filas devueltas son de esa oficina
+OK     10 · Oficina + condición + año 2006 → 205 (igual a SQL) y ninguna fila fuera del filtro
+OK     10 · Oficina + responsable + condición, con totales por ubicación que suman el total filtrado
+OK     24 · Año de ingreso: sólo bienes de ese año (sin mezclar años)
+OK     11 · Sin resultados → 0 filas y totales en 0
+OK     12 · Oficina inexistente → 422 con mensaje — status 422
+OK     12 · Campaña inexistente → 422 — status 422
+OK     12 · Inventario sin campaña → 422 (nunca se mezclan campañas) — status 422
+OK     12 · Tipo de reporte inexistente → 404 — status 404
+OK     21 · Paginación: páginas de 10, sin repetirse, en el orden pedido
+OK     27 · length inválido → página por defecto (25), sin error
+OK     25 · search_text con ' OR 1=1 → 0 resultados (parámetro, no SQL) — status 200
+OK     25 · office_id "1 OR 1=1" → 422 — status 422
+OK     29 · ORDER BY manipulado → se ignora (lista blanca), sin error y la tabla sigue intacta — status 200
+OK     29 · ORDER BY con subconsulta → ignorado — status 200
+OK     26 · XSS en filtro → JSON (sin HTML ejecutable); el texto sólo vuelve como dato
+OK     26 · XSS en filtro de PDF → 422 sin reflejar el script — status 422
+OK     26 · La vista escapa filas y filtros activos con esc()
+OK     27/28 · estado operativo inválido → 422 — status 422
+OK     27/28 · condición inválida → 422 — status 422
+OK     27/28 · agrupación inválida → 422 — status 422
+OK     27/28 · agrupación administrativa retirada (grupo) → 422 — status 422
+OK     27/28 · año inválido → 422 — status 422
+OK     27/28 · foto inválida → 422 — status 422
+OK     27/28 · categoría inexistente → 422 — status 422
+OK     27/28 · categoría no numérica → 422 — status 422
+OK     27/28 · fecha imposible → 422 — status 422
+OK     27/28 · fecha con otro formato → 422 — status 422
+OK     27/28 · "desde" posterior a "hasta" → 422 — status 422
+OK     27/28 · "desde" futura → 422 — status 422
+OK     27 · tipo de movimiento inexistente → 422 — status 422
+OK     27 · resultado de inventario inventado → 422 — status 422
+OK     14 · CSV de bienes: BOM, 22 columnas operativas (las del CSV de Bienes), una fila por bien — 713 filas
+OK     Fase 8 · CSV sin columnas administrativas
+OK     16 · CSV neutraliza fórmulas (apóstrofo) y conserva el código con ceros iniciales
+OK     15 · CSV respeta los filtros (Malo + oficina → 22 filas, todas Malo)
+OK     CSV con filtro inválido → 422 (no exporta "todo") — status 422
+OK     17 · PDF: válido, con título, filtros aplicados, fecha y usuario
+OK     30 · Consistencia: pantalla, CSV y PDF contienen exactamente los mismos bienes — 34/34/34 de 34
+OK     19/PDF · Varias páginas con el encabezado de la tabla repetido en cada una — 22 páginas
+OK     Fase 8 · PDF de bienes sin importes ni columnas administrativas
+OK     23 · Inventario 2093: sólo su verificación (1 no encontrado), resto pendientes — status 200
+OK     23 · Inventario 2026: no incluye la verificación de 2093
+OK     9 · Inventario filtrado por resultado: el bien no encontrado, con usuario, fecha y condición
+OK     18 · PDF de campaña: campaña, año, estado, fechas y totales de esa campaña; sin datos de otra
+OK     CSV de campaña: sólo los registros de la campaña filtrada
+OK     19 · Movimientos sin filtros = total de movimientos (más reciente primero) — status 200
+OK     19 · Movimientos filtrados por tipo
+OK     19 · Movimientos sin origen registrado (anteriores a la Fase 5)
+OK     19 · Movimientos por oficina (origen o destino) y fecha
+OK     20 · Bajas = bienes con estado operativo DADO_DE_BAJA (incluye las bajas históricas con deleted_at) — status 200
+OK     Fase 8 · Bajas sin importes
+OK     20 · Un bien vigente en "Chatarra" NO aparece en Bajas
+OK     20 · …y sí en Bienes con condición "Chatarra" (estado operativo: ACTIVO)
+OK     Bienes con estado operativo "dado de baja" = mismas cifras que Bajas (búsqueda general de bajas)
+OK     Fase 8 · Bienes con estado TODOS = todos los registros
+OK     20 · PDF de bajas aclara que baja ≠ Chatarra
+OK     13 · Sin REPORT_VIEW → 403 — status 403
+OK     13 · Sin REPORT_VIEW → la pantalla redirige a /forbidden — status 302
+OK     13 · REPORT_VIEW sin el permiso del módulo → inventario 403 — status 403
+OK     13 · REPORT_VIEW sin el permiso del módulo → movimientos 403 — status 403
+OK     13 · REPORT_VIEW sin el permiso del módulo → bajas 403 — status 403
+OK     13 · Sin REPORT_EXCEL → CSV denegado — status 302
+OK     13 · Sin REPORT_PDF → PDF denegado — status 302
+OK     Fase 8 · 13 · Visibilidad institucional: un usuario no administrador con REPORT_VIEW ve todo el padrón
+OK     13 · Sin sesión → login — status 302
+OK     Consulta POST sin CSRF → 403 — status 403
+OK     Compatibilidad: /api/reports/buscar con search_text sigue respondiendo — status 200
+OK     Pantalla de reportes con sus 4 pestañas
+OK     final: bienes 10 y 11 restaurados, sin campaña ni rol de prueba
+
+Todas las pruebas de reportes OK

@@ -115,7 +115,7 @@ class ReportService
         LEFT JOIN `locations` l ON l.id = a.location_id
         LEFT JOIN `responsibles` r ON r.id = a.responsible_id
         LEFT JOIN `discharge_reasons` dr ON dr.code = a.discharge_reason
-        LEFT JOIN `archive_reasons` ar ON ar.id = a.archive_reason_id";
+        LEFT JOIN `discharge_reasons` ar ON ar.id = a.archive_reason_id";   // migración 009: motivos de baja
 
     public const ASSET_ORDER = [
         'custom_code' => 'a.custom_code', 'type' => 'a.type', 'category' => 'c.name', 'office' => 'o.name',
@@ -193,7 +193,11 @@ class ReportService
         $ids = ['office_id' => ['offices', 'oficina', 'a.office_id'], 'responsible_id' => ['responsibles', 'responsable', 'a.responsible_id'],
                 'location_id' => ['locations', 'ubicación', 'a.location_id']];
         foreach ($ids as $k => [$table, $label, $col]) {
-            if (($id = $this->idFilter($in, $k, $table, $label, $error)) !== null) {
+            // Fase 9: 'SIN' = asignación PENDIENTE (NULL: AVALON no la informa)
+            if (strtoupper(trim((string)($in[$k] ?? ''))) === 'SIN') {
+                $w[] = "{$col} IS NULL";
+                $applied[ucfirst($label)] = 'PENDIENTE';
+            } elseif (($id = $this->idFilter($in, $k, $table, $label, $error)) !== null) {
                 $w[] = "{$col} = :i_{$k}";
                 $p["i_{$k}"] = $id;
                 $applied[ucfirst($label)] = $this->label($table, $id);
@@ -247,7 +251,8 @@ class ReportService
     {
         $expr = match ($table) {
             'responsibles' => "TRIM(CONCAT(COALESCE(names, ''), ' ', COALESCE(surnames, '')))",
-            'groups', 'subgroups' => 'description',
+            'inventory_campaigns' => "CONCAT(year, ' · ', title)",   // Fase 12: estas tablas no tienen columna name (antes: error 500)
+            'users' => 'full_name',
             default => 'name',
         };
         $st = $this->db->prepare("SELECT {$expr} FROM `{$table}` WHERE id = :id");
@@ -297,17 +302,24 @@ class ReportService
             return ['error' => $error];
         }
         $where = implode(' AND ', $w);
-        $st = $this->db->prepare("SELECT COUNT(*) AS total,
-                SUM(a.asset_status = 'Bueno') AS bueno, SUM(a.asset_status = 'Regular') AS regular,
-                SUM(a.asset_status = 'Malo') AS malo, SUM(a.asset_status = 'Chatarra') AS chatarra,
+        // Fase 9: una suma por cada condición de Asset::CONDITIONS (lista blanca: los alias son índices, no datos)
+        $condSql = implode(', ', array_map(fn($i) => "SUM(a.asset_status = :cnd{$i}) AS cnd{$i}", array_keys(Asset::CONDITIONS)));
+        $pt = $p;   // parámetros sólo de esta consulta (la agrupación de abajo usa $p)
+        foreach (Asset::CONDITIONS as $i => $c) {
+            $pt["cnd{$i}"] = $c;
+        }
+        $st = $this->db->prepare("SELECT COUNT(*) AS total, {$condSql},
+                SUM(a.office_id IS NULL) AS sin_oficina, SUM(a.location_id IS NULL) AS sin_ubicacion, SUM(a.responsible_id IS NULL) AS sin_responsable,
                 SUM(a.operational_status = 'ACTIVO') AS activos, SUM(a.operational_status = 'ARCHIVADO') AS archivados,
                 SUM(a.operational_status = 'DADO_DE_BAJA') AS bajas, SUM(a.category_id IS NULL) AS sin_categoria,
                 SUM(NULLIF(a.main_photo, '') IS NOT NULL) AS con_foto, SUM(NULLIF(a.qr_code, '') IS NOT NULL) AS con_qr " . self::ASSET_FROM . " WHERE {$where}");
-        $st->execute($p);
+        $st->execute($pt);
         $t = array_map('intval', $st->fetch(PDO::FETCH_ASSOC));
         $totals = [
             'total' => $t['total'],
-            'by_condition' => ['Bueno' => $t['bueno'], 'Regular' => $t['regular'], 'Malo' => $t['malo'], 'Chatarra' => $t['chatarra']],
+            'by_condition' => array_combine(Asset::CONDITIONS, array_map(fn($i) => $t["cnd{$i}"], array_keys(Asset::CONDITIONS))),
+            // Fase 9: asignaciones pendientes (sin dato en AVALON)
+            'sin_oficina' => $t['sin_oficina'], 'sin_ubicacion' => $t['sin_ubicacion'], 'sin_responsable' => $t['sin_responsable'],
             'by_operational' => ['ACTIVO' => $t['activos'], 'ARCHIVADO' => $t['archivados'], 'DADO_DE_BAJA' => $t['bajas']],
             'sin_categoria' => $t['sin_categoria'],
             'con_foto' => $t['con_foto'], 'sin_foto' => $t['total'] - $t['con_foto'],

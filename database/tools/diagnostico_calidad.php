@@ -34,8 +34,8 @@ $check = function (string $tipo, string $tabla, string $campo, string $sql, stri
 $activo = 'a.deleted_at IS NULL';
 
 // 1. Referencias de bienes vigentes a catálogos dados de baja o inactivos (las FK impiden ids inexistentes)
-$refs = ['subgroup_id' => 'subgroups', 'responsible_id' => 'responsibles', 'office_id' => 'offices',
-         'location_id' => 'locations', 'funding_source_id' => 'funding_sources'];
+// Fase 14: sin subgrupo ni fuente de financiamiento (columnas y catálogos de AVALON eliminados, migraciones 011 y 012)
+$refs = ['responsible_id' => 'responsibles', 'office_id' => 'offices', 'location_id' => 'locations'];
 foreach ($refs as $col => $tab) {
     $check('REFERENCIA_INACTIVA', 'assets', $col,
         "SELECT a.id, a.{$col} AS valor FROM assets a JOIN `{$tab}` t ON t.id = a.{$col}
@@ -63,12 +63,7 @@ $check('REFERENCIA_INACTIVA', 'inventory_verifications', 'asset_id',
     'Verificación de un bien que hoy figura dado de baja.', 'Informativo: confirmar si la baja fue posterior a la constatación.');
 
 // 3. Códigos de texto de assets que no existen en su catálogo (no hay FK: son códigos, no ids)
-$codes = [
-    ['cost_center_code', "SELECT 1 FROM cost_centers c WHERE c.code = a.cost_center_code AND c.deleted_at IS NULL", 'centros de costo'],
-    ['asset_account', "SELECT 1 FROM accounting_accounts c WHERE c.code = a.asset_account AND c.deleted_at IS NULL", 'plan de cuentas (accounting_accounts)'],
-    ['depreciation_account_39', "SELECT 1 FROM accounting_accounts c WHERE c.code = a.depreciation_account_39 AND c.deleted_at IS NULL", 'plan de cuentas (accounting_accounts)'],
-    ['depreciation_account_68', "SELECT 1 FROM accounting_accounts c WHERE c.code = a.depreciation_account_68 AND c.deleted_at IS NULL", 'plan de cuentas (accounting_accounts)'],
-    ['sunass_class', "SELECT 1 FROM sunass_classes c WHERE c.code = a.sunass_class AND c.deleted_at IS NULL", 'clases SUNASS'],
+$codes = [   // Fase 14: sólo el motivo de baja (centro de costo, cuentas y SUNASS se eliminaron)
     ['discharge_reason', "SELECT 1 FROM discharge_reasons c WHERE (c.code = a.discharge_reason OR c.name = a.discharge_reason) AND c.deleted_at IS NULL", 'motivos de baja'],
 ];
 foreach ($codes as [$col, $exists, $cat]) {
@@ -78,18 +73,13 @@ foreach ($codes as [$col, $exists, $cat]) {
         'Cotejar con el Excel de origen y corregir el código del bien o registrar el código en el catálogo.');
 }
 
-// 4. Campos obligatorios para la gestión patrimonial y contable vacíos
-foreach (['type' => 'denominación', 'asset_account' => 'cuenta contable', 'accounting_class' => 'clase contable',
-          'historical_cost' => 'costo histórico', 'acquisition_date' => 'fecha de adquisición'] as $col => $label) {
-    $check($col === 'asset_account' || $col === 'accounting_class' ? 'CONTABILIDAD_INCOMPLETA' : 'CAMPO_VACIO', 'assets', $col,
+// 4. Campos obligatorios vacíos (Fase 14: sólo los del modelo físico; los contables de AVALON se eliminaron)
+foreach (['type' => 'denominación'] as $col => $label) {
+    $check('CAMPO_VACIO', 'assets', $col,
         "SELECT a.id, a.{$col} AS valor FROM assets a WHERE {$activo} AND (a.{$col} IS NULL OR a.{$col} = '')",
         "El bien vigente no tiene {$label}.",
         'Completar desde la documentación de ingreso (no inventar valores).');
 }
-$check('CONTABILIDAD_INCOMPLETA', 'assets', 'depreciation_account_39',
-    "SELECT a.id, CONCAT_WS(' / ', NULLIF(a.depreciation_account_39,''), NULLIF(a.depreciation_account_68,'')) AS valor FROM assets a
-     WHERE {$activo} AND a.depreciation_percentage > 0 AND (IFNULL(a.depreciation_account_39,'') = '' OR IFNULL(a.depreciation_account_68,'') = '')",
-    'El bien deprecia pero le falta la cuenta 39 o la 68.', 'Completar las cuentas de depreciación según la clase contable.');
 
 // 5. Formatos
 $check('FORMATO_INVALIDO', 'assets', 'custom_code',
@@ -114,7 +104,7 @@ foreach (['responsibles' => 'r', 'users' => 'u'] as $tab => $al) {
 }
 
 // 6. Fechas
-$dates = ['entry_date', 'acquisition_date', 'delivery_date', 'last_depreciation_date', 'discharge_date'];
+$dates = ['entry_date', 'discharge_date'];   // Fase 14: adquisición, entrega y última depreciación se eliminaron
 foreach ($dates as $col) {
     $check('FECHA_CERO', 'assets', $col,
         "SELECT a.id, '0000-00-00' AS valor FROM assets a WHERE a.{$col} = '0000-00-00'",
@@ -126,34 +116,12 @@ foreach ($dates as $col) {
         "SELECT a.id, a.{$col} AS valor FROM assets a WHERE a.{$col} > '0000-00-00' AND a.{$col} < '1900-01-01'",
         'Fecha anterior a 1900.', 'Verificar con la documentación.');
 }
-$check('FECHA_INCOHERENTE', 'assets', 'acquisition_date',
-    "SELECT a.id, CONCAT('adquisición ', a.acquisition_date, ' > ingreso ', a.entry_date) AS valor FROM assets a
-     WHERE a.acquisition_date > '0000-00-00' AND a.acquisition_date > a.entry_date",
-    'La fecha de adquisición es posterior a la de ingreso.', 'Confirmar cuál de las dos es la correcta (la aplicación no lo bloquea: requiere decisión de negocio).');
-$check('FECHA_INCOHERENTE', 'assets', 'delivery_date',
-    "SELECT a.id, CONCAT('entrega ', a.delivery_date, ' < adquisición ', a.acquisition_date) AS valor FROM assets a
-     WHERE a.delivery_date > '0000-00-00' AND a.acquisition_date > '0000-00-00' AND a.delivery_date < a.acquisition_date",
-    'La fecha de entrega es anterior a la de adquisición.', 'Verificar con la documentación.');
 $check('FECHA_INCOHERENTE', 'assets', 'discharge_date',
     "SELECT a.id, CONCAT('baja ', a.discharge_date, ' < ingreso ', a.entry_date) AS valor FROM assets a
      WHERE a.discharge_date > '0000-00-00' AND a.discharge_date < a.entry_date",
     'La fecha de baja es anterior a la de ingreso.', 'Verificar con la resolución de baja.');
 
-// 7. Importes y porcentajes
-foreach (['historical_cost', 'improvements', 'book_value', 'residual_value', 'accumulated_depreciation_prior', 'current_depreciation'] as $col) {
-    $check('VALOR_INVALIDO', 'assets', $col,
-        "SELECT a.id, a.{$col} AS valor FROM assets a WHERE a.{$col} < 0",
-        'Importe negativo.', 'Verificar con contabilidad.');
-}
-$check('VALOR_INVALIDO', 'assets', 'net_value',
-    "SELECT a.id, a.net_value AS valor FROM assets a WHERE {$activo} AND a.net_value < 0",
-    'Valor neto negativo (depreciación acumulada mayor que el valor en libros).', 'Revisar el cálculo de depreciación con contabilidad.');
-$check('VALOR_INVALIDO', 'assets', 'depreciation_percentage',
-    'SELECT a.id, a.depreciation_percentage AS valor FROM assets a WHERE a.depreciation_percentage > 100 OR a.depreciation_percentage < 0',
-    'Porcentaje de depreciación fuera de 0–100.', 'Corregir según la clase contable.');
-$check('VALOR_INVALIDO', 'assets', 'useful_life',
-    'SELECT a.id, a.useful_life AS valor FROM assets a WHERE a.useful_life > 100',
-    'Vida útil mayor a 100 años.', 'Corregir según la clase contable.');
+// 7. Importes y porcentajes: Fase 14, eliminados con los datos contables de AVALON (migración 011)
 
 // 8. Estados
 $check('ESTADO_INVALIDO', 'assets', 'asset_status',
@@ -175,21 +143,14 @@ $check('ESTADO_PATRIMONIAL_AMBIGUO', 'assets', 'deleted_at',
 $dups = [
     ['assets', 'custom_code', "SELECT a.id, a.custom_code AS valor FROM assets a JOIN (SELECT custom_code FROM assets GROUP BY custom_code HAVING COUNT(*) > 1) d ON d.custom_code = a.custom_code"],
     ['assets', 'serial_number', "SELECT a.id, a.serial_number AS valor FROM assets a JOIN (SELECT serial_number FROM assets WHERE deleted_at IS NULL AND serial_number NOT IN ('', 'S/N', 'SN', 'S/S', '-', 'NO TIENE', 'N/A') GROUP BY serial_number HAVING COUNT(*) > 1) d ON d.serial_number = a.serial_number WHERE {$activo}"],
-    ['assets', 'previous_code', "SELECT a.id, a.previous_code AS valor FROM assets a JOIN (SELECT previous_code FROM assets WHERE deleted_at IS NULL AND IFNULL(previous_code,'') <> '' GROUP BY previous_code HAVING COUNT(*) > 1) d ON d.previous_code = a.previous_code WHERE {$activo}"],
     ['responsibles', 'dni', "SELECT r.id, r.dni AS valor FROM responsibles r JOIN (SELECT dni FROM responsibles WHERE deleted_at IS NULL GROUP BY dni HAVING COUNT(*) > 1) d ON d.dni = r.dni WHERE r.deleted_at IS NULL"],
-    ['accounting_accounts', 'code', "SELECT c.id, c.code AS valor FROM accounting_accounts c JOIN (SELECT code FROM accounting_accounts WHERE deleted_at IS NULL GROUP BY code HAVING COUNT(*) > 1) d ON d.code = c.code WHERE c.deleted_at IS NULL"],
-    ['asset_accounts', 'code', "SELECT c.id, c.code AS valor FROM asset_accounts c JOIN (SELECT code FROM asset_accounts WHERE deleted_at IS NULL GROUP BY code HAVING COUNT(*) > 1) d ON d.code = c.code WHERE c.deleted_at IS NULL"],
 ];
 foreach ($dups as [$tab, $col, $sql]) {
     $check('POSIBLE_DUPLICADO', $tab, $col, $sql, "Valor de {$col} repetido en varios registros.",
         'Revisar caso por caso; no eliminar ni unificar sin autorización (pueden ser bienes distintos mal codificados).');
 }
 
-// 10. Contabilidad: asset_accounts (catálogo no usado por la aplicación) frente al plan de cuentas
-$check('CONTABILIDAD_INCOMPLETA', 'asset_accounts', 'code',
-    "SELECT c.id, c.code AS valor FROM asset_accounts c WHERE c.deleted_at IS NULL
-     AND NOT EXISTS (SELECT 1 FROM accounting_accounts p WHERE p.code = c.code AND p.deleted_at IS NULL)",
-    'La cuenta de activo no existe en el plan de cuentas (accounting_accounts).', 'Decisión contable: confirmar la cuenta vigente.');
+// 10. Contabilidad: Fase 14, sin catálogos contables (asset_accounts y accounting_accounts eliminados, migración 012)
 
 // 11. Archivos de QR y fotos referenciados que no existen en disco
 $uploads = dirname(__DIR__, 2) . '/public/assets/uploads/';

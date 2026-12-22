@@ -1,0 +1,15 @@
+OK     origen db_patrimonio_test disponible
+OK     volcado de db_patrimonio_test
+OK     db_patrimonio_validacion_test creada desde db_patrimonio_test
+OK     migración 014 aplicada
+OK     segunda ejecución de la 014 se niega («ya aplicada») — ERROR 1644 (45000) at line 19: Migracion 014: las tablas moviles ya existen (migracion ya aplicada)
+OK     rollback 014 (tablas vacías)
+OK     014 aplicada de nuevo
+OK     migración 015 aplicada (2 tablas + 3 columnas)
+OK     segunda ejecución de la 015 se niega («ya aplicada») — ERROR 1644 (45000) at line 32: Migracion 015: ya aplicada
+OK     rollback 015 (sin operaciones)
+OK     015 aplicada de nuevo
+OK     Disparador: una asignación dinámica (no LISTA) se rechaza sin mantenimiento autorizado — SQLSTATE[45000]: <<Unknown error>>: 1644 Asignaciones: solo se crean por lista de bienes (exclusividad por campana)
+OK     CHECK: CAMPANA sin nota de autorización se rechaza (aun con mantenimiento) — SQLSTATE[23000]: Integrity constraint violation: 4025 CONSTRAINT `chk_assign_campana_autorizada` failed for `db_patrimonio_validacion_test`.`inventory_campaign_assignments`
+
+Base aislada lista: db_patrimonio_validacion_test

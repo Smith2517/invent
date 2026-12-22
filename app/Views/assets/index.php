@@ -14,7 +14,7 @@ $can = [
 $respLabel = fn($r) => trim(($r['names'] ?? '') . ' ' . ($r['surnames'] ?? '')) . (!empty($r['dni']) ? ' (' . $r['dni'] . ')' : '');
 $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 ?>
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/html5-qrcode-2.3.8/html5-qrcode.min.js" type="text/javascript"></script>
 <style>
 #assetForm .section-title { font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; color: #2563eb; font-weight: 700; border-bottom: 1px solid #e2e8f0; padding-bottom: .25rem; margin: 1rem 0 .6rem; }
 #assetForm .section-title:first-child { margin-top: 0; }
@@ -34,7 +34,7 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-primary rounded-3 btn-scan-qr"><i class="fa-solid fa-qrcode me-2"></i> Escanear QR</button>
             <?php if ($can['export']): ?>
-                <a href="<?= BASE_URL ?>/bienes/exportar" class="btn btn-outline-success rounded-3" id="btnExportCsv"><i class="fa-solid fa-file-csv me-2"></i> Exportar CSV</a>
+                <a href="<?= BASE_URL ?>/bienes/exportar" class="btn btn-excel rounded-3" id="btnExportExcel" title="Descargar el padrón en Excel (.xlsx) con el estado operativo seleccionado"><i class="fa-solid fa-file-excel me-2"></i> Exportar Excel</a>
             <?php endif; ?>
             <?php if ($can['create']): ?>
                 <button type="button" class="btn btn-primary rounded-3 btn-create-asset"><i class="fa-solid fa-plus me-2"></i> Registrar Bien</button>
@@ -77,6 +77,15 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                         <?php foreach ($statusLabels as $k => $v): ?><option value="<?= $h($k) ?>"><?= $h($v) ?></option><?php endforeach; ?>
                         <option value="TODOS">Todos (incluye dados de baja)</option>
                     </select>
+                    <?php if (!empty($inventoryCampaign)): ?>
+                    <label for="inventoryFilter" class="small fw-semibold text-secondary mb-0 ms-md-3">Inventario <?= (int)$inventoryCampaign['year'] ?>:</label>
+                    <select class="form-select form-select-sm w-auto" id="inventoryFilter" title="Resultado en la campaña «<?= $h($inventoryCampaign['title']) ?>»">
+                        <option value="">Todos</option>
+                        <option value="ENCONTRADO">Encontrado</option>
+                        <option value="NO_ENCONTRADO">No encontrado</option>
+                        <option value="PENDIENTE">Pendiente</option>
+                    </select>
+                    <?php endif; ?>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle" id="assetsTable" style="width:100%">
@@ -90,6 +99,7 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                                 <th>Ubicación</th>
                                 <th class="text-center">Condición</th>
                                 <th class="text-center">Estado</th>
+                                <th class="text-center">Inventario<?= !empty($inventoryCampaign) ? ' ' . (int)$inventoryCampaign['year'] : '' ?></th>
                                 <th class="text-center" style="width: 150px;">Acciones</th>
                             </tr>
                         </thead>
@@ -134,27 +144,14 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                             <?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>"><?= $h($c['name']) ?></option><?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label for="asset_status" class="form-label">Condición física <span class="text-danger">*</span></label>
-                        <select class="form-select rounded-3" id="asset_status" name="asset_status" required>
-                            <?php foreach ($conditions as $c): ?><option value="<?= $h($c) ?>"><?= $h($c) ?></option><?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label for="entry_date" class="form-label">Fecha de ingreso <span class="text-danger">*</span></label>
-                        <input type="date" class="form-control rounded-3" id="entry_date" name="entry_date" max="<?= date('Y-m-d') ?>" required>
-                    </div>
-                </div>
-
-                <div class="section-title">Especificaciones</div>
-                <div class="row g-2">
-                    <div class="col-md-4"><label for="brand" class="form-label">Marca</label><input type="text" class="form-control rounded-3" id="brand" name="brand" maxlength="100"></div>
-                    <div class="col-md-4"><label for="model" class="form-label">Modelo</label><input type="text" class="form-control rounded-3" id="model" name="model" maxlength="100"></div>
-                    <div class="col-md-4"><label for="serial_number" class="form-label">Número de serie</label><input type="text" class="form-control rounded-3" id="serial_number" name="serial_number" maxlength="100"></div>
+                    <div class="col-md-6"><label for="brand" class="form-label">Marca</label><input type="text" class="form-control rounded-3" id="brand" name="brand" maxlength="100"></div>
+                    <div class="col-md-6"><label for="model" class="form-label">Modelo</label><input type="text" class="form-control rounded-3" id="model" name="model" maxlength="100"></div>
+                    <div class="col-md-6"><label for="serial_number" class="form-label">Número de serie</label><input type="text" class="form-control rounded-3" id="serial_number" name="serial_number" maxlength="100"></div>
                     <div class="col-12"><label for="characteristics" class="form-label">Características</label><textarea class="form-control rounded-3" id="characteristics" name="characteristics" rows="2"></textarea></div>
                 </div>
 
-                <div class="section-title">Asignación y ubicación</div>
+                <!-- Fase 11: secciones del modelo físico-operativo (Identificación · Asignación física · Estado · Fotografía · Observaciones) -->
+                <div class="section-title">Asignación física</div>
                 <div class="row g-2">
                     <div class="col-md-6">
                         <label for="office_id" class="form-label">Oficina <span class="text-danger">*</span></label>
@@ -180,7 +177,35 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                     </div>
                 </div>
 
-                <div class="section-title">Fotografías y observaciones</div>
+                <div class="section-title">Estado</div>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label for="asset_status" class="form-label">Estado de conservación <span class="text-danger">*</span></label>
+                        <select class="form-select rounded-3" id="asset_status" name="asset_status" required>
+                            <?php foreach ($conditionOptions as $value => $text): ?><option value="<?= $h($value) ?>"><?= $h($text) ?></option><?php endforeach; ?>
+                        </select>
+                        <div class="form-text">PARA BAJA es una propuesta: no da de baja ni archiva el bien.</div>
+                    </div>
+                    <!-- Fase 15: motivo de baja del estado PARA BAJA (catálogo discharge_reasons; se guarda su id) -->
+                    <div class="col-md-6 d-none" id="conditionReasonWrap">
+                        <label for="condition_reason_id" class="form-label">Motivo de baja <span class="text-danger">*</span></label>
+                        <select class="form-select rounded-3" id="condition_reason_id" name="condition_reason_id" disabled>
+                            <option value="">— Seleccione —</option>
+                            <?php foreach ($archiveReasons as $r): ?><option value="<?= (int)$r['id'] ?>"><?= $h($r['code'] . ' - ' . $r['name']) ?></option><?php endforeach; ?>
+                        </select>
+                        <?php if (!$archiveReasons): ?>
+                            <div class="alert alert-warning small py-2 mt-2 mb-0">No hay <strong>Motivos de Baja</strong> activos: regístrelos en
+                                <a href="<?= BASE_URL ?>/discharge-reasons">Motivos de Baja</a> antes de usar el estado PARA BAJA.</div>
+                        <?php endif; ?>
+                        <div class="form-text" id="conditionReasonHelp"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="entry_date" class="form-label">Fecha de ingreso <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control rounded-3" id="entry_date" name="entry_date" max="<?= date('Y-m-d') ?>" required>
+                    </div>
+                </div>
+
+                <div class="section-title">Fotografía y QR</div>
                 <div class="row g-2">
                     <div class="col-md-6">
                         <label for="main_photo" class="form-label">Fotografía principal</label>
@@ -191,6 +216,11 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                         <label for="photos" class="form-label">Fotografías adicionales (hasta 10)</label>
                         <input type="file" class="form-control rounded-3" id="photos" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple>
                     </div>
+                    <div class="col-12 form-text">El código QR se genera automáticamente con el código patrimonial. Las fotos de evidencia del inventario no reemplazan la fotografía principal.</div>
+                </div>
+
+                <div class="section-title">Observaciones</div>
+                <div class="row g-2">
                     <div class="col-12"><label for="observations" class="form-label">Observaciones</label><textarea class="form-control rounded-3" id="observations" name="observations" rows="2"></textarea></div>
                 </div>
 
@@ -239,7 +269,7 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                         <div class="row g-3">
                             <div class="col-12"><div class="detail-label">Nombre del bien</div><div class="detail-value fw-semibold fs-6" id="d_type"></div></div>
                             <div class="col-md-4"><div class="detail-label">Categoría</div><div class="detail-value" id="d_category"></div></div>
-                            <div class="col-md-4"><div class="detail-label">Condición física</div><div class="detail-value" id="d_condition"></div></div>
+                            <div class="col-md-4"><div class="detail-label">Estado de conservación</div><div class="detail-value" id="d_condition"></div></div>
                             <div class="col-md-4"><div class="detail-label">Fecha de ingreso</div><div class="detail-value" id="d_entry"></div></div>
                             <div class="col-md-4"><div class="detail-label">Marca</div><div class="detail-value" id="d_brand"></div></div>
                             <div class="col-md-4"><div class="detail-label">Modelo</div><div class="detail-value" id="d_model"></div></div>
@@ -355,13 +385,13 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                 <p class="small text-muted">El bien archivado sigue en el padrón y es inventariable, pero no está en uso operativo. Puede reactivarse.</p>
                 <?php if (!$archiveReasons): ?>
-                    <div class="alert alert-warning small py-2">No hay motivos de archivamiento registrados. Regístrelos en <a href="<?= BASE_URL ?>/archive-reasons">Motivos de Archivamiento</a>.</div>
+                    <div class="alert alert-warning small py-2">No hay <strong>Motivos de Baja</strong> activos. El archivamiento usa ese catálogo: regístrelos en <a href="<?= BASE_URL ?>/discharge-reasons">Motivos de Baja</a>.</div>
                 <?php endif; ?>
                 <div class="mb-2">
                     <label for="archive_reason_id" class="form-label small fw-semibold">Motivo <span class="text-danger">*</span></label>
                     <select class="form-select rounded-3" id="archive_reason_id" name="archive_reason_id" required>
                         <option value="">— Seleccione —</option>
-                        <?php foreach ($archiveReasons as $a): ?><option value="<?= (int)$a['id'] ?>"><?= $h($a['name']) ?></option><?php endforeach; ?>
+                        <?php foreach ($archiveReasons as $a): ?><option value="<?= (int)$a['id'] ?>"><?= $h($a['code'] . ' - ' . $a['name']) ?></option><?php endforeach; ?>
                     </select>
                 </div>
                 <div>
@@ -417,9 +447,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---------------- Listado ----------------
     const statusFilter = document.getElementById('statusFilter');
+    const inventoryFilter = document.getElementById('inventoryFilter');   // 2026-12-02 (no existe si no hay campañas)
+    const invValue = () => inventoryFilter ? inventoryFilter.value : '';
     const assetsTable = $('#assetsTable').DataTable({
         processing: true, serverSide: true,
-        ajax: { url: `${BASE}/api/bienes/datatable`, type: 'POST', data: d => { d.csrf_token = CSRF; d.operational_status = statusFilter.value; } },
+        ajax: { url: `${BASE}/api/bienes/datatable`, type: 'POST', data: d => { d.csrf_token = CSRF; d.operational_status = statusFilter.value; d.inventory_result = invValue(); } },
         columns: [
             { data: 'custom_code', className: 'fw-bold text-primary font-monospace' },
             { data: 'type_info' },
@@ -429,14 +461,16 @@ document.addEventListener('DOMContentLoaded', function () {
             { data: 'location_name', className: 'small' },
             { data: 'status_badge', className: 'text-center' },
             { data: 'operational_badge', className: 'text-center' },
+            { data: 'inventory_badge', className: 'text-center', orderable: false, searchable: false },
             { data: 'actions', className: 'text-center', orderable: false, searchable: false }
         ],
         order: [[0, 'asc']], pageLength: 25, lengthMenu: [10, 25, 50, 100],
-        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json' }
+        language: window.DT_ES
     });
-    const exportLink = document.getElementById('btnExportCsv');
-    const syncExport = () => { if (exportLink) exportLink.href = `${BASE}/bienes/exportar?operational_status=${encodeURIComponent(statusFilter.value)}`; };
+    const exportLink = document.getElementById('btnExportExcel');
+    const syncExport = () => { if (exportLink) exportLink.href = `${BASE}/bienes/exportar?operational_status=${encodeURIComponent(statusFilter.value)}&inventory_result=${encodeURIComponent(invValue())}`; };
     statusFilter.addEventListener('change', () => { syncExport(); assetsTable.ajax.reload(); });
+    if (inventoryFilter) inventoryFilter.addEventListener('change', () => { syncExport(); assetsTable.ajax.reload(); });
     document.querySelectorAll('.card-status-filter').forEach(c => c.addEventListener('click', () => { statusFilter.value = c.dataset.filter; syncExport(); assetsTable.ajax.reload(); }));
     syncExport();
     const reloadTable = () => assetsTable.ajax.reload(null, false);
@@ -449,13 +483,42 @@ document.addEventListener('DOMContentLoaded', function () {
     const categorySelect = document.getElementById('category_id');
     const setField = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
 
+    // Fase 15 · Estado de conservación y motivo de baja de «PARA BAJA» (catálogo discharge_reasons)
+    const COND_LABELS = <?= json_encode($conditionLabels, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const FOR_DISCHARGE = 'Para Baja';
+    const statusSel = document.getElementById('asset_status');
+    const reasonSel = document.getElementById('condition_reason_id');
+    const reasonWrap = document.getElementById('conditionReasonWrap');
+    const reasonHelp = document.getElementById('conditionReasonHelp');
+    let editCond = { status: null, reasonId: null };   // valores guardados del bien en edición (null en el alta)
+    const addTempOption = (sel, value, text) => {
+        const o = document.createElement('option');
+        o.value = value; o.textContent = text; o.dataset.temp = '1';
+        sel.appendChild(o);
+    };
+    function syncConditionReason() {
+        const isPB = statusSel.value === FOR_DISCHARGE;
+        // Un bien que YA estaba «Para Baja» sin motivo (dato de origen) puede guardarse sin inventarle uno
+        const legacyWithout = editCond.status === FOR_DISCHARGE && !editCond.reasonId;
+        reasonWrap.classList.toggle('d-none', !isPB);
+        reasonSel.disabled = !isPB;          // deshabilitado: no se envía (el servidor guarda NULL si el estado no es «Para Baja»)
+        reasonSel.required = isPB && !legacyWithout;
+        reasonHelp.textContent = isPB && legacyWithout
+            ? 'El bien ya figuraba PARA BAJA sin motivo registrado; puede indicarlo ahora.' : '';
+    }
+    statusSel.addEventListener('change', syncConditionReason);
+
     function resetAssetForm() {
         assetForm.reset();
+        document.querySelectorAll('#asset_status option[data-temp], #condition_reason_id option[data-temp]').forEach(o => o.remove());
+        editCond = { status: null, reasonId: null };
+        syncConditionReason();
         setField('expected_updated_at', '');
         document.getElementById('custom_code').readOnly = false;
         document.getElementById('custom_code_help').textContent = 'Tal como figura en AVALON (se conservan los ceros a la izquierda).';
         categorySelect.required = true;
         categorySelect.options[0].textContent = '— Seleccione —';
+        ['office_id', 'location_id', 'responsible_id'].forEach(f => { const s = document.getElementById(f); s.required = true; s.options[0].textContent = '— Seleccione —'; });
         document.getElementById('current_photo_preview').classList.add('d-none');
         document.getElementById('movementFields').classList.add('d-none');
     }
@@ -477,11 +540,28 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (a.operational_status === 'DADO_DE_BAJA') { Swal.fire({ titleText: 'Sólo consulta', text: 'El bien está DADO DE BAJA: no puede editarse.', icon: 'info' }); return; }
                 resetAssetForm();
                 document.getElementById('assetModalLabel').textContent = `Editar Bien ${a.custom_code}`;
-                ['custom_code', 'type', 'asset_status', 'brand', 'model', 'serial_number', 'characteristics', 'observations', 'office_id', 'location_id', 'responsible_id'].forEach(f => setField(f, a[f]));
+                ['custom_code', 'type', 'brand', 'model', 'serial_number', 'characteristics', 'observations', 'office_id', 'location_id', 'responsible_id'].forEach(f => setField(f, a[f]));
+                // Fase 15: un estado existente fuera de las opciones (p. ej. «Para Reparación») se muestra y se conserva
+                if (![...statusSel.options].some(o => o.value === a.asset_status)) {
+                    addTempOption(statusSel, a.asset_status, COND_LABELS[a.asset_status] || a.asset_status);
+                }
+                setField('asset_status', a.asset_status);
+                editCond = { status: a.asset_status, reasonId: a.condition_reason_id ? String(a.condition_reason_id) : null };
+                if (editCond.reasonId && ![...reasonSel.options].some(o => o.value === editCond.reasonId)) {   // motivo hoy inactivo
+                    addTempOption(reasonSel, editCond.reasonId, `${a.condition_reason_code || ''} - ${a.condition_reason_name || ''} (motivo actual)`);
+                }
+                setField('condition_reason_id', editCond.reasonId);
+                syncConditionReason();
                 setField('entry_date', a.entry_date && !String(a.entry_date).startsWith('0000') ? a.entry_date : '');
                 setField('category_id', a.category_id);
                 document.getElementById('custom_code').readOnly = true;
                 document.getElementById('custom_code_help').textContent = 'El código patrimonial no se modifica.';
+                // Fase 9: oficina, ubicación y responsable PENDIENTES (sin dato en AVALON) pueden seguir pendientes al editar
+                ['office_id', 'location_id', 'responsible_id'].forEach(f => {
+                    const sel = document.getElementById(f);
+                    sel.required = !!a[f];
+                    sel.options[0].textContent = a[f] ? '— Seleccione —' : 'PENDIENTE (puede asignarlo ahora)';
+                });
                 // Un bien heredado puede seguir SIN CATEGORÍA; una categoría asignada no se puede quitar
                 categorySelect.required = !!a.category_id;
                 categorySelect.options[0].textContent = a.category_id ? '— Seleccione —' : 'SIN CATEGORÍA (puede asignarla ahora)';
@@ -600,11 +680,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('d_code').textContent = a.custom_code;
                 document.getElementById('d_qr_code').textContent = a.custom_code;
                 document.getElementById('d_status_badge').innerHTML = `<span class="badge ${ST_CLS[a.operational_status] || 'bg-light text-dark'}">${esc(ST[a.operational_status] || a.operational_status)}</span>`;
-                setText('d_type', a.type); setText('d_category', a.category_name || 'SIN CATEGORÍA'); setText('d_condition', a.asset_status);
+                setText('d_type', a.type); setText('d_category', a.category_name || 'SIN CATEGORÍA'); setText('d_condition', (COND_LABELS[a.asset_status] || a.asset_status)
+                    + (a.asset_status === FOR_DISCHARGE && a.condition_reason_name ? ` — Motivo: ${a.condition_reason_code} - ${a.condition_reason_name}` : ''));   // Fase 15
                 setText('d_entry', fdate(a.entry_date)); setText('d_brand', a.brand); setText('d_model', a.model); setText('d_serial', a.serial_number);
-                setText('d_characteristics', a.characteristics); setText('d_responsible', (a.responsible_name || '').trim()); setText('d_responsible_code', a.responsible_code);
-                setText('d_office', a.office_name);
-                setText('d_location', [a.location_name, a.location_description].filter(Boolean).join(' - '));
+                const PEND = 'PENDIENTE (sin dato en AVALON)';   // Fase 9
+                setText('d_characteristics', a.characteristics); setText('d_responsible', (a.responsible_name || '').trim() || PEND); setText('d_responsible_code', a.responsible_code);
+                setText('d_office', a.office_name || PEND);
+                setText('d_location', [a.location_name, a.location_description].filter(Boolean).join(' - ') || PEND);
                 setText('d_observations', a.observations); setText('d_created', fdt(a.created_at)); setText('d_created_by', a.registered_by_name);
                 document.getElementById('d_situation').innerHTML = situationHtml(a);
                 const photo = document.getElementById('d_photo'), empty = document.getElementById('d_photo_empty');

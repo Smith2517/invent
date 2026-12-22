@@ -52,8 +52,8 @@ $db->beginTransaction();
 $schema = $db->query('SELECT DATABASE()')->fetchColumn();
 
 // Tablas: bienes, responsables y catálogos
-$tables = ['assets', 'responsibles', 'groups', 'subgroups', 'offices', 'locations', 'funding_sources',
-           'cost_centers', 'accounting_accounts', 'asset_accounts', 'sunass_classes', 'discharge_reasons'];
+// Fase 14: sin los catálogos administrativos de AVALON (eliminados, migración 012)
+$tables = ['assets', 'responsibles', 'offices', 'locations', 'asset_categories', 'discharge_reasons'];
 
 // Patrones de mojibake. Se reporta el patrón: la revisión final es humana.
 $patterns = [

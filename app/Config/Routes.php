@@ -39,6 +39,8 @@ $router->post('/api/reports/movimientos', 'ReportController@ajaxMovements', ['RE
 $router->post('/api/reports/bajas', 'ReportController@ajaxDischarges', ['REPORT_VIEW', 'ASSET_VIEW'], $auth);
 $router->get('/reports/csv/{tipo}', 'ReportController@exportCsv', ['REPORT_VIEW', 'REPORT_EXCEL'], $auth);
 $router->get('/reports/pdf/{tipo}', 'ReportController@exportPdf', ['REPORT_VIEW', 'REPORT_PDF'], $auth);
+// 2026-11-11: Excel .xlsx con formato (reemplaza al CSV en la pantalla de Reportes; la ruta CSV se conserva)
+$router->get('/reports/excel/{tipo}', 'ReportController@exportExcel', ['REPORT_VIEW', 'REPORT_EXCEL'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Bienes Patrimoniales (Cambiado de /assets a /bienes para evitar conflicto de carpeta física)
@@ -69,6 +71,25 @@ $router->post('/api/inventario/verificar', 'InventoryController@ajaxVerify', ['I
 $router->post('/api/inventario/revertir', 'InventoryController@ajaxRevert', ['INVENTORY_DELETE'], $auth);
 $router->post('/api/inventario/datatable', 'InventoryController@ajaxDatatable', ['INVENTORY_VIEW'], $auth);
 $router->get('/api/inventario/datatable', 'InventoryController@ajaxDatatable', ['INVENTORY_VIEW'], $auth);
+// INVENT Mobile: asignación EXCLUSIVA de bienes por campaña (sólo restringe la app; requiere las migraciones 014 y 015)
+$router->get('/inventario/asignaciones', 'CampaignAssignmentController@index', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/asignaciones/detalle/{id}', 'CampaignAssignmentController@ajaxDetail', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/asignaciones/resumen', 'CampaignAssignmentController@ajaxSummary', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/asignaciones/bienes', 'CampaignAssignmentController@ajaxSearch', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/asignaciones/responsable', 'CampaignAssignmentController@ajaxUserAssets', ['INVENTORY_VIEW'], $auth);
+$router->post('/api/inventario/asignaciones/revisar', 'CampaignAssignmentController@ajaxPreview', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/asignaciones/asignar', 'CampaignAssignmentController@ajaxAssign', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/asignaciones/retirar', 'CampaignAssignmentController@ajaxWithdraw', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/asignaciones/reasignar', 'CampaignAssignmentController@ajaxReassign', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/asignaciones/revocar/{id}', 'CampaignAssignmentController@ajaxRevoke', ['INVENTORY_CREATE'], $auth);
+$router->get('/api/inventario/asignaciones/historial', 'CampaignAssignmentController@ajaxHistory', ['INVENTORY_VIEW'], $auth);
+$router->post('/api/inventario/asignaciones/responsables', 'CampaignAssignmentController@ajaxAddResponsibles', ['INVENTORY_CREATE'], $auth);
+$router->post('/api/inventario/asignaciones/quitar-responsable', 'CampaignAssignmentController@ajaxRemoveResponsible', ['INVENTORY_CREATE'], $auth);
+// Panel web de campañas: listado con indicadores y detalle (crear/editar/cerrar: /api/inventario/campana/*)
+$router->get('/inventario/campanas', 'CampaignController@index', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/campanas', 'CampaignController@ajaxList', ['INVENTORY_VIEW'], $auth);
+$router->get('/inventario/campanas/{id}', 'CampaignController@show', ['INVENTORY_VIEW'], $auth);
+$router->get('/api/inventario/campanas/{id}/resumen', 'CampaignController@ajaxSummary', ['INVENTORY_VIEW'], $auth);
 
 // Endpoints AJAX para CRUD en Modales
 $router->get('/api/bienes/detalle/{id}', 'AssetController@ajaxDetail', ['ASSET_VIEW'], $auth);
@@ -80,42 +101,23 @@ $router->post('/api/bienes/datatable', 'AssetController@ajaxDatatable', ['ASSET_
 $router->get('/api/bienes/datatable', 'AssetController@ajaxDatatable', ['ASSET_VIEW'], $auth);
 
 // APIs AJAX Auxiliares para Bienes
-$router->get('/api/subgroups/by-group/{group_id}', 'SubgroupController@byGroup', ['ASSET_VIEW'], $auth);
 $router->get('/api/bienes/buscar-por-codigo', 'AssetController@ajaxGetIdByCode', ['ASSET_VIEW'], $auth);
 
 // -----------------------------------------------------
-// Fase 8 · RETIRADAS DEL USO FUNCIONAL (datos administrativos de AVALON): grupos y subgrupos, fuentes de financiamiento,
-// centros de costo, cuentas contables y clases SUNASS ya no figuran en el menú, el formulario de bienes, los filtros, los
-// reportes ni el dashboard. Las rutas y su código se conservan (no destructivo) hasta la fase de limpieza: ver INFORME_FASE_8.
+// Fase 13 · RETIRADAS: las pantallas y APIs de los catálogos administrativos de AVALON (grupos y subgrupos, fuentes de
+// financiamiento, centros de costo, plan de cuentas y clases SUNASS) y del catálogo propio de motivos de archivamiento.
+// Fuera del uso funcional desde la Fase 8 (y la 009); sin referencias en el código operativo. Sus TABLAS y DATOS se
+// conservan sin cambios en la base de datos: ver docs/FASE13_LIMPIEZA_ESTRUCTURA_ADMINISTRATIVA.md.
 // -----------------------------------------------------
-// Rutas de Gestión de Parámetros de Bienes (Grupos y Subgrupos)
-// -----------------------------------------------------
-// Rutas de Grupos
-$router->get('/groups', 'GroupController@index', ['CATALOG_VIEW'], $auth);
-$router->get('/api/groups/detalle/{id}', 'GroupController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/groups/guardar', 'GroupController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/groups/actualizar/{id}', 'GroupController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/groups/eliminar/{id}', 'GroupController@ajaxDelete', ['CATALOG_EDIT'], $auth);
-
-// Rutas de Subgrupos
-$router->get('/api/subgroups/detalle/{id}', 'SubgroupController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/subgroups/guardar', 'SubgroupController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/subgroups/actualizar/{id}', 'SubgroupController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/subgroups/eliminar/{id}', 'SubgroupController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
-// Fase 8: catálogos operativos (categorías de bienes y motivos de archivamiento)
+// Fase 8: catálogos operativos (categorías de bienes)
 // -----------------------------------------------------
 $router->get('/asset-categories', 'AssetCategoryController@index', ['CATALOG_VIEW'], $auth);
 $router->get('/api/asset-categories/detalle/{id}', 'AssetCategoryController@ajaxDetail', ['CATALOG_VIEW'], $auth);
 $router->post('/api/asset-categories/guardar', 'AssetCategoryController@ajaxSave', ['CATALOG_EDIT'], $auth);
 $router->post('/api/asset-categories/actualizar/{id}', 'AssetCategoryController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
 $router->post('/api/asset-categories/eliminar/{id}', 'AssetCategoryController@ajaxDelete', ['CATALOG_DELETE'], $auth);
-$router->get('/archive-reasons', 'ArchiveReasonController@index', ['CATALOG_VIEW'], $auth);
-$router->get('/api/archive-reasons/detalle/{id}', 'ArchiveReasonController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/archive-reasons/guardar', 'ArchiveReasonController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/archive-reasons/actualizar/{id}', 'ArchiveReasonController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/archive-reasons/eliminar/{id}', 'ArchiveReasonController@ajaxDelete', ['CATALOG_DELETE'], $auth);
 
 // -----------------------------------------------------
 // Rutas de Responsables de Custodio
@@ -137,15 +139,6 @@ $router->post('/api/offices/actualizar/{id}', 'OfficeController@ajaxUpdate', ['C
 $router->post('/api/offices/eliminar/{id}', 'OfficeController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
-// Rutas de Fuentes de Financiamiento
-// -----------------------------------------------------
-$router->get('/funding-sources', 'FundingSourceController@index', ['CATALOG_VIEW'], $auth);
-$router->get('/api/funding-sources/detalle/{id}', 'FundingSourceController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/funding-sources/guardar', 'FundingSourceController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/funding-sources/actualizar/{id}', 'FundingSourceController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/funding-sources/eliminar/{id}', 'FundingSourceController@ajaxDelete', ['CATALOG_EDIT'], $auth);
-
-// -----------------------------------------------------
 // Rutas de Locales / Localidades
 // -----------------------------------------------------
 $router->get('/locations', 'LocationController@index', ['CATALOG_VIEW'], $auth);
@@ -155,37 +148,8 @@ $router->post('/api/locations/actualizar/{id}', 'LocationController@ajaxUpdate',
 $router->post('/api/locations/eliminar/{id}', 'LocationController@ajaxDelete', ['CATALOG_EDIT'], $auth);
 
 // -----------------------------------------------------
-// Rutas de Catálogos Contables y Regulatorios
+// Causales de Baja (también motivos de archivamiento: migración 009)
 // -----------------------------------------------------
-// Centros de Costo
-$router->get('/cost-centers', 'CostCenterController@index', ['CATALOG_VIEW'], $auth);
-$router->get('/api/cost-centers/detalle/{id}', 'CostCenterController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/cost-centers/guardar', 'CostCenterController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/cost-centers/actualizar/{id}', 'CostCenterController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/cost-centers/eliminar/{id}', 'CostCenterController@ajaxDelete', ['CATALOG_DELETE'], $auth);
-$router->get('/api/cost-centers/lookup', 'CostCenterController@ajaxLookup', ['ASSET_VIEW'], $auth);
-
-// Cuentas Contables del Activo
-$router->get('/asset-accounts', 'AssetAccountController@index', ['CATALOG_VIEW'], $auth);
-$router->get('/api/asset-accounts/detalle/{id}', 'AssetAccountController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/asset-accounts/guardar', 'AssetAccountController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/asset-accounts/actualizar/{id}', 'AssetAccountController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/asset-accounts/eliminar/{id}', 'AssetAccountController@ajaxDelete', ['CATALOG_DELETE'], $auth);
-$router->get('/api/asset-accounts/lookup', 'AssetAccountController@ajaxLookup', ['ASSET_VIEW'], $auth);
-$router->post('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['CATALOG_VIEW'], $auth);
-$router->get('/api/asset-accounts/datatable', 'AssetAccountController@ajaxDatatable', ['CATALOG_VIEW'], $auth);
-$router->post('/api/asset-accounts/lookup-datatable', 'AssetAccountController@ajaxLookupDatatable', ['ASSET_VIEW'], $auth);
-$router->get('/api/asset-accounts/lookup-datatable', 'AssetAccountController@ajaxLookupDatatable', ['ASSET_VIEW'], $auth);
-
-// Clases SUNASS
-$router->get('/sunass-classes', 'SunassClassController@index', ['CATALOG_VIEW'], $auth);
-$router->get('/api/sunass-classes/detalle/{id}', 'SunassClassController@ajaxDetail', ['CATALOG_VIEW'], $auth);
-$router->post('/api/sunass-classes/guardar', 'SunassClassController@ajaxSave', ['CATALOG_EDIT'], $auth);
-$router->post('/api/sunass-classes/actualizar/{id}', 'SunassClassController@ajaxUpdate', ['CATALOG_EDIT'], $auth);
-$router->post('/api/sunass-classes/eliminar/{id}', 'SunassClassController@ajaxDelete', ['CATALOG_DELETE'], $auth);
-$router->get('/api/sunass-classes/lookup', 'SunassClassController@ajaxLookup', ['ASSET_VIEW'], $auth);
-
-// Causales de Baja
 $router->get('/discharge-reasons', 'DischargeReasonController@index', ['CATALOG_VIEW'], $auth);
 $router->get('/api/discharge-reasons/detalle/{id}', 'DischargeReasonController@ajaxDetail', ['CATALOG_VIEW'], $auth);
 $router->post('/api/discharge-reasons/guardar', 'DischargeReasonController@ajaxSave', ['CATALOG_EDIT'], $auth);
@@ -206,3 +170,25 @@ $router->get('/api/users/detalle/{id}', 'UserController@ajaxDetail', ['USER_VIEW
 $router->post('/api/users/guardar', 'UserController@ajaxSave', ['USER_CREATE'], $auth);
 $router->post('/api/users/actualizar/{id}', 'UserController@ajaxUpdate', ['USER_EDIT'], $auth);
 $router->post('/api/users/eliminar/{id}', 'UserController@ajaxDelete', ['USER_DELETE'], $auth);
+
+// -----------------------------------------------------
+// INVENT Mobile · API REST móvil (Fase 2). Autenticación por token Bearer (MobileAuthMiddleware), sin sesión ni CSRF
+// (Router::post exceptúa sólo el prefijo /api/mobile/). Los permisos (INVENTORY_VIEW, USER_EDIT…) y la asignación de
+// campañas se comprueban en cada controlador. Requiere las migraciones 014 y 015 COMPLETAS (MobileSchema): sin ellas, 503 MOBILE_API_UNAVAILABLE; a medias, 503 MOBILE_API_INCOMPLETE.
+// -----------------------------------------------------
+$mobile = [\App\Middlewares\MobileAuthMiddleware::class];
+$router->post('/api/mobile/auth/login', 'MobileAuthController@login');
+$router->post('/api/mobile/auth/refresh', 'MobileAuthController@refresh');
+$router->post('/api/mobile/auth/logout', 'MobileAuthController@logout', [], $mobile);
+$router->get('/api/mobile/me', 'MobileAuthController@me', [], $mobile);
+$router->post('/api/mobile/devices/register', 'MobileDeviceController@register', [], $mobile);
+$router->get('/api/mobile/devices', 'MobileDeviceController@index', [], $mobile);
+$router->post('/api/mobile/devices/{id}/revoke', 'MobileDeviceController@revoke', [], $mobile);
+$router->get('/api/mobile/campaigns', 'MobileCampaignController@index', [], $mobile);
+$router->get('/api/mobile/campaigns/{id}/download', 'MobileCampaignController@download', [], $mobile);
+$router->get('/api/mobile/campaigns/{id}/assets/{assetId}', 'MobileCampaignController@asset', [], $mobile);
+// Fase 3: búsqueda de un código escaneado y sincronización de verificaciones (requiere además la migración 015)
+$router->get('/api/mobile/campaigns/{id}/lookup', 'MobileCampaignController@lookup', [], $mobile);
+$router->post('/api/mobile/sync/operations', 'MobileSyncController@operations', [], $mobile);
+$router->get('/api/mobile/sync/operations/{opUuid}', 'MobileSyncController@status', [], $mobile);
+$router->post('/api/mobile/sync/operations/{opUuid}/photos', 'MobileSyncController@photo', [], $mobile);

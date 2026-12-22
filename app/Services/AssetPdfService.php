@@ -204,7 +204,7 @@ class AssetPdfService extends \FPDF
     }
 
     /** Parte un texto en líneas que caben en $max (corta palabras más largas que una línea) */
-    private function wrapText(string $txt, float $max): array
+    protected function wrapText(string $txt, float $max): array
     {
         $lines = [];
         $cur = '';
@@ -323,8 +323,7 @@ class AssetPdfService extends \FPDF
         // Asegurar ruta física correcta del QR
         $this->qrPath = '';
         if (!empty($asset['qr_code'])) {
-            $cleaned = str_replace(ASSET_URL_PREFIX, '', $asset['qr_code']);
-            $this->qrPath = PUBLIC_DIR . $cleaned;
+            $this->qrPath = UploadPaths::file($asset['qr_code']);
         }
 
         $this->SetMargins(12, 12, 12);
@@ -411,7 +410,7 @@ class AssetPdfService extends \FPDF
         $this->SetFillColor(248, 250, 252);
         $this->Rect($photoBoxX, $ySec1, $photoBoxW, $photoBoxH, 'F');
         $this->Rect($photoBoxX, $ySec1, $photoBoxW, $photoBoxH, 'D');
-        $photoPath = !empty($asset['main_photo']) ? PUBLIC_DIR . str_replace(ASSET_URL_PREFIX, '', $asset['main_photo']) : '';
+        $photoPath = !empty($asset['main_photo']) ? UploadPaths::file($asset['main_photo']) : '';
         // Fase 3: las fotos WebP hacían fallar el PDF; safeImage las convierte
         if ($photoPath === '' || !$this->safeImage($photoPath, $photoBoxX + 1.5, $ySec1 + 1.5, $photoBoxW - 3, $photoBoxH - 3)) {
             $this->SetXY($photoBoxX, $ySec1 + 18);

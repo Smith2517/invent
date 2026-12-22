@@ -1,0 +1,5 @@
+22:14:26 GET /invent/api/mobile/campaigns → 200
+22:14:30 GET /invent/api/mobile/campaigns → 200
+22:14:34 POST /invent/api/mobile/sync/operations → 200
+  respuesta: {"success":true,"data":{"results":[{"op_uuid":"9e61ae97-2704-438f-a052-1f5b89db6782","result":"REJECTED","http_code":403,"error_code":"CAMPAIGN_NOT_ASSIGNED","message":"La campaña ya no está asignada a su usuario (asignación revocada o inexistente)."}],"server_time":"2026-10-14T15:14:34-05:00"}}
+22:14:47 GET /invent/api/mobile/campaigns → 200

@@ -67,7 +67,7 @@ try {
         && $c['con_foto'] + $c['sin_foto'] === $vig && $c['con_qr'] + $c['sin_qr'] === $vig);
     check('Fase 8 · 13 · Sin valores contables (costo, depreciación, valor neto)', !array_intersect_key($c, array_flip(['historical_cost', 'depreciation', 'net_value', 'sin_costo', 'sin_valor_neto'])));
     check('Porcentajes de activos/archivados/bajas sin NaN ni > 100', abs($c['activos_pct'] + $c['archivados_pct'] + $c['baja_pct'] - 100) < 0.3 && $c['activos_pct'] <= 100);
-    check('14 · Condición: las 4 condiciones reales y la suma = padrón operativo (tarjeta = gráfico)', array_keys($j['data']['by_condition']) === ['Bueno', 'Regular', 'Malo', 'Chatarra']
+    check('14 · Condición: las 7 condiciones (Fase 9: + Para Reparación y Para Baja; Fase 15: + Nuevo) y la suma = padrón operativo (tarjeta = gráfico)', array_keys($j['data']['by_condition']) === ['Nuevo', 'Bueno', 'Regular', 'Malo', 'Chatarra', 'Para Reparación', 'Para Baja']
         && array_sum($j['data']['by_condition']) === $vig);
     foreach (['office' => '15 · Oficina', 'location' => '16 · Ubicación', 'category' => '17 · Categoría', 'responsible' => '18 · Responsable'] as $k => $label) {
         $d = $j['data']['distributions'][$k] ?? [];
@@ -98,9 +98,9 @@ try {
 
     // ── PRUEBA OBLIGATORIA: separación de años (gráfico de ingresos) ─────────────────────────────
     foreach (['ZZF7A' => '2025-10-15', 'ZZF7B' => '2026-10-02'] as $code => $date) {
-        $pdo->prepare('INSERT INTO assets (custom_code, subgroup_id, type, entry_date, asset_status, responsible_id, office_id, location_id, funding_source_id, status)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
-            ->execute([$code, $ref['subgroup_id'], 'PRUEBA FASE 7', $date, 'Bueno', $ref['responsible_id'], $ref['office_id'], $ref['location_id'], $ref['funding_source_id']]);
+        $pdo->prepare('INSERT INTO assets (custom_code, type, entry_date, asset_status, responsible_id, office_id, location_id, status)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
+            ->execute([$code, 'PRUEBA FASE 7', $date, 'Bueno', $ref['responsible_id'], $ref['office_id'], $ref['location_id']]);
         $temp['assets'][] = (int)$pdo->lastInsertId();
     }
     $oct = fn($y) => (int)$one("SELECT COUNT(*) FROM assets WHERE entry_date BETWEEN '{$y}-10-01' AND '{$y}-10-31'");
@@ -138,8 +138,8 @@ try {
         && $kx['found'] === 2 && $kx['missing'] === 1 && $kx['pending'] === $vigNow - 3, "status {$st}");
     check('7 · Campaña Y (2095) no se contamina con X: verificados 1, encontrados 1, no encontrados 0', ($ky['verified'] ?? -1) === 1 && $ky['found'] === 1 && $ky['missing'] === 0 && $ky['pending'] === $vigNow - 1);
     check('21 · Avance = verificados ÷ padrón de la campaña × 100 (X y Y por separado)', abs($kx['progress_pct'] - round(300 / $vigNow, 1)) < 0.01 && abs($ky['progress_pct'] - round(100 / $vigNow, 1)) < 0.01);
-    check('20 · Condición constatada por campaña (X: Bueno 1, Malo 1; Y: Regular 1)', ($x['data']['by_condition'] ?? []) === ['Bueno' => 1, 'Regular' => 0, 'Malo' => 1, 'Chatarra' => 0]
-        && ($y['data']['by_condition'] ?? []) === ['Bueno' => 0, 'Regular' => 1, 'Malo' => 0, 'Chatarra' => 0]);
+    check('20 · Condición constatada por campaña (X: Bueno 1, Malo 1; Y: Regular 1)', ($x['data']['by_condition'] ?? []) === ['Nuevo' => 0, 'Bueno' => 1, 'Regular' => 0, 'Malo' => 1, 'Chatarra' => 0, 'Para Reparación' => 0, 'Para Baja' => 0]
+        && ($y['data']['by_condition'] ?? []) === ['Nuevo' => 0, 'Bueno' => 0, 'Regular' => 1, 'Malo' => 0, 'Chatarra' => 0, 'Para Reparación' => 0, 'Para Baja' => 0]);
     check('Anulaciones de la campaña X (historial) y ninguna en Y; no cuentan como verificadas', ($kx['annulled'] ?? -1) === 1 && ($ky['annulled'] ?? -1) === 0 && $kx['verified'] === 3);
     [, $c1] = $api('inventario', ['campaign_id' => 1]);
     check('5/7 · Campaña 2026 sin contaminación de X ni Y', ($c1['data']['cards']['verified'] ?? -1) === (int)$one('SELECT COUNT(*) FROM inventory_verifications WHERE campaign_id = 1'));
@@ -213,9 +213,9 @@ try {
     [, , $h2] = req('GET', '/', [], '2');
     check('29 · Sólo DASHBOARD_VIEW → inventario y movimientos 403; la pantalla sólo muestra el padrón', $si === 403 && $sm === 403 && preg_match_all('/<section/', $h2) === 1, "{$si}/{$sm}");
     // 30 · Fase 8: visibilidad institucional. El usuario 2 (con DASHBOARD_VIEW) ve TODO el padrón, no sólo lo que registró
-    $pdo->prepare('INSERT INTO assets (custom_code, subgroup_id, type, entry_date, asset_status, responsible_id, office_id, location_id, funding_source_id, status, created_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 2)')
-        ->execute(['ZZF7C', $ref['subgroup_id'], 'PRUEBA F7 USUARIO 2', '2026-03-10', 'Regular', $ref['responsible_id'], $ref['office_id'], $ref['location_id'], $ref['funding_source_id']]);
+    $pdo->prepare('INSERT INTO assets (custom_code, type, entry_date, asset_status, responsible_id, office_id, location_id, status, created_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 1, 2)')
+        ->execute(['ZZF7C', 'PRUEBA F7 USUARIO 2', '2026-03-10', 'Regular', $ref['responsible_id'], $ref['office_id'], $ref['location_id']]);
     $temp['assets'][] = (int)$pdo->lastInsertId();
     [, $r2] = $api('padron', [], '2');
     [, $e2] = $api('ingresos', ['year' => 2026], '2');

@@ -1,0 +1,26 @@
+Prueba B-2 en el teléfono físico — respuestas del servidor aislado (127.0.0.1:8099, db_patrimonio_mobile_test),
+registradas por el proxy local de prueba 127.0.0.1:8098 (sólo método, ruta, código y cuerpo de la respuesta de sync;
+sin cabeceras ni tokens). Horas del proxy en UTC (21:55 UTC = 14:55 hora local).
+
+1) Primer envío (respuesta PERDIDA a propósito: el servidor la procesó; al teléfono se le respondió 502)
+21:55:45 POST /invent/api/mobile/sync/operations → 200 (RESPUESTA PERDIDA: al teléfono 502)
+  162b0b72-3ade-425d-b388-8f1ce80be935 (060010051) → ACCEPTED, verification_id 1151, token "1151|2026-10-14 14:55:45"
+  4fb5d4de-ea47-44f2-bf99-49a67f3b23a3 (060070002) → ACCEPTED, verification_id 1152
+  Teléfono: ambas siguen PENDIENTES, motivo BAD_RESPONSE, intentos 2.
+
+2) Web de pruebas (controlador real InventoryController@ajaxRevert, administrador, base aislada):
+  verificación 1151 de 060010051 ANULADA → 0 verificaciones vigentes del bien.
+
+3) Reenvío desde el teléfono con los MISMOS UUID
+21:56:26 POST /invent/api/mobile/sync/operations → 200
+  162b0b72-… → result ALREADY_PROCESSED, original.result ACCEPTED, original.verification_id 1151,
+               "verification_status":"ANNULLED"
+  4fb5d4de-… → result ALREADY_PROCESSED, original.result ACCEPTED, original.verification_id 1152,
+               "verification_status":"CURRENT"
+21:56:26 POST /invent/api/mobile/sync/operations/162b0b72-…/photos → 409 (VERIFICATION_ANNULLED: la evidencia no se registra)
+  Teléfono: «Aceptadas 0 · ya procesadas 2 · … · anuladas en el servidor 1 · fotos 0 subidas, 1 rechazadas».
+
+4) Pulsar «Sincronizar (0)» después: el proxy no registró ninguna petición (nada se reenvía).
+
+5) Servidor tras toda la fase: 7 operaciones, 7 UUID distintos (0 duplicados); la verificación 1151 no se recreó;
+   la nueva verificación vigente de 060010051 es la 1153 (admin, web, 14:59:06).

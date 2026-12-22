@@ -26,34 +26,22 @@ if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== T_DB) {
     exit("ABORTADO: no se está usando " . T_DB . "\n");
 }
 
-$assetExtra = ['previous_code', 'correlative', 'cost_center_code', 'cost_center_desc', 'asset_account', 'asset_account_desc',
-    'accounting_class', 'historical_cost', 'improvements', 'book_value', 'residual_value', 'depreciation_account_39',
-    'depreciation_account_68', 'depreciation_percentage', 'accumulated_depreciation_prior', 'last_depreciation_date',
-    'current_depreciation', 'net_value', 'depreciation_cost_center', 'sunass_class', 'sunass_class_desc', 'service_type',
-    'origin_modality', 'regulatory_type', 'snt_type_code', 'entry_type', 'entry_document', 'entry_document_number',
-    'discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations', 'is_insured', 'is_revalued',
-    'is_in_progress', 'is_excluded_abc'];
+// Fase 14: sin las columnas administrativas de AVALON (eliminadas de assets por la migración 011)
+$assetExtra = ['discharge_date', 'discharge_reason', 'discharge_document', 'discharge_observations'];
 
 // módulo => [tabla, ruta de actualización, campo único, campos que lee ajaxUpdate, condición extra de selección]
 $modules = [
-    'Bienes' => ['assets', '/api/bienes/actualizar/%d', 'custom_code', array_merge(['custom_code', 'subgroup_id', 'type', 'entry_date',
-        'acquisition_date', 'delivery_date', 'useful_life', 'asset_status', 'serial_number', 'brand', 'model', 'characteristics',
-        'responsible_id', 'office_id', 'location_id', 'funding_source_id', 'observations'], $assetExtra),
+    'Bienes' => ['assets', '/api/bienes/actualizar/%d', 'custom_code', array_merge(['custom_code', 'type', 'entry_date',
+        'asset_status', 'serial_number', 'brand', 'model', 'characteristics',
+        'responsible_id', 'office_id', 'location_id', 'observations'], $assetExtra),
         // fechas válidas (HA-03: 0000-00-00 no pasa por el formulario)
         "AND (discharge_date IS NULL OR discharge_date <> '0000-00-00')"],
     'Responsables' => ['responsibles', '/api/responsibles/actualizar/%d', 'dni', ['dni', 'names', 'surnames', 'position', 'office_id', 'email', 'phone', 'status'], ''],
     'Usuarios' => ['users', '/api/users/actualizar/%d', 'username', ['username', 'email', 'full_name', 'role_id', 'status'], ''],
-    'Grupos' => ['groups', '/api/groups/actualizar/%d', 'code', ['code', 'description', 'status'], ''],
-    'Subgrupos' => ['subgroups', '/api/subgroups/actualizar/%d', 'code', ['group_id', 'code', 'description', 'status'], ''],
     'Oficinas' => ['offices', '/api/offices/actualizar/%d', 'code', ['code', 'name', 'status'], ''],
     'Locales' => ['locations', '/api/locations/actualizar/%d', 'code', ['code', 'name', 'address', 'status'], ''],
-    'Fuentes' => ['funding_sources', '/api/funding-sources/actualizar/%d', 'code', ['code', 'name', 'source_type', 'status'], ''],
-    'Centros de costo' => ['cost_centers', '/api/cost-centers/actualizar/%d', 'code', ['code', 'name', 'status', 'cost_type', 'level_cog',
-        'level_coe', 'level_ccp', 'level_cca', 'debit_account', 'debit_account_desc', 'credit_account', 'credit_account_desc', 'sunass_class', 'branch'], ''],
-    'Clases SUNASS' => ['sunass_classes', '/api/sunass-classes/actualizar/%d', 'code', ['code', 'name', 'status'], ''],
     'Causales de baja' => ['discharge_reasons', '/api/discharge-reasons/actualizar/%d', 'code', ['code', 'name', 'correlative', 'status'], ''],
-    'Cuentas' => ['accounting_accounts', '/api/asset-accounts/actualizar/%d', 'code', ['code', 'name', 'element', 'element_desc', 'level',
-        'parent_code', 'balance_type', 'account_type', 'requires_cost_center', 'status'], ''],
+    // Fase 13: grupos, subgrupos, fuentes, centros de costo, clases SUNASS y cuentas ya no tienen APIs (catálogos de AVALON)
 ];
 
 function request(string $uri, array $post): array
@@ -112,7 +100,7 @@ foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]
         mb_substr((string)($res['message'] ?? ''), 0, 60), $diff ? ' · cambió: ' . implode(',', $diff) . ' (restaurado)' : '');
 
     // 2) Control negativo: código de OTRO registro activo
-    $otherSql = "SELECT `{$uniqueCol}` FROM `{$table}` WHERE deleted_at IS NULL AND id <> {$id}" . ($table === 'subgroups' ? " AND group_id = " . (int)$row['group_id'] : '') . " ORDER BY id LIMIT 1";
+    $otherSql = "SELECT `{$uniqueCol}` FROM `{$table}` WHERE deleted_at IS NULL AND id <> {$id}" . " ORDER BY id LIMIT 1";
     $other = $pdo->query($otherSql)->fetchColumn();
     if ($other !== false) {
         $res2 = request(sprintf($route, $id), [$uniqueCol => (string)$other] + $post);
@@ -129,9 +117,8 @@ foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]
 // 3) Registros SEMBRADOS con & < > " ' en TODOS los módulos (§2.6): se clona un registro, se le pone un texto
 //    especial guardado en crudo, se edita con los mismos valores y se verifica que no cambie. Luego se elimina.
 $special = 'ZZ Prueba "comillas" & <b>negrita</b> O\'Neil';
-$textCol = ['Bienes' => 'type', 'Responsables' => 'names', 'Usuarios' => 'full_name', 'Grupos' => 'description',
-    'Subgrupos' => 'description', 'Oficinas' => 'name', 'Locales' => 'name', 'Fuentes' => 'name', 'Centros de costo' => 'name',
-    'Clases SUNASS' => 'name', 'Causales de baja' => 'name', 'Cuentas' => 'name'];
+$textCol = ['Bienes' => 'type', 'Responsables' => 'names', 'Usuarios' => 'full_name', 'Oficinas' => 'name', 'Locales' => 'name',
+    'Causales de baja' => 'name'];
 echo "\nRegistros sembrados con caracteres especiales:\n";
 foreach ($modules as $name => [$table, $route, $uniqueCol, $fields, $extraWhere]) {
     $src = $pdo->query("SELECT * FROM `{$table}` WHERE deleted_at IS NULL {$extraWhere} ORDER BY id LIMIT 1")->fetch();

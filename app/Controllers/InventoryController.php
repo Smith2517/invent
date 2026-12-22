@@ -14,6 +14,8 @@ use App\Models\Responsible;
 use App\Models\Location;
 use App\Services\QrService;
 use App\Services\ImageUploadService;
+use App\Services\InventoryVerificationService;
+use App\Services\VerificationError;
 use PDO;
 
 class InventoryController extends Controller
@@ -69,7 +71,9 @@ class InventoryController extends Controller
             'status_bueno'   => 0,
             'status_regular' => 0,
             'status_malo'    => 0,
-            'status_chatarra' => 0
+            'status_chatarra' => 0,
+            'status_para_reparacion' => 0,
+            'status_para_baja' => 0
         ];
 
         // Catálogos para filtros rápidos y reasignación en campo
@@ -91,6 +95,10 @@ class InventoryController extends Controller
             'offices'        => $offices,
             'responsibles'   => $responsibles,
             'locations'      => $locations,
+            'categories'     => (new \App\Models\AssetCategory())->active(),   // Ajuste Fase 10
+            // Corrección Fase 15: estados constatables y Motivos de Baja activos para la condición PARA BAJA
+            'inventoryConditions' => Asset::CONDITION_OPTIONS,   // misma definición que el registro y la edición
+            'conditionReasons' => array_values(array_filter((new \App\Models\DischargeReason())->all(), fn($d) => (int)$d['status'] === 1)),
             'csrf_token'     => $csrfToken,
             // Fase 4: qué botones mostrar (la autorización real se hace en cada endpoint)
             'invPerms'       => [
@@ -543,48 +551,27 @@ class InventoryController extends Controller
             return;
         }
 
-        $asset = $this->assetModel->find($assetId);
-        if (!$asset) {
-            $this->response->error('El bien patrimonial no existe.', 404);
+        // INVENT Mobile Fase 3: validación y registro en InventoryVerificationService (misma lógica para la web y la app;
+        // mismos mensajes y el mismo orden que antes de la extracción)
+        $service = new InventoryVerificationService();
+        try {
+            $cmd = $service->prepare($campaignId, $assetId, [
+                'found'               => (string)$this->request->input('found', '1'),
+                'asset_status'        => $this->request->input('asset_status'),
+                'condition_reason_id' => $this->request->input('condition_reason_id'),
+                'office_id'           => $this->request->input('office_id'),
+                'responsible_id'      => $this->request->input('responsible_id'),
+                'location_id'         => $this->request->input('location_id'),
+                'category_id'         => $this->request->input('category_id'),
+                'characteristics'     => $this->request->input('characteristics'),
+                'observations'        => $this->request->input('observations', ''),
+            ]);
+        } catch (VerificationError $e) {
+            $this->response->error($e->getMessage(), $e->status);
             return;
         }
-        // Fase 8: ACTIVO y ARCHIVADO son inventariables; DADO_DE_BAJA, no (antes lo excluía deleted_at)
-        if ($asset['operational_status'] === Asset::STATUS_DISCHARGED) {
-            $this->response->error('El bien patrimonial está dado de baja: no se puede verificar en el inventario.', 422);
-            return;
-        }
-        // §3.2: sólo se registra en una campaña existente y abierta
-        if (!$this->isCampaignOpen($campaignId)) {
-            $this->response->error('La campaña de inventario no existe o está cerrada.', 422);
-            return;
-        }
-
-        $officeId      = (int)$this->request->input('office_id');
-        $responsibleId = (int)$this->request->input('responsible_id');
-        $assetStatus   = $this->request->input('asset_status') ?: ($asset['asset_status'] ?? 'Bueno');
-        $foundRaw      = (string)$this->request->input('found', '1');
-        $found         = (int)$foundRaw;
-        $observations  = trim((string)$this->request->input('observations', ''));
-
-        // Lista blanca: mismos valores que assets.asset_status / inventory_verifications.asset_status
-        if (!in_array($assetStatus, Asset::CONDITIONS, true)) {
-            $this->response->error('Estado de conservación no válido.', 422);
-            return;
-        }
-        // Fase 2: antes un valor no numérico se convertía en 0 (Faltante) en silencio
-        if (!in_array($foundRaw, ['0', '1'], true)) {
-            $this->response->error('Valor de constatación no válido.', 422);
-            return;
-        }
-        // Fase 2: oficina y custodio constatados deben existir y estar activos (salvo que sean los que ya tiene el bien)
-        $err = Validator::first(
-            $officeId > 0 ? Validator::reference('offices', $officeId, 'oficina', true, $asset['office_id']) : null,
-            $responsibleId > 0 ? Validator::reference('responsibles', $responsibleId, 'custodio', true, $asset['responsible_id']) : null
-        );
-        if ($err !== null) {
-            $this->response->error($err, 422);
-            return;
-        }
+        $asset = $cmd['asset'];
+        $found = $cmd['found'];
 
         // Manejar foto tomada en campo (subida de archivo o captura de cámara/webcam)
         $newPhotoPath = null;
@@ -603,89 +590,36 @@ class InventoryController extends Controller
             }
         }
 
-        // Datos para la tabla de verificaciones de la campaña
-        $data = [
-            'found'          => $found,
-            'asset_status'   => $assetStatus,
-            'office_id'      => $officeId > 0 ? $officeId : ($asset['office_id'] ?? null),
-            'responsible_id' => $responsibleId > 0 ? $responsibleId : ($asset['responsible_id'] ?? null),
-            'observations'   => $observations
-        ];
-
         // Fase 4 · Concurrencia: la interfaz envía la ficha (id|verified_at) de la verificación que mostró al usuario
         // ('' si el bien estaba pendiente). Si otra persona verificó el bien entretanto, se responde 409 en vez de pisar
         // su resultado sin aviso. Sin el parámetro (clientes antiguos) se mantiene el comportamiento anterior.
         $expectedToken = $this->request->input('verification_token');
 
         $userId = (int)Session::get('user_id');
-        $db = Database::getConnection();
-        $db->beginTransaction();
-        $conflict = null;
+        $success = false;
         try {
-            // Fase 4: la campaña se relee con bloqueo compartido: si alguien la cierra en paralelo, el cierre espera
-            // a esta verificación o ésta ve la campaña ya cerrada (nunca una verificación nueva en una campaña cerrada)
-            $campaign = $this->campaignModel->findLocked($campaignId, false);
-            if (!$campaign || $campaign['status'] !== InventoryCampaign::STATUS_OPEN) {
-                throw new \DomainException('La campaña de inventario no existe o está cerrada.');
+            $service->apply($cmd, $userId, $expectedToken === null ? null : (string)$expectedToken, $newPhotoPath);
+            $success = true;
+            if ($newPhotoPath && $found !== 1) {   // Ajuste Fase 10: bien no hallado → la foto no es evidencia de él
+                @unlink(\App\Services\UploadPaths::uploaded($newPhotoPath));
             }
-            $existing = $this->verificationModel->findForUpdate($campaignId, $assetId);
-            if ($expectedToken !== null && (string)$expectedToken !== \App\Models\InventoryVerification::token($existing)) {
-                $conflict = $existing;
-                throw new \DomainException('conflicto');
-            }
-            $verificationId = $this->verificationModel->verify($campaignId, $assetId, $data, $userId, $existing);
-            $success = $verificationId > 0;
-            $this->logAudit('VERIFY_ASSET', 'inventory_verifications', $verificationId, [
-                'mensaje'      => "Bien {$asset['custom_code']} inventariado en campaña {$campaignId}",
-                'campaign_id'  => $campaignId, 'asset_id' => $assetId, 'custom_code' => $asset['custom_code'],
-                'resultado'    => ['found' => $found, 'asset_status' => $assetStatus, 'office_id' => $data['office_id'],
-                                   'responsible_id' => $data['responsible_id'], 'observations' => $observations],
-                'reemplaza_a'  => $existing ? array_intersect_key($existing, array_flip(['found', 'asset_status', 'office_id', 'responsible_id', 'observations', 'verified_by', 'verified_at'])) : null,
-            ]);
-            // Un bien FALTANTE no se encontró: no se modifica su estado, custodio ni ubicación en el padrón.
-            // Un bien ENCONTRADO actualiza su condición física, oficina, custodio y foto constatados, con movimientos
-            // y auditoría (comportamiento vigente desde §3.2; no cambia su estado patrimonial ni lo da de baja).
-            if ($success && $found === 1) {
-                // Actualizar datos del bien (estado de conservación, oficina, responsable y foto constatados en campo)
-                $updAsset = [
-                    'asset_status' => $assetStatus
-                ];
-                if ($officeId > 0) {
-                    $updAsset['office_id'] = $officeId;
-                }
-                if ($responsibleId > 0) {
-                    $updAsset['responsible_id'] = $responsibleId;
-                }
-                if ($newPhotoPath) {
-                    $updAsset['main_photo'] = $newPhotoPath;
-                }
-                // Fase 5: el bien se relee bloqueado: los movimientos parten de su estado real en este instante
-                $lockedAsset = $this->assetModel->findForUpdate($assetId);
-                if (!$lockedAsset) {
-                    throw new \DomainException('El bien patrimonial no existe o fue dado de baja.');
-                }
-                $this->registerFieldMovements($lockedAsset, $updAsset, $campaignId, $userId);
-                $this->assetModel->update($assetId, $updAsset);
-            }
-            $db->commit();
         } catch (\Throwable $e) {
-            $db->rollBack();
             if ($newPhotoPath) {   // Fase 4: la foto de campo no queda huérfana si la verificación no se guardó
-                @unlink(PUBLIC_DIR . '/assets/uploads/' . basename($newPhotoPath));
+                @unlink(\App\Services\UploadPaths::uploaded($newPhotoPath));
             }
-            if ($conflict !== null || ($e instanceof \PDOException && (int)($e->errorInfo[1] ?? 0) === 1062)) {
+            if ($e instanceof VerificationError && $e->isConflict()) {
+                $conflict = $e->conflict ?: null;
                 $who = $conflict['verified_by'] ?? null;
                 $name = $who ? (string)Database::getConnection()->query('SELECT full_name FROM users WHERE id = ' . (int)$who)->fetchColumn() : '';
                 $this->response->error('Otro usuario' . ($name !== '' ? " ({$name})" : '') . ' registró una verificación de este bien mientras usted lo revisaba'
                     . (!empty($conflict['verified_at']) ? " ({$conflict['verified_at']})" : '') . '. Vuelva a buscar el bien para ver el resultado vigente antes de modificarlo.', 409);
                 return;
             }
-            if ($e instanceof \DomainException) {
+            if ($e instanceof VerificationError) {
                 $this->response->error($e->getMessage(), 422);
                 return;
             }
             error_log('InventoryController::ajaxVerify: ' . $e->getMessage());
-            $success = false;
         }
 
         if ($success) {
@@ -887,48 +821,6 @@ class InventoryController extends Controller
                 'recordsFiltered' => 0,
                 'data'            => [],
                 'error'           => 'No se pudieron cargar los datos.'
-            ]);
-        }
-    }
-
-    /**
-     * Registro auxiliar en log de auditoría
-     */
-    /** §3.2: la campaña existe y está abierta (status = 'OPEN') */
-    private function isCampaignOpen(int $campaignId): bool
-    {
-        $campaign = $campaignId > 0 ? $this->campaignModel->find($campaignId) : null;
-        return $campaign && ($campaign['status'] ?? '') === 'OPEN';
-    }
-
-    /**
-     * §3.2: un cambio de custodio u oficina constatado en campo deja su movimiento, igual que la edición
-     * del bien (AssetController::ajaxUpdate). Se llama dentro de la transacción de ajaxVerify.
-     */
-    private function registerFieldMovements(array $asset, array $updAsset, int $campaignId, int $userId): void
-    {
-        // Fase 5: movimientos con origen INVENTARIO y la campaña que los originó (antes sólo se sabía por el texto de la
-        // observación), más el estado del bien antes y después. La condición física y la foto no generan movimiento:
-        // quedan en la verificación y en la auditoría.
-        $responsibleId = (int)($updAsset['responsible_id'] ?? 0);
-        $officeId = (int)($updAsset['office_id'] ?? 0);
-        $movementModel = new \App\Models\Movement();
-        $before = $movementModel->snapshot($asset);
-        $after = $movementModel->snapshot(array_merge($asset, $updAsset));
-        $common = ['source' => \App\Models\Movement::SOURCE_INVENTORY, 'campaign_id' => $campaignId, 'asset_id' => (int)$asset['id'],
-                   'observations' => "Constatado en toma de inventario (campaña {$campaignId})", 'created_by' => $userId,
-                   'snapshot_before' => $before, 'snapshot_after' => $after];
-        if ($responsibleId > 0 && (int)$asset['responsible_id'] !== $responsibleId) {
-            $movementModel->record($common + [
-                'movement_type' => 'Cambio Responsable',
-                'origin_responsible_id' => $asset['responsible_id'], 'target_responsible_id' => $responsibleId,
-            ]);
-        }
-        if ($officeId > 0 && (int)$asset['office_id'] !== $officeId) {
-            $movementModel->record($common + [
-                'movement_type' => 'Cambio Ubicacion',
-                'origin_office_id' => $asset['office_id'], 'target_office_id' => $officeId,
-                'origin_location_id' => $asset['location_id'], 'target_location_id' => $asset['location_id'],
             ]);
         }
     }

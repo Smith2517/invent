@@ -62,10 +62,10 @@ try {
         && (int)$a['responsible_id'] === (int)$asset0['responsible_id'] && $a['asset_status'] === $asset0['asset_status']);
     check('§3.2 FALTANTE: sin movimientos', (int)$one('SELECT COUNT(*) FROM movements WHERE id > :m', ['m' => $maxMov]) === 0);
 
-    // Encontrado, en Chatarra, con cambio de custodio y de oficina
-    $chat0 = (int)($j['data']['stats']['status_chatarra'] ?? -1);
+    // Encontrado, PARA REPARACION, con cambio de custodio y de oficina (Corrección Fase 15: «Chatarra» ya no es constatable)
+    $chat0 = (int)($j['data']['stats']['status_para_reparacion'] ?? -1);
     [$st, $j] = req('POST', '/api/inventario/verificar', ['campaign_id' => $openId, 'asset_id' => $assetId, 'found' => 1,
-        'asset_status' => 'Chatarra', 'office_id' => $otherOffice, 'responsible_id' => $otherResp]);
+        'asset_status' => 'Para Reparación', 'office_id' => $otherOffice, 'responsible_id' => $otherResp]);
     $movs = $pdo->query("SELECT movement_type, origin_responsible_id, target_responsible_id, origin_office_id, target_office_id, observations
                          FROM movements WHERE id > {$maxMov} ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
     $types = array_column($movs, 'movement_type');
@@ -74,10 +74,10 @@ try {
     $mr = $movs[array_search('Cambio Responsable', $types, true)] ?? [];
     check('§3.2 movimiento con origen y destino correctos', (int)($mr['origin_responsible_id'] ?? 0) === (int)$asset0['responsible_id'] && (int)($mr['target_responsible_id'] ?? 0) === $otherResp
         && strpos((string)($mr['observations'] ?? ''), "campaña {$openId}") !== false);
-    check('§1.7/HA-04 Chatarra cuenta en las estadísticas', (int)($j['data']['stats']['status_chatarra'] ?? -1) === $chat0 + 1, "antes {$chat0}, ahora " . ($j['data']['stats']['status_chatarra'] ?? '?'));
+    check('§1.7 PARA REPARACION cuenta en las estadísticas', (int)($j['data']['stats']['status_para_reparacion'] ?? -1) === $chat0 + 1, "antes {$chat0}, ahora " . ($j['data']['stats']['status_para_reparacion'] ?? '?'));
     $again = count($movs);
     req('POST', '/api/inventario/verificar', ['campaign_id' => $openId, 'asset_id' => $assetId, 'found' => 1,
-        'asset_status' => 'Chatarra', 'office_id' => $otherOffice, 'responsible_id' => $otherResp]);
+        'asset_status' => 'Para Reparación', 'office_id' => $otherOffice, 'responsible_id' => $otherResp]);
     check('§3.2 re-verificar sin cambios no duplica movimientos', (int)$one('SELECT COUNT(*) FROM movements WHERE id > :m', ['m' => $maxMov]) === $again);
 
     // Fase 2 · verificación con valores inválidos o referencias inexistentes: 422 y nada registrado

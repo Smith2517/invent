@@ -1,0 +1,87 @@
+OK     ALTA rechazada: foto con PHP disfrazada de .jpg → 422 — status 422 Foto principal: La fotografía no es válida: debe ser una imagen JPG, PNG o WebP de hasta 5 MB (máx. 8000 px por lado).
+OK     ALTA rechazada: foto de más de 5 MB → 422 — status 422 Foto principal: La fotografía no es válida: debe ser una imagen JPG, PNG o WebP de hasta 5 MB (máx. 8000 px por lado).
+OK     ALTA rechazada: foto rechazada por PHP (INI_SIZE) → 422 — status 422 Foto principal: La fotografía no es válida: debe ser una imagen JPG, PNG o WebP de hasta 5 MB (máx. 8000 px por lado).
+OK     ALTA rechazada: foto adicional inválida → 422 — status 422 Fotografía adicional 2: La fotografía no es válida: debe ser una imagen JPG, PNG o WebP de hasta 5 MB (máx. 8000 px por lado).
+OK     ALTA rechazada: 11 fotos adicionales → 422 — status 422 Puede adjuntar como máximo 10 fotografías adicionales por vez.
+OK     ALTA rechazada: categoría inexistente → 422 — status 422 El valor seleccionado para 'categoría' no existe o no está activo.
+OK     ALTA rechazada: no quedaron archivos nuevos en uploads
+OK     ALTA rechazada: código patrimonial duplicado — status 422
+OK     ALTA rechazada: código de un bien dado de baja no se reutiliza — status 422
+OK     ALTA válida con foto WebP y foto adicional → registrada — status 200 Bien patrimonial registrado exitosamente.
+OK     ALTA: foto principal re-codificada (.webp) y presente en disco
+OK     ALTA: foto adicional registrada
+OK     Fase 14 · ALTA: los datos administrativos enviados se ignoran (assets ya no tiene esas columnas)
+OK     Fase 8 · ALTA: marca guardada tal cual, estado ACTIVO, categoría asignada
+OK     ALTA: registrador = usuario de la sesión; status = 1
+OK     ALTA: movimiento de Alta
+OK     Fase 8 · QR: generado localmente al confirmar el alta, sin red (qrc_{id}_{hash}.png)
+OK     EDICIÓN de bien inexistente → 404 — status 404
+OK     EDICIÓN con oficina inexistente → 422 — status 422
+OK     EDICIÓN con fecha de ingreso inválida → 422 — status 422
+OK     Fase 8 · EDICIÓN con categoría inexistente → 422 — status 422
+OK     Fase 8 · EDICIÓN: quitar la categoría asignada → 422 — status 422
+OK     EDICIÓN válida que no envía los demás campos → sólo cambia lo enviado — cambiaron: model
+OK     EDICIÓN: no modifica otro bien (bien 10 intacto)
+OK     EDICIÓN: campo operativo enviado vacío → NULL (los campos administrativos enviados se ignoran)
+OK     EDICIÓN de bien con fecha 0000-00-00 heredada → se acepta — status 200 Bien patrimonial actualizado correctamente.
+OK     EDICIÓN: la fecha 0000-00-00 se conserva (sin corrección automática)
+OK     EDICIÓN con nueva foto principal → reemplazada
+OK     EDICIÓN: la foto anterior no se borra del disco (sin eliminación automática)
+OK     EDICIÓN con foto falsa → 422 y la foto actual se mantiene — status 422
+OK     CSRF: edición sin token → 403 y sin cambios — status 403
+OK     CSRF: baja con token incorrecto → 403 y el bien sigue ACTIVO — status 403
+OK     Fase 8 · Usuario 2 (con ASSET_VIEW) consulta el detalle de un bien registrado por otro → 200 (padrón institucional) — status 200
+OK     Fase 8 · Usuario 2 (con ASSET_EDIT) edita un bien registrado por otro → permitido (la escritura depende del permiso, no del registrador) — status 200
+OK     Usuario 2 (rol sin ASSET_DELETE) → baja rechazada (403) — status 403
+OK     Fase 8 · Usuario 2 (rol sin ASSET_ARCHIVE) → archivar rechazado (403) — status 403
+OK     Sin permiso ASSET_CREATE → 403 — status 403
+OK     Sin permiso ASSET_EDIT → 403 — status 403
+OK     Sin permiso ASSET_DELETE → 403 — status 403
+OK     Sin permiso ASSET_EXPORT: GET /bienes/exportar → redirige a /forbidden — status 302
+OK     Sin permiso ASSET_PRINT: GET /bienes/ficha/1338 → redirige a /forbidden — status 302
+OK     Sin permiso ASSET_PRINT: GET /bienes/etiqueta/1338 → redirige a /forbidden — status 302
+OK     Sin permisos: el bien no cambió
+OK     Acceso anónimo directo al endpoint → redirige al login sin datos — status 302
+OK     Detalle (admin) → JSON con el bien y sus fotos
+OK     Fase 8 · QR de formato anterior → regenerado como qrc_{id}_{hash}.png; el archivo anterior no se borra
+OK     Fase 8 · QR vigente: se reutiliza (misma ruta, sin regenerar)
+OK     PDF: ficha de un bien con foto PNG, QR, textos largos y fecha 0000-00-00 → PDF válido — status , 79461 bytes 
+OK     PDF: con foto principal WebP → PDF válido (antes: error de FPDF) — status  
+OK     PDF: ficha del bien 10 → PDF válido — status 
+OK     Fase 8 · PDF: usuario 2 (con ASSET_PRINT) obtiene la ficha de un bien registrado por otro — status 
+OK     Etiqueta: HTML con el código del bien — status 
+OK     PDF: fechas vacías, 0000-00-00 o imposibles se muestran "-" (antes 30/11/-0001)
+OK     CSV: UTF-8 con BOM — status 
+OK     Fase 8 · CSV: 22 columnas operativas, sin datos administrativos — 22 columnas
+OK     Fase 8 · CSV: una fila por bien del padrón operativo (activos y archivados), todas con 22 columnas — 714 filas
+OK     CSV: fórmula neutralizada en la marca (apóstrofo inicial) — '=HYPERLINK("http://x")
+OK     Fase 8 · CSV: código como texto, estado operativo, categoría y QR
+OK     CSV: fecha d/m/Y; sin fechas -0001
+OK     CSV: relaciones como texto (responsable, código del responsable, oficina, ubicación)
+OK     Fase 8 · CSV con TODOS incluye los dados de baja
+OK     BAJA de bien inexistente → 404 — status 404
+OK     Fase 8 · BAJA rechazada: sin fecha → 422 — status 422
+OK     Fase 8 · BAJA rechazada: fecha futura → 422 — status 422
+OK     Fase 8 · BAJA rechazada: fecha imposible → 422 — status 422
+OK     Fase 8 · BAJA rechazada: sin motivo → 422 — status 422
+OK     Fase 8 · BAJA rechazada: motivo inexistente → 422 — status 422
+OK     Fase 8 · BAJA rechazada: fecha anterior al ingreso → 422 — status 422
+OK     Fase 8 · BAJA rechazada: documento de 151 → 422 — status 422
+OK     BAJA con fallo al registrar el movimiento → error controlado sin detalle SQL — status 500
+OK     BAJA con fallo → rollback: el bien sigue ACTIVO y sin auditoría de la baja
+OK     Fase 8 · BAJA válida → estado DADO_DE_BAJA con fecha, motivo, documento, observación y usuario; deleted_at NO se usa — status 200
+OK     Fase 8 · BAJA: se conservan código, foto y QR
+OK     BAJA: movimiento "Baja" con usuario y ubicación de origen
+OK     Fase 8 · BAJA repetida → 422 (antes 404) — status 422
+OK     Fase 8 · EDICIÓN de un bien dado de baja → 422 (sólo consulta) — status 422
+OK     Fase 8 · El bien dado de baja sigue consultable (detalle)
+OK     Fase 8 · Ficha PDF de un bien dado de baja → PDF válido
+OK     AUDITORÍA: alta, ediciones y baja registradas (CREATE, UPDATE, BAJA) — CREATE,UPDATE,BAJA
+OK     AUDITORÍA: quién (usuario), cuándo y desde dónde
+OK     AUDITORÍA: la baja guarda el estado anterior y el nuevo
+OK     AUDITORÍA: sin contraseñas ni hashes en el detalle
+OK     final: sin bienes de prueba ni triggers
+OK     final: bien 10 idéntico al inicial
+OK     final: uploads sin archivos de prueba
+
+Todas las pruebas del módulo de bienes OK

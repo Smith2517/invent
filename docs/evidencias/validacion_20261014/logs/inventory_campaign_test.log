@@ -1,0 +1,78 @@
+OK     precondición: bienes 11 y 12 vigentes y sin campañas 2091/2092
+OK     CREAR campaña rechazada: año vacío → 422 — status 422
+OK     CREAR campaña rechazada: año no numérico → 422 — status 422
+OK     CREAR campaña rechazada: año con texto ("2091abc") → 422 — status 422
+OK     CREAR campaña rechazada: año imposible (1999) → 422 — status 422
+OK     CREAR campaña rechazada: año imposible (2101) → 422 — status 422
+OK     CREAR campaña rechazada: fecha de inicio imposible → 422 — status 422
+OK     CREAR campaña rechazada: fin anterior al inicio → 422 — status 422
+OK     CREAR campaña rechazada: título de 151 caracteres → 422 — status 422
+OK     CREAR campaña rechazada: año ya existente (2026) → 422 — status 422
+OK     CREAR campaña sin permiso INVENTORY_CREATE (usuario 2) → 403 — status 403
+OK     CREAR campaña válida → OPEN (no existe estado borrador), creador y fechas — status 200
+OK     CREAR: auditoría CREATE_CAMPAIGN con la campaña
+OK     EDITAR campaña con fin anterior al inicio → 422 — status 422
+OK     EDITAR campaña inexistente → 404 — status 404
+OK     EDITAR campaña sin permiso (usuario 2) → 403 — status 403
+OK     EDITAR campaña abierta → título/fechas cambian; el año NO se edita — status 200
+OK     EDITAR: auditoría UPDATE con estado anterior
+OK     VERIFICAR bien inexistente → 404 — status 404
+OK     VERIFICAR en campaña inexistente → 422 — status 422
+OK     VERIFICAR con found inválido → 422 — status 422
+OK     VERIFICAR con condición física inexistente → 422 — status 422
+OK     VERIFICAR sin CSRF → 403 — status 403
+OK     VERIFICAR: ninguna petición inválida registró verificaciones
+OK     BUSCAR por id (manual) → bien, campaña OPEN y ficha vacía (pendiente)
+OK     VERIFICAR encontrado → verificación con campaña, bien, usuario, fecha, condición y observación — status 200
+OK     VERIFICAR: auditoría con id de la verificación, campaña, bien y resultado
+OK     NO ENCONTRADO → se registra la verificación (found=0) — status 200
+OK     NO ENCONTRADO → el bien no cambia (sin baja, condición, oficina, custodio, estado operativo ni status)
+OK     NO ENCONTRADO / "MAL ESTADO" → sin movimientos ni baja automática
+OK     BUSCAR bien ya verificado → verificación vigente y su ficha
+OK     RE-VERIFICAR el mismo bien → una sola verificación vigente (UNIQUE campaña+bien) — status 200
+OK     RE-VERIFICAR → la versión anterior queda en el historial (REEMPLAZADA, sin pérdida)
+OK     CONCURRENCIA: ficha desactualizada (otro usuario verificó entretanto) → 409 sin pisar el resultado — status 409
+OK     CONCURRENCIA: "pendiente" visto pero ya verificado → 409 — status 409
+OK     QR válido (URL de la ficha) → identifica el bien — status 200
+OK     QR inválido → 404 con mensaje — status 404
+OK     QR de un bien inexistente → 404 — status 404
+OK     Serie repetida → "múltiples" (antes elegía uno cualquiera) — serie 54431
+OK     Lector USB / manual: código patrimonial exacto → el bien
+OK     Sin sesión → redirige al login — status 302
+OK     ANULAR sin INVENTORY_DELETE (sólo VIEW+EDIT) → 403 — status 403
+OK     VERIFICAR sin INVENTORY_EDIT → 403 — status 403
+OK     ANULAR con motivo de más de 255 caracteres → 422 — status 422
+OK     ANULAR → el bien vuelve a Pendiente — status 200
+OK     ANULAR → la verificación se conserva en el historial (ANULADA, motivo, usuario)
+OK     ANULAR → auditoría REVERT_VERIFY con lo anulado
+OK     ANULAR un bien sin verificación vigente → 404 — status 404
+OK     BUSCAR tras anular → historial de la campaña con 2 versiones
+OK     ESTADÍSTICAS: universo, verificados, encontrados, faltantes, pendientes y % de ESTA campaña — {"total_assets":713,"verified_count":1,"found_count":0,"missing_count":1,"pending_count":712,"progress_pct":0.1,"found_pct":0,"missing_pct":0.1,"pending_pct":99.9,"status_nuevo":0,"status_bueno":0,"status_regular":0,"status_malo":0,"status_chatarra":0,"status_para_reparacion":0,"status_para_baja":0,"with_observations":1}
+OK     ESTADÍSTICAS: un bien verificado y luego dado de baja sigue contando en la campaña (pendientes no se desfasan) — {"total_assets":713,"verified_count":1,"found_count":0,"missing_count":1,"pending_count":712,"progress_pct":0.1,"found_pct":0,"missing_pct":0.1,"pending_pct":99.9,"status_nuevo":0,"status_bueno":0,"status_regular":0,"status_malo":0,"status_chatarra":0,"status_para_reparacion":0,"status_para_baja":0,"with_observations":1}
+OK     PADRÓN de la campaña: el faltante dado de baja después sigue listado
+OK     ESTADÍSTICAS: otra campaña (2026) no mezcla las verificaciones de 2091
+OK     CERRAR sin permiso (usuario 2) → 403 — status 403
+OK     CERRAR con CSRF incorrecto → 403 — status 403
+OK     CERRAR campaña inexistente → 404 — status 404
+OK     CERRAR con bienes pendientes sin confirmar → 409 con el motivo; sigue abierta — status 409
+OK     CERRAR confirmado → CLOSED, con fecha/hora y usuario de cierre — status 200
+OK     CERRAR: se conserva la fecha de fin prevista
+OK     CERRAR: auditoría CLOSE_CAMPAIGN con las cifras al cierre
+OK     CERRADA: nueva verificación → 422 — status 422
+OK     CERRADA: modificar una verificación existente → 422 — status 422
+OK     CERRADA: anular → 422 — status 422
+OK     CERRADA: editar la campaña → 422 — status 422
+OK     CERRADA: volver a cerrar → 422 — status 422
+OK     CERRADA: verificaciones, historial y campaña intactos
+OK     CERRADA: un bien registrado DESPUÉS del cierre no cuenta como pendiente de la campaña — [713,712]
+OK     CERRADA: un bien dado de baja DESPUÉS del cierre sigue en el universo de la campaña
+OK     CERRADA: se puede consultar el resultado (estado CLOSED para la interfaz)
+OK     CERRADA: el padrón muestra "Ver resultado" en lugar de "Constatar"
+OK     Pantalla /inventario renderiza (campaña cerrada activa en la sesión del runner) — status 
+OK     CERRAR campaña sin fecha de fin → end_date = fecha del cierre — status 200
+OK     [copia] migración 005: 7 FKs RESTRICT (cierre e historial) — {"fk_campaigns_closed_by":"RESTRICT","fk_hist_asset":"RESTRICT","fk_hist_campaign":"RESTRICT","fk_hist_changed_by":"RESTRICT","fk_hist_office":"RESTRICT","fk_hist_responsible":"RESTRICT","fk_hist_verified_by":"RESTRICT"}
+OK     [BD real] migración 005: 7 FKs RESTRICT (cierre e historial) — {"fk_campaigns_closed_by":"RESTRICT","fk_hist_asset":"RESTRICT","fk_hist_campaign":"RESTRICT","fk_hist_changed_by":"RESTRICT","fk_hist_office":"RESTRICT","fk_hist_responsible":"RESTRICT","fk_hist_verified_by":"RESTRICT"}
+OK     final: bienes 11 y 12 idénticos al inicio
+OK     final: sin campañas, verificaciones ni historial de prueba
+
+Todas las pruebas de campañas de inventario OK

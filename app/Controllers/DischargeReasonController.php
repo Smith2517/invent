@@ -164,10 +164,11 @@ class DischargeReasonController extends Controller
 
         // Verificar si está en uso en bienes
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `discharge_reason` = :code");
-        $stmt->execute(['code' => $item['code']]);
+        // Migración 009: también es el motivo de archivamiento (assets.archive_reason_id)
+        $stmt = $db->prepare("SELECT COUNT(*) FROM `assets` WHERE `discharge_reason` = :code OR `archive_reason_id` = :id");
+        $stmt->execute(['code' => $item['code'], 'id' => $id]);
         if ($stmt->fetchColumn() > 0) {
-            $this->response->error("No se puede eliminar la causal porque se encuentra asignada a bienes dados de baja en el inventario.");
+            $this->response->error("No se puede eliminar la causal porque se encuentra asignada a bienes dados de baja o archivados.");
             return;
         }
 

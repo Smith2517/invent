@@ -1,0 +1,13 @@
+FATAL EXCEPTION: 0 · ANR invent: 0 · E/flutter: 0
+    128 E/mali_gralloc: Attempt to call unlock*() on an buffer locked with invalid write locks buffer (0x…)
+      8 E/mali_gralloc: ERROR: Unrecognized and/or unsupported format 0x… and usage 0x…
+      8 E/a.invent_mobile: Usage not permitted! format = 0x…, permitted usage bits = 0x…,usage = 0x…, invalid usage bits: 0x…
+      8 E/CameraManagerGlobal: Camera 4 is not present. Ignore physical camera status change
+      3 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-8](id:28d70000000a,api:4,p:1327,c:10455) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-5](id:28d700000007,api:4,p:1327,c:10455) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-2](id:28d700000004,api:4,p:1327,c:10455) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-11](id:28d70000000d,api:4,p:1327,c:10455) cancelBuffer: BufferQueue has been abandoned
+      2 E/QT      : [QT]file does not exist
+      2 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-8](id:28d70000000a,api:4,p:1327,c:10455) queueBuffer: BufferQueue has been abandoned
+      2 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-5](id:28d700000007,api:4,p:1327,c:10455) queueBuffer: BufferQueue has been abandoned
+      2 E/BufferQueueProducer: [ImageReader-1600x…m7-10455-2](id:28d700000004,api:4,p:1327,c:10455) queueBuffer: BufferQueue has been abandoned

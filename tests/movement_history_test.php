@@ -7,6 +7,7 @@
  * Trabaja sobre bienes de prueba ZZF5… que crea y borra al final (con sus movimientos, verificaciones y auditoría).
  */
 $root = dirname(__DIR__);
+require_once __DIR__ . '/bootstrap_uploads.php';   // carpeta de archivos de prueba (fotos y QR), fuera de public/
 require_once "{$root}/database/tools/_guard.php";
 [$pdo] = guard_connect([__FILE__]);   // sólo db_patrimonio_test
 // El historial es de sólo inserción (triggers): la limpieza de la copia usa la sesión de mantenimiento
@@ -66,9 +67,9 @@ $u2Role = (int)$one('SELECT role_id FROM users WHERE id = 2');
 $tmpRole = 0;
 
 $tag = 'ZZF5' . strtoupper(bin2hex(random_bytes(2)));
-$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $tag, 'subgroup_id' => $ref['subgroup_id'], 'type' => 'PRUEBA MOVIMIENTOS', 'entry_date' => '2026-10-01',
+$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $tag, 'type' => 'PRUEBA MOVIMIENTOS', 'entry_date' => '2026-10-01',
          'responsible_id' => $ref['responsible_id'], 'office_id' => $ref['office_id'], 'location_id' => $ref['location_id'],
-         'funding_source_id' => $ref['funding_source_id'], 'asset_status' => 'Bueno', 'historical_cost' => '100.00'];
+         'asset_status' => 'Bueno', 'historical_cost' => '100.00'];   // Fase 14: historical_cost ya no existe; se envía para comprobar que se ignora
 $idOf = fn(string $code) => (int)$one('SELECT id FROM assets WHERE custom_code = :c', ['c' => $code]);
 
 try {
@@ -128,8 +129,7 @@ try {
     [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($edit, ['responsible_id' => $resp2, 'office_id' => $office2, 'historical_cost' => '250.75', 'asset_status' => 'Regular']));
     check('CAMBIO DE CONDICIÓN → sin movimiento patrimonial (queda en la auditoría)', ($j['success'] ?? null) === true && count($movs($id)) === $n
         && (int)$one("SELECT COUNT(*) FROM audit_logs WHERE affected_table = 'assets' AND affected_record_id = {$id} AND action = 'UPDATE' AND JSON_VALUE(details, '$.new.asset_status') = 'Regular'") === 1);
-    $hc = $row($id)['historical_cost'];
-    check('Fase 8 · Un dato administrativo enviado (costo) en la edición se ignora: no se modifica', $hc !== '250.75', 'valor ' . var_export($hc, true));
+    check('Fase 14 · Un dato administrativo enviado (costo) en la edición se ignora: assets no tiene esa columna', !array_key_exists('historical_cost', $row($id)));
     req('GET', "/api/bienes/detalle/{$id}");
     check('CONSULTA del detalle (y eventual regeneración del QR) → sin movimientos', count($movs($id)) === $n);
 
@@ -257,7 +257,7 @@ try {
         $pdo->exec("DELETE FROM movements WHERE asset_id IN ({$in})");
         $pdo->exec("DELETE FROM asset_photos WHERE asset_id IN ({$in})");
         $pdo->exec("DELETE FROM audit_logs WHERE id > {$maxAudit} AND (affected_table = 'assets' AND affected_record_id IN ({$in}) OR module = 'Inventario')");
-        foreach (explode(",", $in) as $qid) { array_map("unlink", glob(dirname(__DIR__) . "/public/assets/uploads/qrs/qrc_" . (int)$qid . "_*.png") ?: []); }   // Fase 8: QR locales de los bienes de prueba
+        foreach (explode(",", $in) as $qid) { array_map("unlink", glob(test_uploads_dir() . "/qrs/qrc_" . (int)$qid . "_*.png") ?: []); }   // Fase 8: QR locales de los bienes de prueba
         $pdo->exec("DELETE FROM assets WHERE id IN ({$in})");
     }
     $pdo->exec("DELETE FROM inventory_verification_history WHERE id > {$maxHist}");

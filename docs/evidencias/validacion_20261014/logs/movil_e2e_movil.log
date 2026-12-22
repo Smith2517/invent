@@ -1,0 +1,39 @@
+OK     base aislada reconstruida
+OK     bienes de una oficina y uno sin oficina asignados desde la interfaz web — 200/200
+OK     servidor php -S en 127.0.0.1:8099 (base aislada)
+
+┌─────────────────────────────────────────────────────────┐
+│ A new version of Flutter is available!                  │
+│                                                         │
+│ To update to the latest version, run "flutter upgrade". │
+└─────────────────────────────────────────────────────────┘
+Resolving dependencies...
+Downloading packages...
+  clock 1.1.2 (1.1.3 available)
+  code_assets 1.2.1 (2.1.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.0 (1.19.0 available)
+  native_toolchain_c 0.19.2 (0.19.5 available)
+  objective_c 9.5.0 (9.6.2 available)
+  petitparser 7.0.2 (7.1.0 available)
+  record_use 0.6.0 (1.1.1 available)
+  sqlite3 3.5.2 (3.7.0 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test_api 0.7.11 (0.7.15 available)
+  vector_math 2.2.0 (2.4.3 available)
+  xml 7.0.1 (7.1.0 available)
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading C:/xampp/htdocs/invent/mobile/test_e2e/e2e_api_test.dart
+00:00 +0: flujo completo: asignación → descarga → verificación offline → reinicio → sincronización → reenvío → conflicto → revocación
+00:03 +1: (tearDownAll)
+00:03 +1: All tests passed!
+OK     flutter test test_e2e/e2e_api_test.dart — código 0
+OK     limpieza: archivos de prueba eliminados de la carpeta de pruebas (1)
+OK     limpieza: base aislada reconstruida
+
+Prueba extremo a extremo OK

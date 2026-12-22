@@ -1,0 +1,27 @@
+OK     precondición: oficina activa y usuario 1
+OK     Fase 2 oficina con código de 58 caracteres (máx. 50) → 422 — status 422
+OK     Fase 2 oficina con estado 5 → 422 — status 422
+OK     Fase 2 oficina con nombre de 151 (máx. 150) → 422 — status 422
+OK     Fase 2 motivo de baja con código de 25 (máx. 20) → 422 — status 422
+OK     Fase 2 responsable con DNI numérico de 7 dígitos → 422 — status 422
+OK     Fase 2 responsable con DNI con símbolos → 422 — status 422
+OK     Fase 2 responsable con correo inválido → 422 — status 422
+OK     Fase 2 responsable con oficina inexistente → 422 — status 422
+OK     Fase 2 usuario con correo inválido → 422 — status 422
+OK     Fase 2 usuario con nombre de 151 (máx. 150) → 422 — status 422
+OK     Fase 2 editar usuario con correo inválido → 422 — status 422
+OK     Fase 2 ningún registro inválido quedó guardado
+OK     Fase 2 el correo del usuario 1 no cambió
+OK     Fase 2 oficina válida → registrada — status 200
+OK     Fase 2 responsable con código alfanumérico y correo válido → registrado — status 200
+OK     Fase 13 /api/groups/guardar retirada → 404 — status 404
+OK     Fase 13 /api/subgroups/guardar retirada → 404 — status 404
+OK     Fase 13 /api/funding-sources/guardar retirada → 404 — status 404
+OK     Fase 13 /api/cost-centers/guardar retirada → 404 — status 404
+OK     Fase 13 /api/asset-accounts/actualizar/1 retirada → 404 — status 404
+OK     Fase 13 /api/sunass-classes/guardar retirada → 404 — status 404
+OK     Fase 13 /api/archive-reasons/guardar retirada → 404 — status 404
+OK     Fase 14 las tablas de los catálogos administrativos y archive_reasons ya no existen
+OK     final: sin registros de prueba
+
+Todas las pruebas de validación de catálogos OK

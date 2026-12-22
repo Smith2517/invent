@@ -1,0 +1,37 @@
+OK     3 · BUENO permanece Bueno (edición, inventario «no encontrado» y «encontrado» sin cambiarla) y el estado sigue ACTIVO — 200/200/200 → Bueno
+OK     2 · REGULAR permanece Regular (edición, inventario «no encontrado» y «encontrado» sin cambiarla) y el estado sigue ACTIVO — 200/200/200 → Regular
+OK     4 · MALO permanece Malo (edición, inventario «no encontrado» y «encontrado» sin cambiarla) y el estado sigue ACTIVO — 200/200/200 → Malo
+OK     5 · PARA BAJA permanece Para Baja (edición, inventario «no encontrado» y «encontrado» sin cambiarla) y el estado sigue ACTIVO — 200/200/200 → Para Baja
+OK     6 · PARA REPARACION permanece Para Reparación (edición, inventario «no encontrado» y «encontrado» sin cambiarla) y el estado sigue ACTIVO — 200/200/200 → Para Reparación
+OK     CHATARRA (valor histórico de INVENT) permanece Chatarra (edición, inventario «no encontrado» y «encontrado» sin cambiarla) y el estado sigue ACTIVO — 200/200/200 → Chatarra
+OK     1 · Un bien DADO DE BAJA permanece DADO DE BAJA (no se edita, no se inventaría, no se reactiva) — 422/422/422
+OK     5 · Los 2 bienes con fecha de baja en AVALON siguen ACTIVOS y no fueron tocados por esta tarea
+OK     7 · «Para Baja» no se convierte en baja ni en otra condición al inventariar (sin transformaciones automáticas)
+OK     7 · No se aceptan condiciones inventadas (422) — status 422
+OK     1–6 · Base real: las condiciones de AVALON (BUEN ESTADO, REGULAR, MAL ESTADO, PARA BAJA, PARA REPARACION) están en INVENT sin cambios (0 diferencias, 713/713)
+OK     8–11 · Edición: categoría, responsable, oficina y ubicación modificables (con sus movimientos) — status 200
+OK     8–11 · Inventario físico: categoría, responsable, oficina, ubicación, características y condición actualizables — status 200
+OK     11 · Inventario: el cambio de oficina y ubicación genera UN movimiento «Cambio Ubicacion» de origen INVENTARIO con ambos destinos
+OK     11 · Inventario: ubicación inexistente → 422 — status 422
+OK     Inventario: un bien con ubicación y oficina PENDIENTES (sin dato en AVALON) se completa al constatarlo — status 200
+OK     12 · El código patrimonial no cambia accidentalmente (edición → 422; el inventario lo ignora) — 422/200
+OK     13 · Migración 009: la FK del motivo de archivamiento apunta a discharge_reasons — discharge_reasons
+OK     13 · Archivar rechazado: motivo inexistente (ni motivo de baja) → 422 — status 422
+OK     13 · Archivar rechazado: motivo de baja inactivo → 422 — status 422
+OK     13 · El diálogo de archivar ofrece los Motivos de Baja activos (por id)
+OK     13.1–13.3 · Un bien se archiva con un Motivo de Baja existente y el motivo queda guardado — status 200
+OK     13.4–13.5 · Conserva su código patrimonial y no cambia ningún otro dato (sólo estado operativo y datos del archivamiento) — archive_observations,archive_reason_id,archived_at,archived_by,operational_status,updated_at
+OK     13.6 · Historial y auditoría: un movimiento Archivamiento con el nombre del motivo de baja y la auditoría ARCHIVAR
+OK     13.7 · El bien archivado se consulta con su motivo (nombre del motivo de baja) y su historial — 200/200
+OK     13 · Un motivo de baja usado para archivar no se puede eliminar — status 400
+OK     13.9 · El rollback de la 009 se niega (bienes archivados con un motivo de baja; desde la Fase 14, además, archive_reasons ya no existe) — ERROR 1644 (45000) at line 8: Rollback 009 abortado: archive_reasons no existe (migracion 010 aplicada)
+OK     13.8 · Reactivación (ya existente): vuelve a ACTIVO, conserva el motivo del último archivamiento y queda en el historial — status 200
+OK     13 · El catálogo propio «Motivos de Archivamiento» ya no aparece en el menú (no se usa)
+OK     14 · Foto de inventario: la foto principal NO cambia; la evidencia queda como fotografía adicional y en la auditoría de la verificación — status 200
+OK     14 · Bien NO encontrado: la foto no se registra como evidencia ni queda huérfana — status 200
+OK     15 · El QR contiene el código patrimonial (no el id ni una URL) y las etiquetas antiguas con URL se siguen leyendo
+OK     16 · Visibilidad institucional: el usuario 2 ve el padrón completo y el detalle de bienes de AVALON (created_by NULL) — 200/200
+OK     13.9 · Estado definitivo: FK del motivo de archivamiento → discharge_reasons; archive_reasons eliminada (migración 010) — discharge_reasons
+OK     final: copia restaurada (bienes, movimientos, auditoría, fotos y campaña)
+
+Todas las pruebas del ajuste de la Fase 10 OK

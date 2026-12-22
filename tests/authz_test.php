@@ -39,10 +39,10 @@ try {
     foreach ($grant as $g) {
         $ins->execute(['p' => $ids[$g]]);
     }
-    [$st] = req('GET', '/groups');
-    check('ROLE_VIEW sin CATALOG_VIEW: /groups no accesible', !in_array($st, [null, 200], true), "status {$st}");
-    [$st, $j] = req('POST', '/api/groups/guardar', ['code' => 'ZZ', 'description' => 'ZZ']);
-    check('ROLE_EDIT sin CATALOG_EDIT: guardar grupo → 403', $st === 403 && ($j['success'] ?? null) === false, "status {$st}");
+    [$st] = req('GET', '/offices');   // Fase 13: /groups se retiró; se usa un catálogo vigente
+    check('ROLE_VIEW sin CATALOG_VIEW: /offices no accesible', !in_array($st, [null, 200], true), "status {$st}");
+    [$st, $j] = req('POST', '/api/offices/guardar', ['code' => 'ZZ', 'name' => 'ZZ']);
+    check('ROLE_EDIT sin CATALOG_EDIT: guardar oficina → 403', $st === 403 && ($j['success'] ?? null) === false, "status {$st}");
     [$st, $j] = req('POST', '/api/roles/actualizar/2', ['permissions' => array_merge($perms(2), [$ids['USER_CREATE']])]);
     check('editar la matriz de su propio rol → 403', $st === 403 && $perms(2) === array_values(array_unique(array_merge($before2, array_map(fn($g) => $ids[$g], $grant)))) || ($st === 403 && !in_array($ids['USER_CREATE'], $perms(2))), "status {$st}");
     [$st] = req('POST', '/api/roles/actualizar/1', ['permissions' => [1]]);
@@ -53,7 +53,7 @@ try {
     check('modificar a un usuario del rol 1 → 403', $st === 403, "status {$st}");
     [$st] = req('POST', '/api/users/actualizar/2', ['username' => '123456789', 'email' => 'x@x.com', 'full_name' => 'X', 'role_id' => 1, 'status' => 1]);
     check('asignarse el rol 1 → 403', $st === 403 && (int)$pdo->query('SELECT role_id FROM users WHERE id = 2')->fetchColumn() === 2, "status {$st}");
-    [$st, , $html] = req('GET', '/groups', [], '1');
+    [$st, , $html] = req('GET', '/offices', [], '1');
     check('rol 1 sigue entrando a catálogos', in_array($st, [null, 200], true) && stripos($html, '</html>') !== false, "status {$st}");
     [$st, $j] = req('GET', '/api/responsibles/lookup?q=a');
     check('rol 2 sigue usando las búsquedas del formulario de bienes', $st === 200 && is_array($j), "status {$st}");
@@ -69,7 +69,7 @@ $u2 = $pdo->query('SELECT role_id, status, deleted_at, updated_at FROM users WHE
 $setU2 = fn(string $set) => $pdo->exec("UPDATE users SET {$set}, updated_at = updated_at WHERE id = 2");
 try {
     putenv('SMOKE_SESSION_PERMS=DASHBOARD_VIEW,ASSET_VIEW,CATALOG_VIEW');
-    [$st] = req('GET', '/groups');
+    [$st] = req('GET', '/offices');   // Fase 13: /groups se retiró; se usa un catálogo vigente
     check('§2.4 sesión con CATALOG_VIEW que el rol ya no tiene → sin acceso', !in_array($st, [null, 200], true), "status {$st}");
     putenv('SMOKE_SESSION_PERMS=DASHBOARD_VIEW,ASSET_VIEW,ASSET_CREATE');
     $setU2('role_id = 3');

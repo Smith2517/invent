@@ -1,0 +1,149 @@
+{
+ "results": [
+  {
+   "area": "sin014",
+   "label": "Login real las credenciales indicadas del administrador (db_patrimonio_test, sin 014/015)",
+   "ok": true,
+   "detail": "/invent/"
+  },
+  {
+   "area": "sin014",
+   "label": "El menú tiene «Asignar bienes» y lleva a /inventario/asignaciones",
+   "ok": true,
+   "detail": "http://127.0.0.1:8092/invent/inventario/asignaciones"
+  },
+  {
+   "area": "sin014",
+   "label": "Sin las tablas: aviso explícito de por qué no se puede asignar (migraciones 014/015) y sin formulario",
+   "ok": true,
+   "detail": "No se pueden asignar responsables ni bienes en este servidor\nLa base de datos conectada no tiene las tablas de asignación (migraciones 014 y 015 de INVENT Mobil"
+  },
+  {
+   "area": "menu",
+   "label": "Login real las credenciales indicadas del administrador (db_patrimonio_panel_test)",
+   "ok": true,
+   "detail": "/invent/"
+  },
+  {
+   "area": "menu",
+   "label": "Clic en el menú «Asignar bienes» → /inventario/asignaciones",
+   "ok": true,
+   "detail": "http://127.0.0.1:8091/invent/inventario/asignaciones"
+  },
+  {
+   "area": "menu",
+   "label": "La pantalla se abre en el formulario de asignación (visible sin desplazarse)",
+   "ok": true,
+   "detail": "{\"top\":142,\"h\":1000}"
+  },
+  {
+   "area": "menu",
+   "label": "Controles visibles: campaña, responsable, oficinas (incl. «Sin oficina»), código/denominación, revisar y asignar, agregar responsables",
+   "ok": true,
+   "detail": "{\"campana\":true,\"responsable\":4,\"oficinas\":29,\"sinOficina\":true,\"texto\":true,\"revisar\":true,\"agregarResp\":true,\"botonCabecera\":true}"
+  },
+  {
+   "area": "individual",
+   "label": "Responsable Ana elegido; búsqueda individual por código → el bien aparece",
+   "ok": true,
+   "detail": "[{\"code\":\"060010051\",\"office\":\"Departamento de Cobranzas\",\"who\":\"Sin asignar\"}]"
+  },
+  {
+   "area": "individual",
+   "label": "Marcar el bien individual",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "area": "oficina",
+   "label": "Seleccionar la oficina «Departamento de Cobranzas» → se muestran sus 10 bienes",
+   "ok": true,
+   "detail": "10 filas"
+  },
+  {
+   "area": "oficina",
+   "label": "Marcar 2 bienes más de la oficina; la selección se conserva entre búsquedas",
+   "ok": true,
+   "detail": "Seleccionados: 3"
+  },
+  {
+   "area": "oficina",
+   "label": "«Sin oficina» localiza los bienes sin oficina",
+   "ok": true,
+   "detail": "0 bienes"
+  },
+  {
+   "area": "confirmar",
+   "label": "Lista previa con los 3 bienes seleccionados («Se asignará: 3»)",
+   "ok": true,
+   "detail": "{\"rows\":[\"050010257\",\"050010291\",\"060010051\"],\"counts\":\"Se asignará: 3Ya es suyo (sin cambios): 0De otro responsable: 0\",\"confirm\":true}"
+  },
+  {
+   "area": "confirmar",
+   "label": "Resultado claro: «Asignación guardada», responsable y los 3 códigos asignados",
+   "ok": true,
+   "detail": "Asignación guardada Responsable: Ana PRUEBA PANEL (panel_ana) Asignados: 3 050010257 050010291 060010051 Entendido"
+  },
+  {
+   "area": "responsable",
+   "label": "La lista del responsable (Ana) muestra exactamente los 3 bienes asignados",
+   "ok": true,
+   "detail": "[\"050010257\",\"050010291\",\"060010051\"]"
+  },
+  {
+   "area": "duplicado",
+   "label": "En «Todos», el bien de Ana muestra su responsable actual",
+   "ok": true,
+   "detail": "Ana PRUEBA PANEL"
+  },
+  {
+   "area": "duplicado",
+   "label": "Beto + un bien de Ana: la revisión lo marca «De otro responsable» y NO deja confirmar",
+   "ok": true,
+   "detail": "{\"counts\":\"Se asignará: 1Ya es suyo (sin cambios): 0De otro responsable: 1\",\"confirmDisabled\":true,\"drop\":true}"
+  },
+  {
+   "area": "duplicado",
+   "label": "Petición directa (sin la revisión) con ambos bienes → 409, no se guarda ninguno",
+   "ok": true,
+   "detail": "{\"status\":409,\"message\":\"1 bien(es) ya están asignados a otro responsable en esta campaña. No se guardó nada: quítelos de la selección o use «Reasignar».\"}"
+  },
+  {
+   "area": "duplicado",
+   "label": "Tras quitarlo: se asigna sólo el libre y el resultado informa el NO asignado (de otro responsable)",
+   "ok": true,
+   "detail": "Asignación guardada Responsable: Beto PRUEBA PANEL (panel_beto) Asignados: 1 050010292 No asignados (son de otro responsable): 1 060010051 Entendido"
+  },
+  {
+   "area": "campanas",
+   "label": "Menú «Campañas y asignaciones» → lista con botón «Asignar bienes» en la campaña abierta",
+   "ok": true,
+   "detail": "http://127.0.0.1:8091/invent/inventario/campanas"
+  },
+  {
+   "area": "campanas",
+   "label": "El botón lleva a la pantalla de asignación de esa campaña",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "area": "js",
+   "label": "Sin errores JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "area": "http",
+   "label": "Sin respuestas HTTP ≥ 400 inesperadas (el 409 de la prueba de duplicado es esperado)",
+   "ok": true,
+   "detail": "[{\"status\":409,\"url\":\"/invent/api/inventario/asignaciones/asignar\"}]"
+  }
+ ],
+ "jsErrors": [],
+ "http": [
+  {
+   "status": 409,
+   "url": "/invent/api/inventario/asignaciones/asignar"
+  }
+ ]
+}

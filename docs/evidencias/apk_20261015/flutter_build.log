@@ -1,0 +1,5 @@
+Got dependencies!
+16 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Running Gradle task 'assembleDebug'...                            114.5s
+√ Built build\app\outputs\flutter-apk\app-debug.apk

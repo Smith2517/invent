@@ -34,6 +34,8 @@ spl_autoload_register(function ($class) {
 
 // §2.12: errores y excepciones no capturadas → log + respuesta genérica · §2.11: cabeceras de seguridad
 App\Core\ErrorHandler::register();
+// Producción: con FORCE_HTTPS=1 las peticiones HTTP se redirigen a HTTPS (y HSTS opcional con HSTS_MAX_AGE)
+App\Core\Https::enforce();
 App\Core\SecurityHeaders::send();
 
 // Inicializar la sesión de forma segura

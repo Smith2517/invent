@@ -9,7 +9,7 @@
 $currentYear = (int)date('Y');
 ?>
 <!-- Importar Chart.js para inicialización de gráficos -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/chartjs-4.6.1/chart.umd.min.js"></script>
 <style>
 .dash-universe { font-size: .75rem; color: #64748b; }
 .dash-block-error { font-size: .85rem; }
@@ -208,7 +208,7 @@ $currentYear = (int)date('Y');
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const BASE = '<?= BASE_URL ?>';
-    const COND_COLORS = { 'Bueno': '#198754', 'Regular': '#0dcaf0', 'Malo': '#ffc107', 'Chatarra': '#dc3545' };
+    const COND_COLORS = { 'Nuevo': '#20c997', 'Bueno': '#198754', 'Regular': '#0dcaf0', 'Malo': '#ffc107', 'Chatarra': '#dc3545', 'Para Reparación': '#6f42c1', 'Para Baja': '#343a40' };
     const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     // Números seguros: nunca NaN / Infinity / undefined en pantalla
     const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;

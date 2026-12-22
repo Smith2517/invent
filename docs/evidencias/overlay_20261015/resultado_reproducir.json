@@ -1,0 +1,39 @@
+{
+ "results": [
+  {
+   "l": "Código ACTUAL + CSS actual: tras el login el dashboard carga y el overlay NO bloquea",
+   "ok": true,
+   "d": {
+    "existe": true,
+    "clases": "loading-overlay loader-hidden",
+    "hidden": false,
+    "display": "flex",
+    "opacity": "0",
+    "bloquea": false,
+    "texto": "Procesando solicitud..."
+   }
+  },
+  {
+   "l": "Código ACTUAL + style.css ANTIGUO (v1.0, como una caché desactualizada): el overlay queda visible y BLOQUEA (reproduce el fallo)",
+   "ok": true,
+   "d": {
+    "existe": true,
+    "clases": "loading-overlay loader-hidden",
+    "hidden": false,
+    "display": "flex",
+    "opacity": "1",
+    "bloquea": true,
+    "texto": "Procesando solicitud..."
+   }
+  },
+  {
+   "l": "Sin errores JavaScript inesperados",
+   "ok": true,
+   "d": ""
+  }
+ ],
+ "jsErrors": [],
+ "http": [
+  "404 /favicon.ico"
+ ]
+}

@@ -1,0 +1,21 @@
+db_patrimonio.assets	2793545606
+db_patrimonio.asset_categories	1354992027
+db_patrimonio.asset_photos	0
+db_patrimonio.audit_logs	939701552
+db_patrimonio.discharge_reasons	655105169
+db_patrimonio.inventory_campaigns	2945274509
+db_patrimonio.inventory_verifications	0
+db_patrimonio.inventory_verification_history	0
+db_patrimonio.locations	3418911747
+db_patrimonio.movements	376481633
+db_patrimonio.offices	2073047787
+db_patrimonio.permissions	1912177958
+db_patrimonio.responsibles	282851153
+db_patrimonio.roles	3497815073
+db_patrimonio.role_permissions	1992118602
+db_patrimonio.users	3825577318
+tablas=16
+disparadores=trg_movements_sin_delete,trg_movements_sin_update
+auditoria=731	725
+bienes=720
+tablas_moviles=0

@@ -54,7 +54,8 @@ $colSql = "SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME), COLUMN_TYPE FROM informa
              OR (TABLE_NAME = 'inventory_campaigns' AND COLUMN_NAME = 'created_by'))";
 $expectedCols = [
     'assets.type' => 'varchar(255)',
-    'inventory_verifications.asset_status' => "enum('Bueno','Regular','Malo','Chatarra')",
+    // Fase 9 (migración 008): + 'Para Reparación' y 'Para Baja'
+    'inventory_verifications.asset_status' => "enum('Bueno','Regular','Malo','Chatarra','Para Reparación','Para Baja','Nuevo')",   // + 'Nuevo': migración 013 (Fase 15)
     'inventory_verifications.asset_id' => 'int(10) unsigned', 'inventory_verifications.office_id' => 'int(10) unsigned',
     'inventory_verifications.responsible_id' => 'int(10) unsigned', 'inventory_verifications.verified_by' => 'int(10) unsigned',
     'inventory_campaigns.created_by' => 'int(10) unsigned',

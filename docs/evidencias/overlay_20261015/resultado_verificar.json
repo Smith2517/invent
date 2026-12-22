@@ -1,0 +1,104 @@
+{
+ "results": [
+  {
+   "l": "Login y dashboard: overlay oculto y sin bloquear",
+   "ok": true,
+   "d": {
+    "existe": true,
+    "clases": "loading-overlay loader-hidden",
+    "hidden": true,
+    "display": "none",
+    "opacity": "0",
+    "bloquea": false,
+    "texto": "Procesando solicitud..."
+   }
+  },
+  {
+   "l": "style.css con versión en la URL (?v=…) para que un despliegue invalide la caché",
+   "ok": true,
+   "d": "http://127.0.0.1:8091/invent/public/assets/css/style.css?v=1792080844"
+  },
+  {
+   "l": "Componentes del panel cargados (sin errores visibles)",
+   "ok": true,
+   "d": "ok"
+  },
+  {
+   "l": "Con un style.css ANTIGUO (caché desactualizada) el overlay ya NO bloquea (atributo hidden, independiente del CSS)",
+   "ok": true,
+   "d": {
+    "existe": true,
+    "clases": "loading-overlay loader-hidden",
+    "hidden": true,
+    "display": "none",
+    "opacity": "1",
+    "bloquea": false,
+    "texto": "Procesando solicitud..."
+   }
+  },
+  {
+   "l": "Dos operaciones simultáneas: al terminar la primera sigue visible; al terminar la segunda se oculta; un hide de más no rompe",
+   "ok": true,
+   "d": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  {
+   "l": "Una excepción JavaScript con el indicador visible: se libera y se muestra un mensaje comprensible (sin detalles internos)",
+   "ok": true,
+   "d": {
+    "overlay": true,
+    "mensaje": "Error Ocurrió un error inesperado en la página. Recárguela e intente nuevamente; si persiste, contacte al administrador. OK"
+   }
+  },
+  {
+   "l": "Operación real (búsqueda de bienes): el indicador aparece mientras dura la petición y desaparece al terminar",
+   "ok": true,
+   "d": {
+    "durante": "Buscando...",
+    "despues": true
+   }
+  },
+  {
+   "l": "Petición con HTTP 500: la interfaz se recupera (overlay oculto) y muestra un mensaje comprensible",
+   "ok": true,
+   "d": {
+    "overlay": true,
+    "mensaje": "Error Ocurrió un error interno. Intente nuevamente o contacte al administrador. (ref. prueba) OK"
+   }
+  },
+  {
+   "l": "Después del error la pantalla sigue utilizable",
+   "ok": true,
+   "d": ""
+  },
+  {
+   "l": "Volver atrás tras navegar con el indicador visible (caché del navegador): la página no queda bloqueada",
+   "ok": true,
+   "d": {
+    "existe": true,
+    "clases": "loading-overlay loader-hidden",
+    "hidden": true,
+    "display": "none",
+    "opacity": "0",
+    "bloquea": false,
+    "texto": "Procesando solicitud..."
+   }
+  },
+  {
+   "l": "Sin errores JavaScript inesperados (se excluye sólo el error provocado a propósito en la prueba de excepción)",
+   "ok": true,
+   "d": ""
+  }
+ ],
+ "jsErrors": [
+  "Error: fallo de prueba controlado\n    at <anonymous>:1:41"
+ ],
+ "http": [
+  "404 /favicon.ico",
+  "500 /invent/api/inventario/asignaciones/bienes?campaign_id=2&offices%5B%5D=39&location=&q=&state=unassigned"
+ ]
+}

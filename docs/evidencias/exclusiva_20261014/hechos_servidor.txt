@@ -1,0 +1,36 @@
+== SELECT DATABASE()
+db_patrimonio_mobile_test
+== usuarios de prueba
+id	username
+100	movil_prueba
+101	movil_sin_asignar
+102	movil_prueba_b
+== asignaciones (campa√±a 1)
+id	username	scope_type	status	bienes	revoke_reason
+1	movil_prueba	LISTA	REVOCADA	11	Prueba exclusiva: retiro con operacion pendiente (contin£a en la asignaci¢n #4)
+3	movil_prueba_b	LISTA	ACTIVA	6	NULL
+4	movil_prueba	LISTA	REVOCADA	10	Prueba exclusiva: revocacion completa
+== bienes con dos responsables activos (debe ser 0)
+0
+== mobile_sync_operations
+id	op_uuid	user_id	custom_code	status	error_code	verification_id
+1	1489a96b-5e36-4e15-8af1-68b92eca5413	100	060010069	SINCRONIZADA	NULL	1188
+2	acb4c7d7-f5db-4620-9618-87cabffd36a1	100	060070002	RECHAZADA	ASSET_OUT_OF_SCOPE	NULL
+== duplicados de op_uuid
+0
+== verificaciones de la campa√±a 1
+== historial (anuladas)
+verification_id	custom_code	action
+1188	060010069	ANULADA
+== auditor√≠a desde 15:53
+action	n
+ASSIGNMENT_ASSIGN	3
+ASSIGNMENT_REVOKE	1
+ASSIGNMENT_WITHDRAW	1
+MOBILE_CAMPAIGN_DOWNLOAD	5
+MOBILE_LOGIN	4
+MOBILE_LOGOUT	3
+MOBILE_SYNC_REJECTED	1
+REVERT_VERIFY	1
+UPDATE	2
+VERIFY_ASSET	1

@@ -1,0 +1,40 @@
+OK     1 · Alta sin código → 422 (mínimo físico obligatorio) — status 422
+OK     1 · Alta sin nombre → 422 (mínimo físico obligatorio) — status 422
+OK     1 · Alta sin categoría → 422 (mínimo físico obligatorio) — status 422
+OK     1 · Alta sin oficina → 422 (mínimo físico obligatorio) — status 422
+OK     1 · Alta sin ubicación → 422 (mínimo físico obligatorio) — status 422
+OK     1 · Alta sin responsable → 422 (mínimo físico obligatorio) — status 422
+OK     1 · Alta con una condición inexistente («Baja») → 422 — status 422
+OK     1 · Alta sólo con datos físicos: se registra ACTIVA, con el código tal cual, Alta en movimientos y auditoría — status 200
+OK     1 · Alta: ningún dato administrativo de AVALON se exige ni se escribe (0 columnas con su valor por defecto, aunque se envíen)
+OK     2 · Edición de categoría — status 200
+OK     3 · Edición de responsable (con movimiento Cambio Responsable)
+OK     4–5 · Edición de oficina y ubicación (un movimiento Cambio Ubicacion)
+OK     6 · Edición de características (y nombre, marca, modelo, serie, observaciones)
+OK     7 · Edición de condición (Bueno → Malo), sin cambiar el estado operativo
+OK     2–7 · La edición conserva TODOS los datos administrativos de AVALON y queda en la auditoría
+OK     Seguridad: edición sin token CSRF → 403 — status 403
+OK     8 · El código patrimonial no se modifica en la edición (422) — status 422
+OK     12 · La fotografía principal se cambia por edición explícita del bien — status 200
+OK     18 · Inventario «encontrado» sin cambios: todos los datos del bien se conservan exactamente (condición Para Baja incluida), sin movimientos — status 200
+OK     18 · Inventario con selectores vacíos: no se sobrescribe con NULL ni con valores por defecto — status 200
+OK     18 · Inventario: cambia sólo lo constatado (responsable y condición); el resto se conserva — status 200
+OK     13 · La evidencia del inventario no reemplaza la fotografía principal (queda como foto adicional) — status 200
+OK     9 · Archivamiento con un Motivo de Baja: motivo, fecha, usuario, movimiento y auditoría — status 200
+OK     10 · Reactivación: vuelve a ACTIVO con movimiento y auditoría — status 200
+OK     11 · Baja: fecha, motivo, documento, observación, usuario, movimiento Baja y auditoría — status 200
+OK     11 · Un bien dado de baja no se edita ni se reactiva (422) — 422/422
+OK     14 · El QR contiene el código patrimonial
+OK     15 · Visibilidad institucional: el usuario 2 ve el padrón operativo completo — status 200
+OK     16 · Reporte de bienes: filtra por oficina y entrega los datos físicos (código, nombre, categoría, oficina, ubicación, responsable, condición, fechas) — status 200
+OK     16 · Reporte de bienes: sin columnas contables de AVALON
+OK     16 · CSV de bienes: encabezado operativo (sin costos, depreciación, cuentas ni SUNASS) — "Código Patrimonial";"Nombre del Bien";Categoría;Marca;Modelo;"Número de Seri
+OK     16 · Reporte de bajas: incluye el bien dado de baja con su fecha y motivo — status 200
+OK     17 · Dashboard: totales, archivados, bajas, con/sin foto y QR, y distribución por oficina, ubicación, responsable y categoría — status 200
+OK     17 · Dashboard: sin indicadores contables de AVALON
+OK     17 · Dashboard: bloque de inventario (avance de la campaña) — status 200
+OK     17 · Dashboard: bloque de movimientos — status 200
+OK     Formulario: secciones Identificación · Asignación física · Estado · Fotografía y QR · Observaciones, sin campos administrativos
+OK     final: copia restaurada (bienes, movimientos, auditoría, fotos y campaña)
+
+Todas las pruebas de la Fase 11 OK

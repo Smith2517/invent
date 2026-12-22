@@ -4,19 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($title ?? 'INVENTARIO - EPS RIOJA') ?></title>
-    <!-- Google Fonts: Poppins -->
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Poppins (servida localmente) -->
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/poppins/poppins.css" rel="stylesheet">
     <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/bootstrap-5.3.0/css/bootstrap.min.css" rel="stylesheet">
     <!-- FontAwesome Icons -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/fontawesome-6.4.0/css/all.min.css" rel="stylesheet">
     <!-- SweetAlert2 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/sweetalert2-11.26.25/sweetalert2.min.css" rel="stylesheet">
     <!-- DataTables CSS -->
-    <link href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/datatables-1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <!-- Custom Style -->
-    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/css/style.css" rel="stylesheet">
+    <link href="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/css/style.css?v=<?= (int)@filemtime(PUBLIC_DIR . '/assets/css/style.css') ?>" rel="stylesheet">
     <script>
+        // Traducción de DataTables incluida en la página (antes se descargaba de un CDN cada vez y retrasaba las tablas)
+        window.DT_ES = <?= @file_get_contents(PUBLIC_DIR . '/assets/vendor/datatables-1.13.4/i18n/es-ES.json') ?: '{}' ?>;
         /**
          * §5.1 · Escapar texto antes de insertarlo como HTML (innerHTML, .html(), plantillas y atributos).
          * Usar SIEMPRE que un dato del servidor o del usuario se concatene en una cadena HTML.
@@ -95,16 +97,17 @@
     </main>
 
     <!-- jQuery & Bootstrap 5 JS -->
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/jquery/jquery-3.6.0.min.js"></script>
+    <script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/bootstrap-5.3.0/js/bootstrap.bundle.min.js"></script>
     <!-- SweetAlert2 JS -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/sweetalert2-11.26.25/sweetalert2.all.min.js"></script>
     <!-- DataTables JS -->
-    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
+    <script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/datatables-1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="<?= BASE_URL . ASSET_URL_PREFIX ?>/assets/vendor/datatables-1.13.4/js/dataTables.bootstrap5.min.js"></script>
 
     <!-- Global AJAX Loader Overlay -->
-    <div id="loading-overlay" class="loading-overlay loader-hidden">
+    <?php // Oculto con el atributo hidden: no depende de style.css (una hoja antigua o en caché lo dejaba visible y bloqueando) ?>
+    <div id="loading-overlay" class="loading-overlay loader-hidden" hidden aria-hidden="true">
         <div class="spinner-container">
             <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
                 <span class="visually-hidden">Procesando...</span>
@@ -115,26 +118,52 @@
 
     <!-- Script de Notificaciones Flash de SweetAlert2, Loader y Control de Inactividad -->
     <script>
-        // Funciones del Loader Global
-        window.showLoader = function(message) {
-            const overlay = document.getElementById('loading-overlay');
-            const msgEl = document.getElementById('loading-message');
-            if (overlay) {
-                if (msgEl && message) {
-                    msgEl.textContent = message;
-                } else if (msgEl) {
-                    msgEl.textContent = "Procesando solicitud...";
+        // Funciones del Loader Global.
+        //  - Cada operación llama a showLoader() al empezar y a hideLoader() al terminar (éxito o error). Con varias
+        //    operaciones simultáneas el indicador sigue visible hasta que termina la última (contador).
+        //  - Se oculta con el atributo hidden (no depende de style.css) y además con la clase loader-hidden.
+        //  - Red de seguridad sin temporizadores: un error JavaScript no capturado, una promesa rechazada sin manejar o
+        //    volver a la página desde la caché del navegador liberan la pantalla (con mensaje comprensible si hubo error).
+        (function() {
+            let pending = 0;
+            const overlay = () => document.getElementById('loading-overlay');
+            const render = () => {
+                const el = overlay();
+                if (!el) return;
+                const visible = pending > 0;
+                el.hidden = !visible;
+                el.setAttribute('aria-hidden', visible ? 'false' : 'true');
+                el.classList.toggle('loader-hidden', !visible);
+            };
+            window.showLoader = function(message) {
+                const msgEl = document.getElementById('loading-message');
+                if (msgEl) {
+                    msgEl.textContent = message || "Procesando solicitud...";
                 }
-                overlay.classList.remove('loader-hidden');
-            }
-        };
-
-        window.hideLoader = function() {
-            const overlay = document.getElementById('loading-overlay');
-            if (overlay) {
-                overlay.classList.add('loader-hidden');
-            }
-        };
+                pending++;
+                render();
+            };
+            window.hideLoader = function() {
+                pending = Math.max(0, pending - 1);
+                render();
+            };
+            // Libera el indicador por completo (errores no capturados, página restaurada de la caché)
+            window.resetLoader = function() {
+                pending = 0;
+                render();
+            };
+            const releaseOnError = function(detail) {
+                if (pending === 0) return;
+                window.resetLoader();
+                console.error('Error no controlado durante una operación:', detail);   // detalle sólo en la consola
+                if (window.Swal) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Ocurrió un error inesperado en la página. Recárguela e intente nuevamente; si persiste, contacte al administrador.' });
+                }
+            };
+            window.addEventListener('error', (e) => releaseOnError(e.error || e.message));
+            window.addEventListener('unhandledrejection', (e) => releaseOnError(e.reason));
+            window.addEventListener('pageshow', (e) => { if (e.persisted) window.resetLoader(); });
+        })();
 
         $(document).ready(function() {
             // Control de colapso de Sidebar (Escritorio)

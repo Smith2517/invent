@@ -1,0 +1,40 @@
+OK     §3.5 alta rechazada: estado inexistente → 422 — status 422
+OK     §3.5 alta rechazada: fecha imposible 2026-02-30 → 422 — status 422
+OK     §3.5 alta rechazada: fecha con otro formato → 422 — status 422
+OK     §3.5 alta rechazada: oficina inexistente → 422 — status 422
+OK     §3.5 alta rechazada: serie de 101 caracteres → 422 — status 422
+OK     §3.5 alta rechazada: fecha de ingreso futura → 422 — status 422
+OK     §3.5 alta rechazada: estado vacío → 422 — status 422
+OK     §3.5 alta rechazada: denominación de 256 → 422 — status 422
+OK     §3.5 alta rechazada: oficina inactiva → 422 — status 422
+OK     §3.5 alta rechazada: local inexistente → 422 — status 422
+OK     §3.5 alta rechazada: sin código patrimonial → 422 — status 422
+OK     §3.5 alta rechazada: código con espacio interno → 422 — status 422
+OK     §3.5 alta rechazada: código de 51 caracteres → 422 — status 422
+OK     §3.5 alta rechazada: sin nombre del bien → 422 — status 422
+OK     §3.5 alta rechazada: sin categoría → 422 — status 422
+OK     §3.5 alta rechazada: categoría inexistente → 422 — status 422
+OK     §3.5 alta rechazada: categoría inactiva → 422 — status 422
+OK     §3.5 alta rechazada: sin responsable → 422 — status 422
+OK     §3.5 alta rechazada: sin ubicación → 422 — status 422
+OK     Fase 8 · alta válida con datos administrativos basura → registrada (se ignoran) — status 200
+OK     Fase 14 · ningún dato administrativo enviado se guardó (assets ya no tiene esas columnas; la fecha de baja enviada se ignora)
+OK     Fase 8 · alta: estado ACTIVO, categoría y código guardados tal cual
+OK     §3.4 alta válida → movimiento de Alta
+OK     §3.4 alta con fallo en el movimiento → error controlado — status 500
+OK     §3.4 alta con fallo → el bien NO queda registrado (rollback)
+OK     §3.4 el error no expone el detalle SQL
+OK     §3.4 edición con fallo en el movimiento → error controlado — status 500
+OK     §3.4 edición con fallo → el bien NO cambia (rollback)
+OK     §3.5 edición con fecha inválida → 422 — status 422
+OK     §3.5 edición con custodio inexistente → 422 — status 422
+OK     Fase 2 edición: cambiar a oficina inactiva → 422 — status 422
+OK     Fase 2 edición: fecha de ingreso futura → 422 — status 422
+OK     Fase 14 edición: un importe administrativo enviado (columna inexistente) se ignora sin error — status 200
+OK     Fase 8 edición: cambiar el código patrimonial → 422 — status 422
+OK     Fase 2 edición: conservar su oficina aunque hoy esté inactiva → se acepta — status 200
+OK     ningún movimiento de prueba quedó registrado
+OK     final: bien 10 idéntico al inicial
+OK     final: sin triggers de prueba
+
+Todas las pruebas de alta y edición OK

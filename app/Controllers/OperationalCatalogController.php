@@ -8,7 +8,7 @@ use App\Core\Model;
 
 /**
  * Fase 8 · CRUD común de los catálogos operativos simples (código + nombre [+ descripción] + estado): categorías de
- * bienes y motivos de archivamiento. Mismo patrón y permisos que los catálogos existentes (p.ej. causales de baja):
+ * bienes (Fase 13: se retiró el de motivos de archivamiento). Mismo patrón y permisos que los catálogos existentes (p.ej. causales de baja):
  * CATALOG_VIEW consulta, CATALOG_EDIT registra y edita, CATALOG_DELETE da de baja (lógica) si no está en uso.
  */
 abstract class OperationalCatalogController extends Controller

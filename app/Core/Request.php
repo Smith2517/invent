@@ -19,13 +19,15 @@ class Request
     {
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
         
-        // Obtener el directorio base eliminando 'public/index.php'
-        $scriptName = $_SERVER['SCRIPT_NAME'];
-        $baseDir = dirname(dirname($scriptName));
-        
-        // Limpiar baseDir de barras invertidas de Windows
-        $baseDir = str_replace('\\', '/', $baseDir);
-        $baseDir = rtrim($baseDir, '/');
+        // Directorio base de la aplicación: la carpeta del front controller, sin el '/public' de la estructura local.
+        //   local (XAMPP):       /invent/public/index.php → /invent
+        //   Hostinger (raíz):    /index.php               → '' (public_html es la raíz del dominio)
+        //   Hostinger (carpeta): /sub/index.php           → /sub
+        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+        $baseDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+        if (substr($baseDir, -7) === '/public') {
+            $baseDir = substr($baseDir, 0, -7);
+        }
         
         if (!empty($baseDir) && strpos($uri, $baseDir) === 0) {
             $uri = substr($uri, strlen($baseDir));

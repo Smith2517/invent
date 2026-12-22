@@ -1,0 +1,11 @@
+bienes original=720 · producción=713 · 713 idénticos al original columna por columna: SÍ
+códigos patrimoniales iguales: SÍ (713)
+offices CHECKSUM igual al original: SÍ
+asset_categories CHECKSUM igual al original: SÍ
+discharge_reasons CHECKSUM igual al original: SÍ
+roles CHECKSUM igual al original: SÍ
+permissions CHECKSUM igual al original: SÍ
+role_permissions CHECKSUM igual al original: SÍ
+usuarios=1 · las credenciales indicadas del administrador válida en producción: SÍ
+
+conexión de la app: db_patrimonio_produccion · MobileSchema: READY

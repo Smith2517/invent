@@ -4,12 +4,13 @@
  *   php tests/upload_test.php
  * Parte 1: el servicio, con un directorio temporal como PUBLIC_DIR (no toca public/).
  * Parte 2: el endpoint de verificación de inventario rechaza una "foto" que es código PHP (vía smoke_runner,
- *          contra db_patrimonio_test) y no deja archivos nuevos en public/assets/uploads.
+ *          contra db_patrimonio_test) y no deja archivos nuevos (el runner escribe en la carpeta de PRUEBAS, nunca en public/).
  */
 $root = dirname(__DIR__);
 $tmp = sys_get_temp_dir() . '/upload_test_' . getmypid();
 mkdir($tmp . '/assets/uploads', 0700, true);
 define('PUBLIC_DIR', $tmp);
+define('UPLOADS_DIR', $tmp . '/assets/uploads');   // el servicio escribe en UPLOADS_DIR
 define('ASSET_URL_PREFIX', '');
 require_once $root . '/app/Services/ImageUploadService.php';
 use App\Services\ImageUploadService as Img;
@@ -73,8 +74,9 @@ try {
     @rmdir($tmp);
 }
 
-// Parte 2 · endpoint de inventario (copia de prueba)
-$uploads = $root . '/public/assets/uploads';
+// Parte 2 · endpoint de inventario (copia de prueba). El runner escribe en la carpeta de archivos de PRUEBA.
+require_once __DIR__ . '/bootstrap_uploads.php';
+$uploads = test_uploads_dir();
 $before = glob($uploads . '/*') ?: [];
 $post = ['campaign_id' => 1, 'asset_id' => 10, 'found' => 1, 'asset_status' => 'Bueno',
          'photo_base64' => 'data:image/jpeg;base64,' . base64_encode("<?php echo 'pwn'; ?>")];
@@ -85,7 +87,7 @@ $meta = json_decode(substr($out, strrpos($out, '@@SMOKE@@') + 9), true) ?: [];
 $json = json_decode(base64_decode($meta['output'] ?? ''), true);
 $after = glob($uploads . '/*') ?: [];
 check('endpoint: "foto" con PHP → 422 y no se registra', ($meta['status'] ?? null) === 422 && ($json['success'] ?? null) === false, 'status ' . ($meta['status'] ?? '?'));
-check('endpoint: ningún archivo nuevo en public/assets/uploads', count($after) === count($before));
+check('endpoint: ningún archivo nuevo en la carpeta de subidas', count($after) === count($before));
 
 echo $fails ? "\n{$fails} FALLA(S)\n" : "\nTodas las pruebas de subida OK\n";
 exit($fails ? 1 : 0);

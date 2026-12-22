@@ -1,0 +1,14 @@
+OK     API local responde la validación (no 503): login {} → 422 DEVICE_UUID_INVALID — 422
+OK     Contraseña incorrecta → 401 con mensaje en español — 401: Credenciales de acceso incorrectas.
+OK     Login de resp_a — 200
+OK     resp_a descarga EXACTAMENTE sus bienes asignados (campaña 1) — 11 de 11 (inventario total 720)
+OK     Login de resp_b — 200
+OK     resp_b descarga EXACTAMENTE sus bienes asignados (campaña 1) — 6 de 6 (inventario total 720)
+OK     Los conjuntos de A y B no se solapan
+OK     A no consulta un bien de B por id (403 ASSET_OUT_OF_SCOPE) ni por código (OUT_OF_SCOPE, sin datos) — 403 / OUT_OF_SCOPE · mensaje: El bien no está dentro del alcance asignado en esta campaña.
+OK     B tampoco consulta un bien de A — 403
+OK     Un user_id enviado por el cliente se ignora (A sigue recibiendo sólo lo suyo)
+OK     Cierre de sesión de resp_a — 200
+OK     Cierre de sesión de resp_b — 200
+
+API local OK

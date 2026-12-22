@@ -1,0 +1,12 @@
+OK    Login y dashboard: overlay oculto y sin bloquear — {"existe":true,"clases":"loading-overlay loader-hidden","hidden":true,"display":"none","opacity":"0","bloquea":false,"texto":"Procesando solicitud..."}
+OK    style.css con versión en la URL (?v=…) para que un despliegue invalide la caché — http://127.0.0.1:8091/invent/public/assets/css/style.css?v=1792080844
+OK    Componentes del panel cargados (sin errores visibles) — ok
+OK    Con un style.css ANTIGUO (caché desactualizada) el overlay ya NO bloquea (atributo hidden, independiente del CSS) — {"existe":true,"clases":"loading-overlay loader-hidden","hidden":true,"display":"none","opacity":"1","bloquea":false,"texto":"Procesando solicitud..."}
+OK    Dos operaciones simultáneas: al terminar la primera sigue visible; al terminar la segunda se oculta; un hide de más no rompe — [true,true,false,false]
+OK    Una excepción JavaScript con el indicador visible: se libera y se muestra un mensaje comprensible (sin detalles internos) — {"overlay":true,"mensaje":"Error Ocurrió un error inesperado en la página. Recárguela e intente nuevamente; si persiste, contacte al administrador. OK"}
+OK    Operación real (búsqueda de bienes): el indicador aparece mientras dura la petición y desaparece al terminar — {"durante":"Buscando...","despues":true}
+OK    Petición con HTTP 500: la interfaz se recupera (overlay oculto) y muestra un mensaje comprensible — {"overlay":true,"mensaje":"Error Ocurrió un error interno. Intente nuevamente o contacte al administrador. (ref. prueba) OK"}
+OK    Después del error la pantalla sigue utilizable
+OK    Volver atrás tras navegar con el indicador visible (caché del navegador): la página no queda bloqueada — {"existe":true,"clases":"loading-overlay loader-hidden","hidden":true,"display":"none","opacity":"0","bloquea":false,"texto":"Procesando solicitud..."}
+OK    Sin errores JavaScript inesperados (se excluye sólo el error provocado a propósito en la prueba de excepción)
+HTTP ≥400: 404 /favicon.ico, 500 /invent/api/inventario/asignaciones/bienes?campaign_id=2&offices%5B%5D=39&location=&q=&state=unassigned

@@ -1,0 +1,19 @@
+OK     base aislada db_patrimonio_correcciones_test preparada (014 y 015 aplicadas, segunda ejecución y rollback probados por el preparador) — OK     CHECK: CAMPANA sin nota de autorización se rechaza (aun con mantenimiento) — SQLSTATE[23000]: Integrity constraint violation: 4025 CONSTRAINT `chk_assign_campana_autorizada` failed for `db_patrimonio_correcciones_
+OK     015 completa: 2 tablas + 4 columnas + 5 disparadores — 11
+OK     015: índice único de exclusividad, FK compuesta y SIN FK en mobile_sync_operations.verification_id (sólo índice)
+OK     Rollback 015 con operaciones sincronizadas → se niega y no cambia nada — ERROR 1644 (45000) at line 11: Rollback 015 abortado: hay operaciones sincronizadas
+OK     Rollback 015 con una asignación revocada con motivo → se niega (se perdería el motivo) — ERROR 1644 (45000) at line 11: Rollback 015 abortado: hay asignaciones revocadas con motivo
+OK     Rollback 015 (sin datos) → sin objetos de la 015; la 014 intacta
+OK     Fallo a mitad de la 015 (nombre de FK ocupado al crear la última tabla): error y estado PARCIAL (columnas, disparadores y una tabla sí; la otra no) — objetos=10; ERROR 1005 (HY000) at line 149: Can't create table `db_patrimonio_correcciones_test`.`mobile_sync_photos` (errno: 121 "Duplicate key on write or update")
+OK     Segunda ejecución sobre el estado parcial → se NIEGA con un mensaje claro (no intenta «completar» a ciegas) — ERROR 1644 (45000) at line 32: Migracion 015: aplicada EN PARTE (fallo anterior). Ejecute 015_movil_sincronizacion_rollback.sql y vuelva a aplicarla
+OK     Recuperación: el rollback de la 015 limpia el estado parcial (0 objetos de la 015) sin tocar la 014
+OK     Tras quitar la causa, la 015 se aplica completa
+OK     Rollback 015 y 014 (sin datos) → sin tablas móviles
+OK     Fallo a mitad de la 014 (FK ocupada en la 4.ª tabla): 3 tablas creadas, la 4.ª no — ERROR 1005 (HY000) at line 106: Can't create table `db_patrimonio_correcciones_test`.`inventory_campaign_assignment_assets` (errno: 121 "Duplicate key on write or update")
+OK     Segunda ejecución de la 014 sobre el estado parcial → se niega («ya existen»): NO se recupera sola — ERROR 1644 (45000) at line 19: Migracion 014: las tablas moviles ya existen (migracion ya aplicada)
+OK     El rollback de la 014 NO sirve para el estado parcial (consulta una tabla que no existe): hay que recuperar a mano — ERROR 1146 (42S02) at line 9: Table 'db_patrimonio_correcciones_test.inventory_campaign_assignment_assets' doesn't exist
+OK     Recuperación manual de la 014 (DROP TABLE IF EXISTS de las 4 tablas vacías) → estado limpio
+OK     Tras la recuperación, 014 y 015 se aplican completas
+OK     Ningún paso alteró datos existentes (bienes, usuarios, campañas, verificaciones, auditoría) — 719/2/1/0/2412 vs 719/2/1/0/2412
+
+Todas las pruebas de las migraciones 014/015 OK

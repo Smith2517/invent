@@ -1,0 +1,6 @@
+22:53:31 base aislada lista
+22:53:32 asignaciones creadas desde la web: 200/200/200/200/200 · A: 11 bienes (oficina 39 + 1 sin oficina) · B: 6 bienes (oficina 41)
+22:53:32 servidor php -S activo; adb reverse activo
+22:53:32 estado escrito; esperando la señal de parada
+23:09:46 servidor detenido, túnel quitado, 1 archivos de prueba borrados de la carpeta de pruebas
+23:09:49 base aislada reconstruida: sí

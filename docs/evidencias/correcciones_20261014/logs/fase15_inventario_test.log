@@ -1,0 +1,27 @@
+OK     1 · El selector del inventario muestra exactamente BUEN ESTADO, PARA REPARACION, MAL ESTADO, PARA BAJA, REGULAR — [["Bueno","BUEN ESTADO"],["Para Reparación","PARA REPARACION"],["Malo","MAL ESTADO"],["Para Baja","PARA BAJA"],["Regular","REGULAR"]]
+OK     2 · Sin textos entre paréntesis ni opciones NUEVO, BUENO, MALO o Chatarra
+OK     4 · «Motivo de baja» ofrece los motivos activos de discharge_reasons (valor = id, texto = nombre; sin inactivos) — 7 motivos
+OK     4 · Los nombres se escapan (sin XSS)
+OK     3 · El selector de motivo nace oculto y deshabilitado
+OK     3 · Al elegir PARA BAJA aparece «Motivo de baja», habilitado y obligatorio — {"bueno":{"visible":false,"enabled":false,"required":false},"pb":{"visible":true,"enabled":true,"required":true},"reg":{"visible":false,"enabled":false,"required":false},"pbFaltante":{"visible":true,"enabled":true,"required":false},"rep":{"visible":false,"enabled":false,"required":false}}
+OK     7 · Con otro estado se oculta y se deshabilita (no se envía ni se exige)
+OK     PARA BAJA con «Faltante»: visible pero no obligatorio (el bien no cambia)
+OK     5/6 · PARA BAJA sin motivo → 422; no se registra la verificación ni cambia el bien — status 422
+OK     5/6 · PARA BAJA motivo inexistente → 422; no se registra la verificación ni cambia el bien — status 422
+OK     5/6 · PARA BAJA motivo inactivo → 422; no se registra la verificación ni cambia el bien — status 422
+OK     2 · NUEVO y Chatarra no se aceptan como estado constatado (422) — 422/422
+OK     8 · La verificación guarda la condición PARA BAJA (bien y verificación) y el motivo elegido — status 200
+OK     9 · El motivo queda en assets.condition_reason_id; archive_reason_id no cambia
+OK     8 · La auditoría de la verificación registra la condición y el motivo
+OK     10 · No es una baja ni un archivamiento: sigue ACTIVO, sin datos de baja, sin movimientos de Baja ni Archivamiento
+OK     8 · Re-verificar PARA BAJA sin enviar el motivo conserva el motivo ya guardado — status 200
+OK     9 · Bien ARCHIVADO constatado PARA BAJA: condition_reason_id = motivo elegido y archive_reason_id intacto; sigue ARCHIVADO — status 200
+OK     11 · Constatar MAL ESTADO: guarda la condición y limpia el motivo (aunque se envíe) — status 200
+OK     11 · Constatar Bueno → guardado — status 200
+OK     11 · Constatar Para Reparación → guardado — status 200
+OK     11 · Constatar Regular → guardado — status 200
+OK     11 · «Faltante» con PARA BAJA sin motivo → se registra; el bien no cambia — status 200
+OK     5 · Un bien PARA BAJA sin motivo previo (dato de origen) constatado en campo exige elegir el motivo (422) — status 422
+OK     12 · final: bienes idénticos; sin verificaciones, motivos, movimientos, auditoría ni campaña de prueba
+
+Todas las pruebas de la corrección del inventario OK

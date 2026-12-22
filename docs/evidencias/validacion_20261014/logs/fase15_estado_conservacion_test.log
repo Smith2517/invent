@@ -1,0 +1,37 @@
+OK     1 · «Estado de conservación» ofrece exactamente BUEN ESTADO, PARA REPARACION, MAL ESTADO, PARA BAJA y REGULAR — [["Bueno","BUEN ESTADO"],["Para Reparación","PARA REPARACION"],["Malo","MAL ESTADO"],["Para Baja","PARA BAJA"],["Regular","REGULAR"]]
+OK     3 · Los motivos son los de discharge_reasons activos (por id; los inactivos no se ofrecen) — 7 motivos
+OK     3 · Las descripciones de los motivos se escapan (sin XSS)
+OK     2 · El selector de motivo nace oculto y deshabilitado
+OK     2 · Al elegir PARA BAJA aparece el «Motivo de baja», habilitado y obligatorio
+OK     6 · Con otro estado se oculta, se deshabilita (no se envía) y deja de ser obligatorio
+OK     4 · Edición: pasar a PARA BAJA exige motivo; si ya tenía motivo también; si ya era PARA BAJA sin motivo (dato de origen) se muestra sin exigirlo — [["alta Bueno",{"visible":false,"enabled":false,"required":false,"help":false}],["alta PARA BAJA",{"visible":true,"enabled":true,"required":true,"help":false}],["alta vuelve a Malo",{"visible":false,"enabled":false,"required":false,"help":false}],["edici\u00f3n PARA BAJA sin motivo previo",{"visible":true,"enabled":true,"required":false,"help":true}],["edici\u00f3n PARA BAJA con motivo",{"visible":true,"enabled":true,"required":true,"help":false}],["edici\u00f3n cambia a PARA BAJA",{"visible":true,"enabled":true,"required":true,"help":false}],["edici\u00f3n vuelve a Regular",{"visible":false,"enabled":false,"required":false,"help":false}]]
+OK     4/5 · Alta rechazada: PARA BAJA sin motivo → 422 — status 422
+OK     4/5 · Alta rechazada: motivo inexistente → 422 — status 422
+OK     4/5 · Alta rechazada: motivo inactivo → 422 — status 422
+OK     4/5 · Alta rechazada: «Baja» (no es un estado) → 422 — status 422
+OK     4/5 · Alta rechazada: «Nuevo» (no es opción) → 422 — status 422
+OK     4/5 · Alta rechazada: «Chatarra» (ya no es opción) → 422 — status 422
+OK     7 · Alta con PARA BAJA y motivo válido → registrada con el motivo (id de discharge_reasons) — status 200
+OK     9 · PARA BAJA no da de baja ni archiva: ACTIVO, sin datos de baja ni de archivo, sin movimiento de Baja ni Archivamiento
+OK     7 · Alta BUEN ESTADO → registrada; un motivo enviado con otro estado se descarta (NULL) — status 200
+OK     Detalle: muestra el motivo de PARA BAJA (código y nombre del catálogo)
+OK     4 · Edición: pasar a PARA BAJA sin motivo → 422 — status 422
+OK     5 · Edición: motivo inexistente → 422 — status 422
+OK     7 · Edición: pasar a PARA BAJA con motivo válido → guardado, sigue ACTIVO — status 200
+OK     6 · Edición: cambiar de PARA BAJA a otro estado → el motivo deja de guardarse (NULL), aunque se envíe — status 200
+OK     8 · Edición que no envía estado ni motivo: se conservan PARA BAJA y su motivo; sólo cambia lo enviado — status 200
+OK     8 · Un estado histórico fuera de las opciones («Chatarra») se conserva al editar otros datos — status 200
+OK     8 · …pero no se puede cambiar a otro valor fuera de las opciones (Nuevo → 422) — status 422
+OK     8 · Un bien que ya estaba PARA BAJA sin motivo (dato de origen) se edita sin inventarle motivo — status 200
+OK     10 · Archivar un bien PARA BAJA: archive_reason_id (archivo) y condition_reason_id (PARA BAJA) se conservan por separado — status 200
+OK     10 · Reactivación: vuelve a ACTIVO y conserva el motivo de PARA BAJA — status 200
+OK     10 · Baja real (proceso existente): DADO DE BAJA con su motivo y movimiento de Baja; el motivo de PARA BAJA no se sobrescribe — status 200
+OK     Inventario «encontrado» sin cambiar la condición: PARA BAJA y su motivo se conservan — status 200
+OK     Inventario: NUEVO no es un estado constatable → 422 — status 422
+OK     Inventario: constatar REGULAR quita el motivo de PARA BAJA (ya no aplica) — status 200
+OK     Dashboard de inventario: cuenta la condición constatada (REGULAR) — status 200
+OK     Seguridad: sin token CSRF → 403 y nada cambia — status 403
+OK     Auditoría: los cambios de estado y de motivo quedan registrados
+OK     11 · final: bienes existentes idénticos; sin bienes, motivos, movimientos, auditoría ni campaña de prueba
+
+Todas las pruebas de la Fase 15 OK

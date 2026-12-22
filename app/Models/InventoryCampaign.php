@@ -95,10 +95,13 @@ class InventoryCampaign extends Model
                 SUM(v.id IS NOT NULL) AS verified_count,
                 SUM(v.found = 1) AS found_count,
                 SUM(v.found = 0) AS missing_count,
+                SUM(v.asset_status = 'Nuevo' AND v.found = 1) AS status_nuevo,   -- Fase 15
                 SUM(v.asset_status = 'Bueno' AND v.found = 1) AS status_bueno,
                 SUM(v.asset_status = 'Regular' AND v.found = 1) AS status_regular,
                 SUM(v.asset_status = 'Malo' AND v.found = 1) AS status_malo,
                 SUM(v.asset_status = 'Chatarra' AND v.found = 1) AS status_chatarra,
+                SUM(v.asset_status = 'Para Reparación' AND v.found = 1) AS status_para_reparacion,   -- Fase 9
+                SUM(v.asset_status = 'Para Baja' AND v.found = 1) AS status_para_baja,
                 SUM(v.id IS NOT NULL AND v.observations IS NOT NULL AND v.observations <> '') AS with_observations
             FROM `assets` a
             LEFT JOIN `inventory_verifications` v ON v.asset_id = a.id AND v.campaign_id = :campaign_id
@@ -124,10 +127,13 @@ class InventoryCampaign extends Model
             'found_pct'         => $pct($foundCount),
             'missing_pct'       => $pct($missingCount),
             'pending_pct'       => $pct($pendingCount),
+            'status_nuevo'      => (int)($r['status_nuevo'] ?? 0),   // Fase 15
             'status_bueno'      => (int)($r['status_bueno'] ?? 0),
             'status_regular'    => (int)($r['status_regular'] ?? 0),
             'status_malo'       => (int)($r['status_malo'] ?? 0),
             'status_chatarra'   => (int)($r['status_chatarra'] ?? 0),   // HA-04 / §1.7
+            'status_para_reparacion' => (int)($r['status_para_reparacion'] ?? 0),   // Fase 9
+            'status_para_baja'  => (int)($r['status_para_baja'] ?? 0),
             'with_observations' => (int)($r['with_observations'] ?? 0),
         ];
     }

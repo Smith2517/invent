@@ -8,7 +8,8 @@ function isActive($path, $currentUri) {
     // Si la ruta del enlace coincide o está contenida, marcar como activa
     $basePath = parse_url($currentUri, PHP_URL_PATH);
     // Eliminar el prefijo del proyecto en subcarpeta
-    $basePath = str_replace('/invent', '', $basePath);
+    // Quitar sólo el prefijo de la instalación local (/invent): no confundirlo con /inventario
+    $basePath = preg_replace('#^/invent(?=/|$)#', '', (string)$basePath);
     if ($path === '/' && ($basePath === '/' || $basePath === '')) {
         return 'active';
     }
@@ -54,6 +55,16 @@ function hasPerm($code, $permissions) {
                     <i class="fa-solid fa-qrcode"></i>
                     <span>Toma de Inventario</span>
                 </a>
+                <?php // Campañas: listado y detalle (la asignación a la app móvil se habilita con las migraciones 014 y 015) ?>
+                <a href="<?= BASE_URL ?>/inventario/campanas" class="sidebar-link <?= isActive('/inventario/campanas', $currentUri) ?>">
+                    <i class="fa-solid fa-user-check"></i>
+                    <span>Campañas y asignaciones</span>
+                </a>
+                <?php // Acceso directo al formulario: elegir responsable y bienes de la campaña abierta ?>
+                <a href="<?= BASE_URL ?>/inventario/asignaciones" class="sidebar-link <?= isActive('/inventario/asignaciones', $currentUri) ?>">
+                    <i class="fa-solid fa-people-arrows"></i>
+                    <span>Asignar bienes</span>
+                </a>
             <?php endif; ?>
             
             <?php if (hasPerm('REPORT_VIEW', $permissions)): ?>
@@ -95,12 +106,10 @@ function hasPerm($code, $permissions) {
                     <i class="fa-solid fa-file-excel"></i>
                     <span>Motivos de Baja</span>
                 </a>
-                <a href="<?= BASE_URL ?>/archive-reasons" class="sidebar-link <?= isActive('/archive-reasons', $currentUri) ?>">
-                    <i class="fa-solid fa-box-archive"></i>
-                    <span>Motivos de Archivamiento</span>
-                </a>
-                <?php /* Fase 8: grupos/subgrupos, fuentes de financiamiento, centros de costo, cuentas contables y clases SUNASS
-                         (datos administrativos de AVALON) se retiraron del menú; sus rutas se conservan (INFORME_FASE_8). */ ?>
+                <?php /* El archivamiento usa los «Motivos de Baja» (migración 009). Fase 13: se retiraron las pantallas de los
+                         catálogos administrativos de AVALON (grupos/subgrupos, fuentes, centros de costo, cuentas, SUNASS) y del
+                         catálogo propio de motivos de archivamiento; sus tablas y datos se conservan
+                         (docs/FASE13_LIMPIEZA_ESTRUCTURA_ADMINISTRATIVA.md). */ ?>
             <?php endif; ?>
             <?php if (hasPerm('USER_VIEW', $permissions)): ?>
                 <a href="<?= BASE_URL ?>/users" class="sidebar-link <?= isActive('/users', $currentUri) ?>">

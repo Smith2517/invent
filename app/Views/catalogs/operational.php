@@ -1,5 +1,5 @@
 <?php
-/** Fase 8 · Vista común de los catálogos operativos simples (categorías de bienes, motivos de archivamiento) */
+/** Fase 8 · Vista común de los catálogos operativos simples (categorías de bienes) */
 $route = $cfg['route'];
 $hasDesc = $cfg['has_description'];
 $canEdit = in_array('CATALOG_EDIT', $userPermissions);
@@ -110,7 +110,7 @@ $canDelete = in_array('CATALOG_DELETE', $userPermissions);
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         const base = `<?= BASE_URL ?>/api/<?= $route ?>`;
-        $('#catalogTable').DataTable({ language: { url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json' }, order: [[1, 'asc']] });
+        $('#catalogTable').DataTable({ language: window.DT_ES, order: [[1, 'asc']] });
 
         const modal = new bootstrap.Modal(document.getElementById('itemModal'));
         const form = document.getElementById('itemForm');

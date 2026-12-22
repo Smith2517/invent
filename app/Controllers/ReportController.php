@@ -14,6 +14,7 @@ use App\Services\AssetPdfService;
 use App\Services\CsvExport;
 use App\Services\ReportPdfService;
 use App\Services\ReportService;
+use App\Services\XlsxExport;
 
 /**
  * Reportes y consultas patrimoniales (Fase 6: se fortalece el módulo existente, no se crea uno paralelo).
@@ -197,7 +198,7 @@ class ReportController extends Controller
         $count = $type === 'inventario' ? $totals['filtered']['total'] : $totals['total'];
         if ($count > ReportService::PDF_MAX_ROWS) {
             $this->plainError("El reporte tiene {$count} registros; el PDF admite hasta " . ReportService::PDF_MAX_ROWS
-                . '. Aplique más filtros o use la exportación CSV.', 422);
+                . '. Aplique más filtros o use la exportación a Excel (sin límite).', 422);
             return;
         }
 
@@ -208,15 +209,85 @@ class ReportController extends Controller
                   'Estado operativo' => 'Estado', 'Fecha baja / archivo' => 'Baja/Archivo'];
         $header = array_map(fn($h) => $short[$h] ?? $h, $header);
         $columns = array_map(null, $header, $widths, $aligns);
+        [$title, $info, $summary] = $this->describe($type, $totals);
+
+        try {
+            (new ReportPdfService())->render($title, $this->userName(), $info, $summary,
+                $columns, $rows, "reporte_{$type}_" . date('Ymd_His') . '.pdf');
+        } catch (\Throwable $e) {
+            error_log("ReportController::exportPdf({$type}): " . $e->getMessage());
+            $this->plainError('No se pudo generar el PDF. Intente nuevamente o use la exportación a Excel.', 500);
+            return;
+        }
+        exit;
+    }
+
+    /**
+     * GET /reports/excel/{tipo} (2026-11-11): Excel .xlsx con formato; mismo conjunto, filtros y orden que la pantalla
+     * y el PDF, sin el límite de filas del PDF. Hoja «Reporte» (tabla) y hoja «Resumen» (indicadores del filtro).
+     */
+    public function exportExcel(array $params)
+    {
+        $type = $this->checkType($params, 'REPORT_EXCEL');
+        $in = $this->request->query();
+        $svc = $this->service();
+        $totals = match ($type) {
+            'bienes' => $svc->assetsTotals($in),
+            'inventario' => $svc->inventoryTotals($in),
+            'movimientos' => $svc->movementsTotals($in),
+            'bajas' => $svc->dischargesTotals($in),
+        };
+        if (isset($totals['error'])) {
+            $this->plainError($totals['error'], 422);
+            return;
+        }
+        [$title, $info, $summary] = $this->describe($type, $totals);
+        if ($type === 'bienes') {
+            // Todas las columnas operativas del bien (las mismas del antiguo CSV)
+            $header = CsvExport::ASSET_HEADER;
+            $rows = (function () use ($svc, $in) {
+                foreach ($svc->assetsExport($in) as $a) {
+                    yield CsvExport::assetRow($a);
+                }
+            })();
+            $types = [];
+        } else {
+            [$header, $rows] = $this->tabular($type, $svc, $in, null);
+            $types = $type === 'inventario' ? [9 => 'int'] : [];
+        }
+        $heading = array_merge(['EPS RIOJA S.A. - OFICINA DE ADMINISTRACIÓN Y FINANZAS - CONTROL PATRIMONIAL', $title,
+            'Generado: ' . date('d/m/Y H:i') . ' · Por: ' . $this->userName()], $info);
+        try {
+            $x = new XlsxExport();
+            $x->addSheet('Reporte', $heading, $header, $rows, $types);
+            $x->addSheet('Resumen', array_slice($heading, 0, 3), ['Indicador', 'Cantidad'],
+                array_map(fn($k, $v) => [$k, $v], array_keys($summary), array_values($summary)), [0 => 'text', 1 => 'int'], false);
+            $x->send("reporte_{$type}_" . date('Ymd_His') . '.xlsx');
+        } catch (\Throwable $e) {
+            error_log("ReportController::exportExcel({$type}): " . $e->getMessage());
+            $this->plainError('No se pudo generar el Excel. Intente nuevamente.', 500);
+            return;
+        }
+        exit;
+    }
+
+    private function userName(): string
+    {
+        return (string)(Session::get('user_fullname') ?: Session::get('user_name'));
+    }
+
+    /** Título, líneas de contexto y resumen de un reporte (comunes al PDF y al Excel) */
+    private function describe(string $type, array $totals): array
+    {
         $info = [];
         $summary = [];
         switch ($type) {
             case 'bienes':
                 $title = 'REPORTE GENERAL DE BIENES PATRIMONIALES';
                 $summary = ['Bienes' => $totals['total'], 'Activos' => $totals['by_operational']['ACTIVO'], 'Archivados' => $totals['by_operational']['ARCHIVADO'],
-                            'Dados de baja' => $totals['by_operational']['DADO_DE_BAJA'], 'Bueno' => $totals['by_condition']['Bueno'],
-                            'Regular' => $totals['by_condition']['Regular'], 'Malo' => $totals['by_condition']['Malo'], 'Chatarra' => $totals['by_condition']['Chatarra'],
-                            'Con foto' => $totals['con_foto'], 'Con QR' => $totals['con_qr']];
+                            'Dados de baja' => $totals['by_operational']['DADO_DE_BAJA']] + $totals['by_condition']   // Fase 9: todas las condiciones
+                          + ['Con foto' => $totals['con_foto'], 'Con QR' => $totals['con_qr'], 'Sin oficina' => $totals['sin_oficina'],
+                             'Sin ubicación' => $totals['sin_ubicacion'], 'Sin responsable' => $totals['sin_responsable']];
                 break;
             case 'inventario':
                 $c = $totals['campaign'];
@@ -240,16 +311,7 @@ class ReportController extends Controller
                 $summary = ['Bienes dados de baja' => $totals['total'], 'Sin movimiento de baja (históricos)' => $totals['sin_movimiento']];
         }
         $info[] = 'Filtros aplicados: ' . ($totals['applied'] ? implode(' · ', array_map(fn($k, $v) => "{$k}: {$v}", array_keys($totals['applied']), $totals['applied'])) : 'ninguno');
-
-        try {
-            (new ReportPdfService())->render($title, (string)(Session::get('user_fullname') ?: Session::get('user_name')), $info, $summary,
-                $columns, $rows, "reporte_{$type}_" . date('Ymd_His') . '.pdf');
-        } catch (\Throwable $e) {
-            error_log("ReportController::exportPdf({$type}): " . $e->getMessage());
-            $this->plainError('No se pudo generar el PDF. Intente nuevamente o use la exportación CSV.', 500);
-            return;
-        }
-        exit;
+        return [$title, $info, $summary];
     }
 
     /** Tipo de reporte válido y permisos: REPORT_VIEW + el de la consulta + el de la exportación */

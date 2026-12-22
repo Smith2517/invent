@@ -1,0 +1,73 @@
+    330 E/mali_gralloc(12958): Attempt to call unlock*() on an buffer locked with invalid write locks buffer (0x…)
+     29 E/mali_gralloc(26006): Attempt to call unlock*() on an buffer locked with invalid write locks buffer (0x…)
+     23 E/mali_gralloc(25994): Attempt to call unlock*() on an buffer locked with invalid write locks buffer (0x…)
+     16 E/mali_gralloc(12958): ERROR: Unrecognized and/or unsupported format 0x… and usage 0x…
+     16 E/a.invent_mobile(12958): Usage not permitted! format = 0x…, permitted usage bits = 0x…,usage = 0x…, invalid usage bits: 0x…
+     10 E/CameraManagerGlobal(12958): Camera 4 is not present. Ignore physical camera status change
+      6 E/BLASTBufferQueue(12958): [2595de4 SurfaceView[com.epsrioja.invent_mobile/com.epsrioja.invent_mobile.MainActivity]#7](f:1,a:7) acquireNextBufferLocked: Can't acquire next buffer. Already acquired max frames 7 max:5 + 2
+      4 E/mali_gralloc(26006): ERROR: Unrecognized and/or unsupported format 0x… and usage 0x…
+      4 E/mali_gralloc(25994): ERROR: Unrecognized and/or unsupported format 0x… and usage 0x…
+      4 E/a.invent_mobile(26006): Usage not permitted! format = 0x…, permitted usage bits = 0x…,usage = 0x…, invalid usage bits: 0x…
+      4 E/a.invent_mobile(25994): Usage not permitted! format = 0x…, permitted usage bits = 0x…,usage = 0x…, invalid usage bits: 0x…
+      4 E/BufferQueueProducer(26006): [ImageReader-1600x…m7-26006-2](id:659600000004,api:4,p:1327,c:26006) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer(25994): [ImageReader-1600x…m7-25994-2](id:658a00000004,api:4,p:1327,c:25994) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-8](id:329e00000010,api:4,p:1327,c:12958) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-5](id:329e0000000d,api:4,p:1327,c:12958) queueBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-2](id:329e0000000a,api:4,p:1327,c:12958) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-14](id:329e00000016,api:4,p:1327,c:12958) cancelBuffer: BufferQueue has been abandoned
+      3 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-11](id:329e00000013,api:4,p:1327,c:12958) cancelBuffer: BufferQueue has been abandoned
+      2 E/QT      (26006): [QT]file does not exist
+      2 E/QT      (25994): [QT]file does not exist
+      2 E/QT      (12958): [QT]file does not exist
+      2 E/CameraManagerGlobal(26006): Camera 4 is not present. Ignore physical camera status change
+      2 E/CameraManagerGlobal(25994): Camera 4 is not present. Ignore physical camera status change
+      2 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-8](id:329e00000010,api:4,p:1327,c:12958) queueBuffer: BufferQueue has been abandoned
+      2 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-5](id:329e0000000d,api:4,p:1327,c:12958) cancelBuffer: BufferQueue has been abandoned
+      2 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-14](id:329e00000016,api:4,p:1327,c:12958) queueBuffer: BufferQueue has been abandoned
+      2 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-11](id:329e00000013,api:4,p:1327,c:12958) queueBuffer: BufferQueue has been abandoned
+      1 E/ashmem  (26006): Pinning is deprecated since Android Q. Please use trim or other methods.
+      1 E/ashmem  (25994): Pinning is deprecated since Android Q. Please use trim or other methods.
+      1 E/ashmem  (12958): Pinning is deprecated since Android Q. Please use trim or other methods.
+      1 E/a.invent_mobile(26006): legacy_receive_flag: 1
+      1 E/a.invent_mobile(26006): [perfctl] 26006 26006 FPSGO ver:7
+      1 E/a.invent_mobile(26006): [perfctl] 1 1 1 0
+      1 E/a.invent_mobile(26006): FrameInsert open fail: No such file or directory
+      1 E/a.invent_mobile(26006): DynamicFPS DF open fail: No such file or directory
+      1 E/a.invent_mobile(25994): [perfctl] 25994 25994 FPSGO ver:7
+      1 E/a.invent_mobile(25994): [perfctl] 1 1 1 0
+      1 E/a.invent_mobile(25994): FrameInsert open fail: No such file or directory
+      1 E/a.invent_mobile(25994): DynamicFPS DF open fail: No such file or directory
+      1 E/a.invent_mobile(12958): legacy_receive_flag: 1
+      1 E/a.invent_mobile(12958): [perfctl] 12958 12958 FPSGO ver:7
+      1 E/a.invent_mobile(12958): [perfctl] 1 1 1 0
+      1 E/a.invent_mobile(12958): FrameInsert open fail: No such file or directory
+      1 E/a.invent_mobile(12958): DynamicFPS DF open fail: No such file or directory
+      1 E/Zygote  (26006): process_name_ptr:26006 com.epsrioja.invent_mobile
+      1 E/Zygote  (26006): SetMemoryProtected process_name_ptr:26006 com.epsrioja.invent_mobile
+      1 E/Zygote  (25994): process_name_ptr:25994 com.epsrioja.invent_mobile
+      1 E/Zygote  (25994): SetMemoryProtected process_name_ptr:25994 com.epsrioja.invent_mobile
+      1 E/Zygote  (12958): process_name_ptr:12958 com.epsrioja.invent_mobile
+      1 E/Zygote  (12958): SetMemoryProtected process_name_ptr:12958 com.epsrioja.invent_mobile
+      1 E/MiuiPreloadClassImpl(26006): invoke error.
+      1 E/MiuiPreloadClassImpl(25994): invoke error.
+      1 E/MiuiPreloadClassImpl(12958): invoke error.
+      1 E/MI-PreRender(26006): init cloud whiteList failed
+      1 E/MI-PreRender(25994): init cloud whiteList failed
+      1 E/MI-PreRender(12958): init cloud whiteList failed
+      1 E/LB      (26006): fail to open file: No such file or directory
+      1 E/LB      (25994): fail to open file: No such file or directory
+      1 E/LB      (12958): fail to open file: No such file or directory
+      1 E/Gralloc5(26006): Failed to load mapper.mediatek.so
+      1 E/Gralloc5(25994): Failed to load mapper.mediatek.so
+      1 E/Gralloc5(12958): Failed to load mapper.mediatek.so
+      1 E/FramePredict(26006): registerContentObserver fail
+      1 E/FramePredict(25994): registerContentObserver fail
+      1 E/FramePredict(12958): registerContentObserver fail
+      1 E/BufferQueueProducer(26006): [ImageReader-1600x…m7-26006-2](id:659600000004,api:4,p:1327,c:26006) queueBuffer: BufferQueue has been abandoned
+      1 E/BufferQueueProducer(25994): [ImageReader-1600x…m7-25994-2](id:658a00000004,api:4,p:1327,c:25994) queueBuffer: BufferQueue has been abandoned
+      1 E/BufferQueueProducer(25994): [ImageReader-1600x…m7-25994-2](id:658a00000004,api:4,p:1327,c:25994) dequeueBuffer: BufferQueue has been abandoned
+      1 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-5](id:329e0000000d,api:4,p:1327,c:12958) dequeueBuffer: BufferQueue has been abandoned
+      1 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-2](id:329e0000000a,api:4,p:1327,c:12958) queueBuffer: BufferQueue has been abandoned
+      1 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-2](id:329e0000000a,api:4,p:1327,c:12958) dequeueBuffer: BufferQueue has been abandoned
+      1 E/BufferQueueProducer(12958): [ImageReader-1600x…m7-12958-14](id:329e00000016,api:4,p:1327,c:12958) dequeueBuffer: BufferQueue has been abandoned
+FATAL EXCEPTION: 0 · ANR invent: 0 · E/flutter: 0

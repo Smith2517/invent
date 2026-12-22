@@ -1,0 +1,49 @@
+OK    [sesión] Sin sesión, /bienes redirige al login — /invent/login
+OK    [sesión] Contraseña incorrecta: permanece en el login con un mensaje — INVENTARIO EPS RIOJA Credenciales de acceso incorrectas
+OK    [sesión] Credenciales correctas: entra al sistema — /invent/
+OK    [sesión] Rol Inventariador (sin INVENTORY_CREATE): ve campañas pero no el botón «Nueva campaña»
+OK    [sesión] Cerrar sesión (POST + CSRF) vuelve al login
+OK    [sesión] Tras cerrar sesión, una página protegida vuelve a pedir login
+OK    [bienes] Listado paginado por servidor (25 por página) — Mostrando 1 a 25 de 713 registros
+OK    [bienes] Paginación: la página 2 muestra otros bienes — Mostrando 26 a 50 de 713 registros
+OK    [bienes] Búsqueda por código patrimonial devuelve exactamente ese bien — 020020255
+OK    [bienes] Detalle del bien: muestra el mismo código patrimonial (sin alterarlo) — 020020255
+OK    [bienes] Búsqueda sin coincidencias: tabla vacía controlada
+OK    [campañas] Listado de campañas por AJAX con indicadores — 2026 | Inventario Físico Anual 2026
+Toma de inventario físico general de activos patrimoniales EPS RIOJA S.A. | 2026-01-01 | ABIERTA | 713 | 0 (0%) | 0 | 713 | 0 | 
+OK    [campañas] Crear con fin anterior al inicio: rechazado por el servidor — Error La fecha de fin de la campaña no puede ser anterior a la de inicio. OK
+OK    [campañas] Crear campaña 2082: aparece en el listado sin recargar — Operación exitosa Campaña de inventario 'Campaña PRUEBA validación' aperturada correctamente. Ir al detalle para asignar Quedarme aquí
+OK    [campañas] Segunda campaña del mismo año: rechazada — Error Ya existe una campaña registrada para el año fiscal 2082. OK
+OK    [asignaciones] Indicadores iniciales (total, verificados, pendientes, asignados) — {"total":"713","assigned":"0","unassigned":"713","pending_verification":"713","verified":"0"}
+OK    [asignaciones] Sólo se ofrecen usuarios activos con INVENTORY_EDIT (Ana y Beto; no Carla «consulta» ni Dora inactiva) — Ana PRUEBA VALIDACION (val_ana · Inventariador) / Beto PRUEBA VALIDACION (val_beto · Inventariador)
+OK    [asignaciones] Incorporar varios responsables a la vez — Operación exitosa 2 responsable(s) agregado(s).
+OK    [asignaciones] Asignación por varias oficinas a Ana (44+46) — 23 bien(es) · Se asignará: 23Ya es suyo (sin cambios): 0De otro responsable: 0 · Operación exitosa 23 bien(es) asignado(s).
+OK    [asignaciones] Bien ya asignado a Ana: la revisión lo marca «De otro responsable» y no se puede confirmar para Beto — {"counts":"Se asignará: 0Ya es suyo (sin cambios): 0De otro responsable: 1","disabled":true}
+OK    [asignaciones] Petición directa para asignar a Beto un bien de Ana → rechazada (sin pasar por la interfaz) — {"status":409,"success":false,"message":"1 bien(es) ya están asignados a otro responsable en esta campaña. No se guardó nada: quítelos de la selección o use «Reasignar»."}
+OK    [asignaciones] POST sin token CSRF → rechazado — HTTP 403
+OK    [asignaciones] Peticiones inválidas (sin bienes, bien inexistente, usuario sin permiso, campaña inexistente, tipos erróneos) → 4xx JSON controlado — 422:Seleccione al menos un bien. | 422:Algunos bienes seleccionados no existen. | 422:El responsable no está activo o no tiene | 404:La campaña no existe. | 404:La campaña no existe.
+OK    [asignaciones] Tras los rechazos, el total asignado no cambió (sin datos parciales) — 23 → 23
+OK    [asignaciones] Selección individual de 2 bienes → Beto — asignados 25
+OK    [asignaciones] Reasignar 1 bien de Ana a Beto con motivo: total asignado sin cambios — Operación exitosa 1 bien(es) reasignado(s).
+OK    [asignaciones] Retirar 1 bien de Beto: el motivo es obligatorio y el total asignado baja en 1 — Indique el motivo · Operación exitosa 1 bien(es) retirado(s): quedan pendientes de asignar.
+OK    [asignaciones] Indicadores coherentes: asignados = suma por responsable; asignados + sin asignar = total — {"total":"713","assigned":"24","unassigned":"689","conflicts":"0","verified":"0","pending_verification":"713","byUser":24}
+OK    [asignaciones] Historial de asignaciones muestra las revocaciones con su motivo
+OK    [asignaciones] Editar campaña desde el detalle
+OK    [cierre] Cerrar campaña con pendientes pide confirmación explícita y luego cierra — ! Quedan bienes sin verificar Quedan 713 de 713 bienes sin verificar. Si cierra la campaña, figurarán como pendientes en forma definitiva. Confirme para cerrar. Cerrar de todos modos Cancelar · Campaña 2082 cerrada. Qued
+OK    [cierre] Asignar en una campaña cerrada → rechazado — {"status":422,"success":false,"message":"La campaña está cerrada: no se pueden crear ni modificar asignaciones."}
+OK    [cierre] La campaña cerrada no muestra controles de asignación
+OK    [regresión] Dashboard (/) carga sin errores PHP visibles — Dashboard Analítico
+OK    [regresión] Toma de inventario (/inventario) carga sin errores PHP visibles — Toma de Inventario Físico Anual
+OK    [regresión] Reportes (/reports) carga sin errores PHP visibles — Reportes Patrimoniales
+OK    [regresión] Usuarios (/users) carga sin errores PHP visibles — Gestión de Usuarios
+OK    [regresión] Oficinas (/offices) carga sin errores PHP visibles — Oficinas / Áreas
+OK    [regresión] Responsables (/responsibles) carga sin errores PHP visibles — Responsables de Custodio
+OK    [regresión] Roles (/roles) carga sin errores PHP visibles — Gestión de Roles
+OK    [permisos] Rol Consulta: ve el detalle sin controles de asignación
+OK    [permisos] Rol Consulta: POST de asignación → 403 — {"status":403,"success":false,"message":"No cuenta con autorización para realizar esta operación (Permiso requerido: INVENTORY_CREATE)."}
+OK    [permisos] Rol Consulta: cerrar campaña → 403 — {"status":403,"success":false,"message":"No cuenta con autorización para realizar esta operación (Permiso requerido: INVENTORY_CREATE)."}
+OK    [permisos] Rol Consulta: /users denegado — 403 Acceso Denegado No cuenta con los permisos necesarios para acceder a esta página o recurso del s
+OK    [navegador] Sin errores de JavaScript
+FALLA [navegador] Sin respuestas HTTP >= 400 inesperadas (las 4xx provocadas a propósito se excluyen) — [{"status":404,"url":"/invent/public/assets/uploads/qrs/qrc_35_6688f14b.png"}]
+
+Total: 46  OK: 45  FALLA: 1

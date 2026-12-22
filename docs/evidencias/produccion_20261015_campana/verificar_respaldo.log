@@ -1,0 +1,22 @@
+OK     SHA-256 de db_patrimonio_esencial_20261015_084954_estructura.sql
+OK     SHA-256 de db_patrimonio_esencial_20261015_084954_datos.sql
+OK     Restaurado en db_patrimonio_respaldo2_test
+OK     Estructura idéntica: tablas, claves foráneas, índices, únicos, CHECK y disparadores — {"tablas":16,"fk":38,"unicos":28,"indices":84,"check":4,"disparadores":["trg_movements_sin_delete","trg_movements_sin_update"]}
+OK     Tabla roles: cantidad y CHECKSUM iguales al original — 3 filas
+OK     Tabla permissions: cantidad y CHECKSUM iguales al original — 29 filas
+OK     Tabla role_permissions: cantidad y CHECKSUM iguales al original — 48 filas
+OK     Tabla users: cantidad y CHECKSUM iguales al original — 2 filas
+OK     Tabla offices: cantidad y CHECKSUM iguales al original — 28 filas
+OK     Tabla locations: cantidad y CHECKSUM iguales al original — 3 filas
+OK     Tabla responsibles: cantidad y CHECKSUM iguales al original — 33 filas
+OK     Tabla asset_categories: cantidad y CHECKSUM iguales al original — 7 filas
+OK     Tabla discharge_reasons: cantidad y CHECKSUM iguales al original — 6 filas
+OK     Tabla assets: cantidad y CHECKSUM iguales al original — 720 filas
+OK     Tabla asset_photos: cantidad y CHECKSUM iguales al original — 0 filas
+OK     Tabla inventory_campaigns: cantidad y CHECKSUM iguales al original — 1 filas
+OK     Tabla inventory_verifications: cantidad y CHECKSUM iguales al original — 0 filas
+OK     Tabla inventory_verification_history: cantidad y CHECKSUM iguales al original — 0 filas
+OK     Auditoría de conciliación AVALON: mismas filas y contenido — 603 filas
+OK     Bienes: los 720 con las mismas columnas y valores (huella por bien) — 720 restaurados
+OK     Códigos patrimoniales idénticos y sin duplicados
+OK     Claves foráneas: 38 revisadas, sin registros huérfanos — []

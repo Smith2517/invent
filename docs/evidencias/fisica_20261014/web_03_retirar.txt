@@ -1,0 +1,1 @@
+HTTP 200 {"success":true,"message":"1 bien(es) retirado(s): quedan pendientes de asignar.","data":{"codes":["060070044"],"revoked":[1],"created":[3]}}

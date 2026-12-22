@@ -577,6 +577,11 @@ body.collapsed-sidebar .main-content {
     pointer-events: none !important;
 }
 
+/* Oculto también por el atributo hidden (el layout lo usa): no depende de que esta hoja esté actualizada */
+.loading-overlay[hidden] {
+    display: none !important;
+}
+
 .loading-overlay .spinner-container {
     display: flex;
     flex-direction: column;
@@ -588,3 +593,21 @@ body.collapsed-sidebar .main-content {
 .tab-title-custom { font-size: 0.85rem !important; }
 .tab-subtitle-custom { font-size: 0.7rem !important; }
 .preview-label-custom { font-size: 0.75rem !important; }
+
+/* --- Botones de exportación (2026-11-11): verde Excel y rojo PDF, reconocibles en todo el sistema --- */
+.btn-excel, .btn-pdf {
+    color: #fff;
+    border: 0;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+.btn-excel { background: linear-gradient(180deg, #21a366 0%, #1d6f42 100%); }
+.btn-pdf { background: linear-gradient(180deg, #e5484d 0%, #b42318 100%); }
+.btn-excel:hover, .btn-excel:focus, .btn-pdf:hover, .btn-pdf:focus {
+    color: #fff;
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18);
+}
+.btn-excel:active, .btn-pdf:active { transform: none; box-shadow: none; }

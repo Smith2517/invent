@@ -1,0 +1,8 @@
+OK     Imágenes referenciadas por los bienes del SQL incluidas (QR originales) — 19 archivos
+OK     Sin .env, SQL, Excel, Python, pruebas, documentación interna, app móvil ni respaldos
+OK     Sin secretos (hashes, contraseñas, claves privadas, tokens, DB_PASS con valor)
+OK     En public_html sólo hay un PHP: index.php
+OK     Sin URL locales con puerto ni IP de pruebas en el código y la configuración
+
+213 archivos (app: 183) · C:/respaldos/patrimonio/hostinger_20261015/invent_hostinger_20261015_102527.zip (498.002 bytes)
+SHA-256 b9dd5aa80247f4e16803928bce0fec81daae4ef3766f1345e85403c84bf0b2e2

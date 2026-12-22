@@ -1,0 +1,16 @@
+OK     excepción en API → JSON genérico — {"success":false,"message":"Ocurrió un error interno. Intente nuevamente o contacte al administrador. (ref. 04703916)"}
+OK     excepción en API → sin detalle ni salida parcial
+OK     excepción en página → HTML genérico sin detalle
+OK     error fatal → HTML genérico sin detalle
+OK     el detalle sí queda en el log
+OK     el log y la respuesta comparten la referencia
+OK     APP_ENV=development sin APP_DEBUG → display_errors=0, log_errors=1 — development|0|1
+OK     servidor de prueba respondió /invent/login — HTTP/1.1 503 Service Unavailable
+FALLA  X-Frame-Options: SAMEORIGIN
+FALLA  X-Content-Type-Options: nosniff
+FALLA  Referrer-Policy
+FALLA  CSP con frame-ancestors 'self'
+FALLA  Permissions-Policy (cámara sólo propia)
+FALLA  sin X-Powered-By
+
+6 FALLA(S)

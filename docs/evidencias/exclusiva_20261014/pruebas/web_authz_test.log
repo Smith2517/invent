@@ -1,0 +1,21 @@
+OK     migración 003 aplicada en la copia
+OK     ROLE_VIEW sin CATALOG_VIEW: /offices no accesible — status 302
+OK     ROLE_EDIT sin CATALOG_EDIT: guardar oficina → 403 — status 403
+OK     editar la matriz de su propio rol → 403 — status 403
+OK     editar la matriz del rol 1 → 403 — status 403
+OK     editar la matriz de otro rol (3) con ROLE_EDIT → permitido — status 200
+OK     modificar a un usuario del rol 1 → 403 — status 403
+OK     asignarse el rol 1 → 403 — status 403
+OK     rol 1 sigue entrando a catálogos — status 
+OK     rol 2 sigue usando las búsquedas del formulario de bienes — status 200
+OK     §2.4 sesión con CATALOG_VIEW que el rol ya no tiene → sin acceso — status 302
+OK     §2.4 cambio de rol (2 → 3, sin ASSET_CREATE) rige de inmediato → 403 — status 403
+OK     §2.4 usuario activo sigue entrando — status 
+OK     §2.4 usuario desactivado con sesión abierta → fuera — status 302
+OK     §2.4 usuario eliminado con sesión abierta → fuera — status 302
+OK     usuario 2 restaurado
+OK     permisos del rol 2 restaurados
+OK     permisos del rol 3 intactos
+OK     rol del usuario 1 intacto
+
+Todas las pruebas de autorización OK

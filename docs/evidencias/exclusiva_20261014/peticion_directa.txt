@@ -1,0 +1,7 @@
+login A (curl, otro dispositivo de prueba): 200
+bien de B por id: 403 {"success":false,"error_code":"ASSET_OUT_OF_SCOPE","message":"El bien no está dentro del alcance asignado en esta campaña."}
+id inexistente:   403 {"success":false,"error_code":"ASSET_OUT_OF_SCOPE","message":"El bien no está dentro del alcance asignado en esta campaña."}
+QR antiguo (URL con id de B): 200 {"success":true,"data":{"status":"OUT_OF_SCOPE","code":"http://x/invent/bienes/ficha/228"}}
+descarga con user_id de B forzado: 200 → 11 bienes; contiene bienes de B: no
+revela denominación o código del bien de B: no
+logout: 200

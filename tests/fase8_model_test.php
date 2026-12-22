@@ -9,6 +9,7 @@
  * (con sus movimientos, verificaciones, auditoría y archivos QR) y el bien 10 y la ubicación modificada quedan como estaban.
  */
 $root = dirname(__DIR__);
+require_once __DIR__ . '/bootstrap_uploads.php';   // carpeta de archivos de prueba (fotos y QR), fuera de public/
 require_once "{$root}/database/tools/_guard.php";
 [$pdo] = guard_connect([__FILE__]);   // sólo db_patrimonio_test
 $pdo->exec("SET @movimientos_mantenimiento = 'AUTORIZADO'");   // limpieza de la copia (historial de sólo inserción)
@@ -89,9 +90,10 @@ $tmpCat = 0;
 $created = [];
 
 try {
-    $pdo->exec("INSERT INTO archive_reasons (code, name, status) VALUES ('ZZAR', 'PRUEBA F8 EN DESUSO', 1), ('ZZAX', 'PRUEBA F8 INACTIVO', 0)");
-    $reasonId = (int)$one("SELECT id FROM archive_reasons WHERE code = 'ZZAR'");
-    $inactiveReason = (int)$one("SELECT id FROM archive_reasons WHERE code = 'ZZAX'");
+    // Migración 009: el motivo de archivamiento es un Motivo de Baja (discharge_reasons)
+    $pdo->exec("INSERT INTO discharge_reasons (code, name, status) VALUES ('ZZAR', 'PRUEBA F8 EN DESUSO', 1), ('ZZAX', 'PRUEBA F8 INACTIVO', 0)");
+    $reasonId = (int)$one("SELECT id FROM discharge_reasons WHERE code = 'ZZAR'");
+    $inactiveReason = (int)$one("SELECT id FROM discharge_reasons WHERE code = 'ZZAX'");
 
     // ── 1–5 · Alta ──────────────────────────────────────────────────────────────────────────────
     [$st, $j] = req('POST', '/api/bienes/guardar', ['custom_code' => ''] + $base);
@@ -113,7 +115,7 @@ try {
         && $one('SELECT custom_code FROM assets WHERE id = ?', [$Z]) === $zeros, "status {$st}");
     $z = $Z ? $row($Z) : [];
     check('5 · Alta con categoría válida → OK, estado ACTIVO, movimiento de Alta y sin datos administrativos ficticios', $z && (int)$z['category_id'] === $cat
-        && $z['operational_status'] === 'ACTIVO' && $z['deleted_at'] === null && $movs($Z, 'Alta') === 1 && $z['subgroup_id'] === null && $z['funding_source_id'] === null);
+        && $z['operational_status'] === 'ACTIVO' && $z['deleted_at'] === null && $movs($Z, 'Alta') === 1 && !array_key_exists('subgroup_id', $z) && !array_key_exists('funding_source_id', $z));   // Fase 14: columnas eliminadas
     [$st, $j] = req('POST', '/api/bienes/guardar', ['custom_code' => "{$tag}A"] + $base);
     $A = $idOf("{$tag}A");
     $created[] = $A;
@@ -158,8 +160,8 @@ try {
     $setPerms(['ASSET_VIEW']);
     [$s1] = req('GET', '/asset-categories', [], '2');
     [$s2] = req('POST', '/api/asset-categories/guardar', ['code' => 'ZZC', 'name' => 'X'], '2');
-    [$s3] = req('GET', '/archive-reasons', [], '2');
-    check('31 · Catálogos nuevos con los permisos de catálogos existentes (sin CATALOG_VIEW / CATALOG_EDIT → denegado)', $s1 === 302 && $s2 === 403 && $s3 === 302, "{$s1}/{$s2}/{$s3}");
+    [$s3] = req('GET', '/archive-reasons', [], '2');   // Fase 13: pantalla retirada (404)
+    check('31 · Catálogos nuevos con los permisos de catálogos existentes (sin CATALOG_VIEW / CATALOG_EDIT → denegado)', $s1 === 302 && $s2 === 403 && $s3 === 404, "{$s1}/{$s2}/{$s3}");
     $pdo->exec("UPDATE users SET role_id = {$u2Role}, updated_at = updated_at WHERE id = 2");
 
     // ── 9–13, 19 · Baja ─────────────────────────────────────────────────────────────────────────
@@ -234,10 +236,11 @@ try {
     check('Un bien ARCHIVADO sí puede editarse (sigue en el padrón)', ($j['success'] ?? null) === true && $row($A)['operational_status'] === 'ARCHIVADO' && $row($A)['model'] === 'MOD ARCH', "status {$st}");
 
     // ── 21 · Condición física ≠ estado operativo ───────────────────────────────────────────────
-    [$st, $j] = req('POST', "/api/bienes/actualizar/{$B}", ['custom_code' => "{$tag}B", 'type' => '<script>alert(1)</script>', 'asset_status' => 'Chatarra'] + $base);
+    // Fase 15: «Chatarra» ya no se ofrece como estado nuevo; se usa MALO (sigue siendo una condición, no un estado operativo)
+    [$st, $j] = req('POST', "/api/bienes/actualizar/{$B}", ['custom_code' => "{$tag}B", 'type' => '<script>alert(1)</script>', 'asset_status' => 'Malo'] + $base);
     $b = $row($B);
-    check('21 · Condición CHATARRA no cambia el estado operativo (sigue ACTIVO) y una baja no cambia la condición', ($j['success'] ?? null) === true
-        && $b['asset_status'] === 'Chatarra' && $b['operational_status'] === 'ACTIVO' && $row($Z)['asset_status'] === 'Bueno');
+    check('21 · Condición MALO no cambia el estado operativo (sigue ACTIVO) y una baja no cambia la condición', ($j['success'] ?? null) === true
+        && $b['asset_status'] === 'Malo' && $b['operational_status'] === 'ACTIVO' && $row($Z)['asset_status'] === 'Bueno');
     [$st] = req('POST', '/api/bienes/datatable', ['draw' => 1, 'operational_status' => 'Chatarra']);
     check('21 · Un valor de condición no es un estado operativo válido → 422', $st === 422, "status {$st}");
 
@@ -269,10 +272,10 @@ try {
 
     // ── 26–27 · QR con el código patrimonial ────────────────────────────────────────────────────
     $b = $row($B);
-    $qrFile = "{$root}/public/assets/uploads/qrs/" . basename((string)$b['qr_code']);
+    $qrFile = test_uploads_dir() . '/qrs/' . basename((string)$b['qr_code']);
     check('26 · QR nuevo generado localmente al dar de alta (archivo qrc_{id}_{hash}.png)', preg_match("#/qrs/qrc_{$B}_[0-9a-f]{8}\\.png\$#", (string)$b['qr_code']) === 1 && is_file($qrFile));
     check('26 · El PNG del QR codifica EXACTAMENTE el código patrimonial', is_file($qrFile) && file_get_contents($qrFile) === \App\Services\QrEncoder::png("{$tag}B", 8));
-    $zq = "{$root}/public/assets/uploads/qrs/" . basename((string)$row($Z)['qr_code']);
+    $zq = test_uploads_dir() . '/qrs/' . basename((string)$row($Z)['qr_code']);
     check('26 · Con ceros iniciales: el QR conserva el código como texto', is_file($zq) && file_get_contents($zq) === \App\Services\QrEncoder::png($zeros, 8)
         && \App\Services\QrEncoder::matrix($zeros) !== \App\Services\QrEncoder::matrix(ltrim($zeros, '0')));
     check('27 · El QR no depende de la URL ni del id: distinto del QR de la URL de la ficha y sin "http"', file_get_contents($qrFile) !== \App\Services\QrEncoder::png("http://localhost/invent/bienes/ficha/{$B}", 8)
@@ -385,8 +388,9 @@ try {
     check('Categorías: no se elimina una categoría asignada a bienes', $st === 422 && (int)$one('SELECT COUNT(*) FROM asset_categories WHERE id = ? AND deleted_at IS NULL', [$cat]) === 1, "status {$st}");
     [$st, , $html] = req('GET', '/asset-categories');
     check('Categorías: pantalla con las 7 categorías iniciales', $okStatus($st) && strpos($html, 'EQUIPOS INFORMÁTICOS') !== false && strpos($html, 'VEHÍCULOS') !== false);
-    [$st] = req('POST', "/api/archive-reasons/eliminar/{$reasonId}");
-    check('Motivos de archivamiento: no se elimina un motivo usado por un bien', $st === 422, "status {$st}");
+    [$st] = req('POST', "/api/discharge-reasons/eliminar/{$reasonId}");
+    check('Motivos de baja: no se elimina un motivo usado para archivar un bien (migración 009)', $st === 400
+        && (int)$one('SELECT COUNT(*) FROM discharge_reasons WHERE id = ? AND deleted_at IS NULL', [$reasonId]) === 1, "status {$st}");
     [$st, $j] = req('POST', "/api/locations/actualizar/{$ref['location_id']}", ['code' => $locRef['code'], 'name' => $locRef['name'], 'address' => (string)$locRef['address'],
         'status' => (string)$locRef['status'], 'description' => 'Ambiente de prueba F8', 'office_id' => $ref['office_id']]);
     $l = $pdo->query('SELECT * FROM locations WHERE id = ' . (int)$ref['location_id'])->fetch(PDO::FETCH_ASSOC);
@@ -398,8 +402,8 @@ try {
         && strpos($html, 'name="historical_cost"') === false && strpos($html, 'name="funding_source_id"') === false && strpos($html, 'Nombre del bien') !== false
         && !preg_match('/(Warning|Notice|Fatal error): /', $html));
     [$st, , $html] = req('GET', '/');
-    check('Menú: sin catálogos administrativos; con categorías y motivos de archivamiento', strpos($html, '/funding-sources"') === false && strpos($html, '/groups"') === false
-        && strpos($html, '/sunass-classes"') === false && strpos($html, '/asset-categories"') !== false && strpos($html, '/archive-reasons"') !== false);
+    check('Menú: sin catálogos administrativos ni motivos de archivamiento propios; con categorías', strpos($html, '/funding-sources"') === false && strpos($html, '/groups"') === false
+        && strpos($html, '/sunass-classes"') === false && strpos($html, '/asset-categories"') !== false && strpos($html, '/archive-reasons"') === false);   // Ajuste Fase 10: el archivamiento reutiliza «Motivos de Baja»
 } finally {
     $pdo->exec('DROP TRIGGER IF EXISTS zz_prueba_f8');
     $pdo->exec("UPDATE users SET role_id = {$u2Role}, updated_at = updated_at WHERE id = 2");
@@ -418,14 +422,14 @@ try {
         $pdo->exec("DELETE FROM movements WHERE asset_id IN ({$in})");
         $pdo->exec("DELETE FROM asset_photos WHERE asset_id IN ({$in})");
         foreach ($ids as $qid) {
-            array_map('unlink', glob("{$root}/public/assets/uploads/qrs/qrc_{$qid}_*.png") ?: []);
+            array_map('unlink', glob(test_uploads_dir() . "/qrs/qrc_{$qid}_*.png") ?: []);
         }
         $pdo->exec("DELETE FROM assets WHERE id IN ({$in})");
     }
     $pdo->exec("DELETE FROM movements WHERE id > {$maxMov}");
     $pdo->exec("DELETE FROM audit_logs WHERE id > {$maxAudit}");
     $pdo->exec("DELETE FROM asset_categories WHERE code LIKE 'ZZ%'");
-    $pdo->exec("DELETE FROM archive_reasons WHERE code LIKE 'ZZ%'");
+    $pdo->exec("DELETE FROM discharge_reasons WHERE code LIKE 'ZZ%'");
     $pdo->prepare('UPDATE locations SET description = :d, office_id = :o, updated_at = :u WHERE id = :id')
         ->execute(['d' => $locRef['description'], 'o' => $locRef['office_id'], 'u' => $locRef['updated_at'], 'id' => $locRef['id']]);
     $cols = array_keys($ref);
@@ -434,7 +438,7 @@ try {
 check('final: sin bienes, campañas, catálogos, roles ni triggers de prueba; bien 10 y ubicación como estaban',
     (int)$one("SELECT COUNT(*) FROM assets WHERE custom_code LIKE 'ZZF8%' OR custom_code = ?", [$zeros]) === 0
     && (int)$one('SELECT COUNT(*) FROM inventory_campaigns WHERE year IN (2088, 2089)') === 0
-    && (int)$one("SELECT COUNT(*) FROM archive_reasons WHERE code LIKE 'ZZ%'") + (int)$one("SELECT COUNT(*) FROM asset_categories WHERE code LIKE 'ZZ%'") === 0
+    && (int)$one("SELECT COUNT(*) FROM discharge_reasons WHERE code LIKE 'ZZ%'") + (int)$one("SELECT COUNT(*) FROM asset_categories WHERE code LIKE 'ZZ%'") === 0
     && (int)$one("SELECT COUNT(*) FROM roles WHERE name LIKE 'ZZ%'") === 0
     && (int)$one("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME LIKE 'zz_%'") === 0
     && $row(10) == $ref && $pdo->query('SELECT * FROM locations WHERE id = ' . (int)$ref['location_id'])->fetch(PDO::FETCH_ASSOC) == $locRef

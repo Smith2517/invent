@@ -6,7 +6,10 @@
  * Siempre trabaja contra db_patrimonio_test; aborta si la conexión apunta a otra base.
  */
 
-const SMOKE_DB = 'db_patrimonio_test';
+// INVENT Mobile: SMOKE_DB_NAME elige otra base AISLADA de pruebas (db_patrimonio_test, db_patrimonio_mobile_test u otra
+// db_patrimonio_<algo>_test, ver tests/mobile/mobile_db.php). Nunca db_patrimonio: cualquier otro nombre usa db_patrimonio_test.
+$__smokeDb = (string)getenv('SMOKE_DB_NAME');
+define('SMOKE_DB', preg_match('/^db_patrimonio_([a-z0-9_]+_)?test$/', $__smokeDb) ? $__smokeDb : 'db_patrimonio_test');
 const SMOKE_MARK = '@@SMOKE@@';
 
 [$self, $method, $uri] = array_pad($argv, 3, null);
@@ -72,6 +75,9 @@ if (($smokeFiles = getenv('SMOKE_FILES')) !== false && $smokeFiles !== '') {
     });
 }
 
+// Archivos (fotos y QR) en la carpeta de PRUEBAS, nunca en public/assets/uploads (tests/bootstrap_uploads.php)
+require_once __DIR__ . '/bootstrap_uploads.php';
+define('UPLOADS_DIR', test_uploads_dir());
 require_once $root . '/app/Config/Config.php';
 
 spl_autoload_register(function ($class) use ($root) {

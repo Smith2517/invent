@@ -1,0 +1,35 @@
+OK     [copia] FK fk_campaigns_created_by (inventory_campaigns.created_by → users) RESTRICT/RESTRICT
+OK     [copia] FK fk_verif_campaign (inventory_verifications.campaign_id → inventory_campaigns) RESTRICT/RESTRICT
+OK     [copia] FK fk_verif_asset (inventory_verifications.asset_id → assets) RESTRICT/RESTRICT
+OK     [copia] FK fk_verif_office (inventory_verifications.office_id → offices) RESTRICT/RESTRICT
+OK     [copia] FK fk_verif_responsible (inventory_verifications.responsible_id → responsibles) RESTRICT/RESTRICT
+OK     [copia] FK fk_verif_verified_by (inventory_verifications.verified_by → users) RESTRICT/RESTRICT
+OK     [copia] FK fk_assets_created_by (assets.created_by → users) RESTRICT/RESTRICT
+OK     [copia] migraciones 001, 002 y 004 aplicadas (tipos de columnas) — []
+OK     [BD real] FK fk_campaigns_created_by (inventory_campaigns.created_by → users) RESTRICT/RESTRICT
+OK     [BD real] FK fk_verif_campaign (inventory_verifications.campaign_id → inventory_campaigns) RESTRICT/RESTRICT
+OK     [BD real] FK fk_verif_asset (inventory_verifications.asset_id → assets) RESTRICT/RESTRICT
+OK     [BD real] FK fk_verif_office (inventory_verifications.office_id → offices) RESTRICT/RESTRICT
+OK     [BD real] FK fk_verif_responsible (inventory_verifications.responsible_id → responsibles) RESTRICT/RESTRICT
+OK     [BD real] FK fk_verif_verified_by (inventory_verifications.verified_by → users) RESTRICT/RESTRICT
+OK     [BD real] FK fk_assets_created_by (assets.created_by → users) RESTRICT/RESTRICT
+OK     [BD real] migraciones 001, 002 y 004 aplicadas (tipos de columnas) — []
+OK     precondición: hay una campaña y un bien en la copia
+OK     verificación con campaña inexistente → rechazada por FK (1452) — código 1452
+OK     verificación con bien inexistente → rechazada por FK (1452) — código 1452
+OK     verificación con oficina inexistente → rechazada por FK (1452) — código 1452
+OK     verificación con responsable inexistente → rechazada por FK (1452) — código 1452
+OK     verificación con usuario inexistente → rechazada por FK (1452) — código 1452
+OK     verificación válida → se acepta (dentro de transacción revertida)
+OK     campaña con creador inexistente → rechazada por FK (1452) — código 1452
+OK     bien con registrador inexistente → rechazado por FK (1452) — código 1452
+OK     borrar una campaña con verificaciones → impedido (1451, sin CASCADE) — código 1451
+OK     borrar físicamente un bien verificado → impedido (1451) — código 1451
+OK     borrar físicamente un usuario que registró bienes → impedido (1451) — código 1451
+OK     sin huérfanos en inventory_verifications.campaign_id
+OK     sin huérfanos en inventory_verifications.asset_id
+OK     sin huérfanos en inventory_verifications.verified_by
+OK     sin huérfanos en assets.created_by
+OK     final: transacciones revertidas (sin campaña 2096)
+
+Todas las pruebas de integridad de la BD OK

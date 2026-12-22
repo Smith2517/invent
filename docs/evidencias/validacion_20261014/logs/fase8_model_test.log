@@ -1,0 +1,90 @@
+OK     1 · Alta sin código patrimonial → 422 (no se genera uno automático) — status 422
+OK     2 · Alta con código duplicado → 422 — status 422
+OK     2 · Alta con el código de un bien DADO DE BAJA → 422 (los códigos no se reutilizan) — status 422
+OK     2 · Alta con el código duplicado en otra capitalización → 422 — status 422
+OK     4 · Alta sin categoría → 422 — status 422
+OK     3 · Alta con ceros iniciales → se conserva el código como texto (y sin espacios accidentales) — status 200
+OK     5 · Alta con categoría válida → OK, estado ACTIVO, movimiento de Alta y sin datos administrativos ficticios
+OK     precondición: bienes de prueba A y B registrados
+OK     6 · Usuario autorizado NO creador (usuario 2) ve el padrón institucional completo — status 200
+OK     6 · …y el detalle de un bien registrado por otro usuario — status 200
+OK     7 · Usuario sin ASSET_VIEW → 403 en listado y detalle; la pantalla redirige — 403/403/302
+OK     8 · Editar sin ASSET_EDIT → 403 (también baja, archivar y alta sin su permiso) y nada cambia — 403/403/403/403
+OK     31 · ASSET_EDIT y ASSET_DELETE no alcanzan para archivar / reactivar (ASSET_ARCHIVE) — 403/403
+OK     31 · Catálogos nuevos con los permisos de catálogos existentes (sin CATALOG_VIEW / CATALOG_EDIT → denegado) — 302/403/404
+OK     13 · Baja en transacción: si falla el movimiento, el bien sigue ACTIVO, sin datos de baja ni auditoría — status 500
+OK     9 · Dar de baja → estado DADO DE BAJA con fecha, motivo, documento, observación y usuario — status 200
+OK     19 · La nueva baja NO usa deleted_at
+OK     11 · La baja genera movimiento BAJA (motivo, documento, fecha, origen, antes/después)
+OK     12 · La baja genera auditoría BAJA con el estado anterior y el nuevo
+OK     10 · Dar de baja dos veces → 422, sin segundo movimiento ni auditoría — status 422
+OK     9 · El bien dado de baja conserva código, QR y registro
+OK     9 · El dado de baja se consulta en la búsqueda (filtro DADO DE BAJA) y sale del padrón operativo por defecto
+OK     9 · …y en el reporte de bajas, con usuario y motivo
+OK     9 · …y en el detalle histórico
+OK     Un bien dado de baja no se edita (sólo consulta) → 422 — status 422
+OK     Baja rechazada por validación de servidor: sin motivo → 422 — status 422
+OK     Baja rechazada por validación de servidor: fecha futura → 422 — status 422
+OK     Baja rechazada por validación de servidor: fecha inválida → 422 — status 422
+OK     Baja rechazada por validación de servidor: motivo inexistente → 422 — status 422
+OK     Baja rechazada por validación de servidor: documento de 151 → 422 — status 422
+OK     Archivar rechazado: sin motivo → 422 — status 422
+OK     Archivar rechazado: motivo inactivo → 422 — status 422
+OK     Archivar rechazado: motivo inexistente → 422 — status 422
+OK     Archivar rechazado: observación de 2001 → 422 — status 422
+OK     30 · CSRF: archivar, dar de baja y reactivar sin token válido → 403 y nada cambia — 403/403/403
+OK     14 · Archivar → ARCHIVADO con fecha, motivo, usuario y observación — status 200
+OK     15 · Archivar genera movimiento ARCHIVAMIENTO (motivo, observación, antes/después)
+OK     16 · Archivar genera auditoría ARCHIVAR
+OK     Archivar un bien ya ARCHIVADO → 422 — status 422
+OK     Reactivar un bien ACTIVO → 422 — status 422
+OK     Un bien ARCHIVADO sí puede editarse (sigue en el padrón) — status 200
+OK     21 · Condición MALO no cambia el estado operativo (sigue ACTIVO) y una baja no cambia la condición
+OK     21 · Un valor de condición no es un estado operativo válido → 422 — status 422
+OK     22 · Reporte de bienes sin campos administrativos (grupo, subgrupo, cuenta, costos, depreciación, fuente, SUNASS)
+OK     22 · Totales del reporte por estado operativo (filtro del bien de prueba: 1 activo, 1 archivado)
+OK     22 · Los filtros administrativos retirados se ignoran (no filtran ni fallan) — status 200
+OK     23 · Dashboard sin valores contables (costo, depreciación, valor neto) — status 200
+OK     24 · Dashboard muestra activos / archivados / bajas = SQL
+OK     25 · Dashboard con distribución por ubicación y por categoría (incluye la categoría de los bienes de prueba)
+OK     23 · Pantalla del dashboard sin "Valor neto" ni "Depreciación"
+OK     26 · QR nuevo generado localmente al dar de alta (archivo qrc_{id}_{hash}.png)
+OK     26 · El PNG del QR codifica EXACTAMENTE el código patrimonial
+OK     26 · Con ceros iniciales: el QR conserva el código como texto
+OK     27 · El QR no depende de la URL ni del id: distinto del QR de la URL de la ficha y sin "http"
+OK     27 · Consulta por QR: por código (nuevo) y por URL antigua de otro dominio (compatibilidad); incluye dados de baja
+OK     28 · SQL injection en filtros bloqueada (estado → 422, búsqueda → 0, categoría → 422, código → 404, ORDER BY ignorado) — 422/200/422/404/200
+OK     29 · XSS: el nombre con <script> sale escapado en el listado
+OK     29 · XSS: la vista de bienes inserta los datos dinámicos con esc()/textContent
+OK     32 · CSV de reportes: columnas operativas, filas del filtro, nombre con fórmula/HTML como texto
+OK     32 · CSV de bajas: el bien dado de baja con fecha, motivo y documento
+OK     32 · PDF de reportes: válido, con estado operativo, sin importes
+OK     Ficha PDF operativa: una página, con situación ARCHIVADO y sin secciones contables
+OK     CSV de Bienes filtrado por estado DADO DE BAJA
+OK     33 · Inventario: escanear el código (contenido del QR nuevo) encuentra el bien ARCHIVADO (inventariable) — status 200
+OK     33 · Inventario: un QR antiguo (URL de ficha) sigue funcionando — status 200
+OK     33 · Inventario: un bien DADO DE BAJA no es inventariable (422 con mensaje) — status 422
+OK     33 · Inventario: se verifica un bien ARCHIVADO (la verificación actualiza su condición, como antes) — status 200
+OK     33 · Inventario: verificar un bien DADO DE BAJA → 422 — status 422
+OK     33 · Padrón de la campaña abierta = activos + archivados (sin dados de baja)
+OK     34 · Campaña cerrada sigue protegida: no admite verificaciones (422) — status 422
+OK     17 · Reactivar → ACTIVO, con movimiento REACTIVACIÓN y auditoría REACTIVAR — status 200
+OK     18 · Reactivar conserva el historial: Alta, Archivamiento y Reactivacion en el historial; datos del último archivamiento conservados
+OK     Reactivar un bien DADO DE BAJA → 422 (la baja es definitiva) — status 422
+OK     Reporte de movimientos con los tipos nuevos (Archivamiento, Reactivacion)
+OK     20 · Todo bien antiguo con deleted_at está representado como DADO DE BAJA (con discharged_at = deleted_at)
+OK     20 · …y su detalle se consulta como DADO DE BAJA (deleted_at conservado)
+OK     35 · Movimientos históricos siguen visibles (historial del bien y reporte; ninguno se modificó)
+OK     36 · Auditoría histórica sigue visible e intacta (ningún registro anterior borrado)
+OK     Categorías: alta con código y nombre en mayúsculas — status 200
+OK     Categorías: código duplicado, código con espacio y estado fuera de rango → 422 — 422/422/422
+OK     Categorías: no se elimina una categoría asignada a bienes — status 422
+OK     Categorías: pantalla con las 7 categorías iniciales
+OK     Motivos de baja: no se elimina un motivo usado para archivar un bien (migración 009) — status 400
+OK     Ubicación física: descripción y oficina relacionada (opcional) — status 200
+OK     Ubicación física: oficina inexistente → 422 — status 422
+OK     Pantalla de bienes: formulario operativo sin campos administrativos
+OK     Menú: sin catálogos administrativos ni motivos de archivamiento propios; con categorías
+OK     final: sin bienes, campañas, catálogos, roles ni triggers de prueba; bien 10 y ubicación como estaban
+
+Todas las pruebas de la Fase 8 OK

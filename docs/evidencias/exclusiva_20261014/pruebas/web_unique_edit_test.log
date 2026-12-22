@@ -1,0 +1,23 @@
+OK     Bienes            id=20    [con & < > " '] mismo custom_code → Bien patrimonial actualizado correctamente.
+OK                       id=20    custom_code de otro → El código patrimonial no puede modificarse.
+OK     Responsables      id=1     mismo dni → Responsable de custodio actualizado correctamente.
+OK                       id=1     dni de otro → El código del responsable ya está registrado por otro respon
+OK     Usuarios          id=1     mismo username → Usuario actualizado correctamente.
+OK                       id=1     username de otro → El nombre de usuario ya está registrado por otro usuario.
+OK     Oficinas          id=1     mismo code → Oficina / Área actualizada correctamente.
+OK                       id=1     code de otro → El código de la oficina ya está registrado en otra oficina.
+OK     Locales           id=1     mismo code → Local / Sede actualizado correctamente.
+OK                       id=1     code de otro → El código del local ya está registrado por otro local.
+OK     Causales de baja  id=1     mismo code → Causal de baja actualizada correctamente.
+OK                       id=1     code de otro → El código ya está asignado a otra causal de baja.
+
+Registros sembrados con caracteres especiales:
+OK     Bienes            id=1381  type="ZZ Prueba \"comillas\" & <b>negrita<\/b> O'Neil" → Bien patrimonial actualizado correctamen
+OK     Responsables      id=157   names="ZZ Prueba \"comillas\" & <b>negrita<\/b> O'Neil" → Responsable de custodio actualizado corr
+OK     Usuarios          id=98    full_name="ZZ Prueba \"comillas\" & <b>negrita<\/b> O'Neil" → Usuario actualizado correctamente.
+OK     Oficinas          id=131   name="ZZ Prueba \"comillas\" & <b>negrita<\/b> O'Neil" → Oficina / Área actualizada correctamente
+OK     Locales           id=60    name="ZZ Prueba \"comillas\" & <b>negrita<\/b> O'Neil" → Local / Sede actualizado correctamente.
+OK     Causales de baja  id=227   name="ZZ PRUEBA \"COMILLAS\" & <B>NEGRITA<\/B> O'NEIL" → Causal de baja actualizada correctamente
+OK     movements sin cambios (8 → 8)
+
+Todas las pruebas de edición OK

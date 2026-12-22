@@ -1,0 +1,37 @@
+OK     Restauración: 22 tablas con el mismo CHECKSUM que db_patrimonio_produccion — 22 tablas; distintas: []
+OK     Bienes: 713, idénticos columna por columna a los aprobados de db_patrimonio (códigos y valores originales) — 713 bienes
+OK     Códigos patrimoniales idénticos y únicos — 713 códigos
+OK     Claves foráneas sin huérfanos — 59 columnas FK, 58 restricciones, huérfanos 0
+OK     Disparadores 7 y CHECK 10
+OK     Un solo usuario: admin (id 1, rol 1, activo), contraseña almacenada idéntica a la original y bcrypt
+OK     El rol del administrador puede crear campañas, asignar y gestionar usuarios — 29 permisos
+OK     Roles disponibles para crear responsables (Inventariador con INVENTORY_EDIT) — {"Super Administrador":29,"Inventariador":12,"Consulta":7}
+OK     Maestro offices presente — 28 filas
+OK     Maestro locations presente — 1 filas
+OK     Maestro responsibles presente — 30 filas
+OK     Maestro asset_categories presente — 7 filas
+OK     Maestro discharge_reasons presente — 6 filas
+OK     Maestro roles presente — 3 filas
+OK     Maestro permissions presente — 29 filas
+OK     Maestro role_permissions presente — 48 filas
+OK     Tabla operativa vacía (existe): inventory_campaigns
+OK     Tabla operativa vacía (existe): inventory_campaign_assignments
+OK     Tabla operativa vacía (existe): inventory_campaign_assignment_assets
+OK     Tabla operativa vacía (existe): mobile_devices
+OK     Tabla operativa vacía (existe): mobile_api_tokens
+OK     Tabla operativa vacía (existe): inventory_verifications
+OK     Tabla operativa vacía (existe): inventory_verification_history
+OK     Tabla operativa vacía (existe): mobile_sync_operations
+OK     Tabla operativa vacía (existe): mobile_sync_photos
+OK     Tabla operativa vacía (existe): asset_photos
+OK     Tabla operativa vacía (existe): movements
+OK     Auditoría: sólo la conciliación AVALON (603)
+OK     Sin bienes, usuarios ni datos de demostración
+
+OK     Migraciones 014 y 015 representadas completas (MobileSchema READY: tablas, columnas, índices únicos, FK, CHECK, disparadores) — READY
+
+Orden de dependencias (padres antes que hijos): asset_categories → discharge_reasons → offices → permissions → roles → locations → responsibles → role_permissions → users → assets → audit_logs → inventory_campaigns → mobile_devices → asset_photos → inventory_campaign_assignments → inventory_verification_history → inventory_verifications → mobile_api_tokens → mobile_sync_operations → movements → inventory_campaign_assignment_assets → mobile_sync_photos
+
+Restauración verificada
+ERROR 1644 (45000) at line 19: Migracion 014: las tablas moviles ya existen (migracion ya aplicada)
+ERROR 1644 (45000) at line 32: Migracion 015: ya aplicada

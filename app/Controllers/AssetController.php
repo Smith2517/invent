@@ -8,7 +8,6 @@ use App\Core\Session;
 use App\Core\Validator;
 use App\Models\Asset;
 use App\Models\AssetCategory;
-use App\Models\ArchiveReason;
 use App\Models\DischargeReason;
 use App\Models\Movement;
 use App\Models\Responsible;
@@ -17,6 +16,7 @@ use App\Models\Location;
 use App\Services\QrService;
 use App\Services\ImageUploadService;
 use App\Services\CsvExport;
+use App\Services\XlsxExport;
 
 /**
  * Bienes patrimoniales.
@@ -55,10 +55,16 @@ class AssetController extends Controller
             'offices' => (new Office())->all(),
             'locations' => (new Location())->all(),
             'dischargeReasons' => (new DischargeReason())->all(),
-            'archiveReasons' => (new ArchiveReason())->active(),
+            // Migración 009: el archivamiento usa los Motivos de Baja (discharge_reasons) activos
+            'archiveReasons' => array_values(array_filter((new DischargeReason())->all(), fn($d) => (int)$d['status'] === 1)),
             'counts' => array_map('intval', $counts ?: []),
+            'inventoryCampaign' => $this->assetModel->latestInventoryCampaign(),   // 2026-12-02
             'statusLabels' => Asset::STATUS_LABELS,
             'conditions' => Asset::CONDITIONS,
+            // Fase 15: estados de conservación elegibles y sus etiquetas; los motivos de «Para Baja» son los Motivos de Baja
+            // activos (los mismos que usa el archivamiento: $archiveReasons)
+            'conditionOptions' => Asset::CONDITION_OPTIONS,
+            'conditionLabels' => Asset::CONDITION_LABELS,
         ]);
     }
 
@@ -92,12 +98,24 @@ class AssetController extends Controller
             return;
         }
 
-        $result = $this->assetModel->getDatatable($status, $start, $length, $searchValue, $orderCol, $orderDir);
+        // 2026-12-02 · Resultado del bien en la campaña de inventario de referencia (abierta o la más reciente)
+        $invResult = (string)$this->request->input('inventory_result', '');
+        if ($invResult !== '' && !in_array($invResult, Asset::INVENTORY_RESULTS, true)) {
+            $this->response->error("El filtro 'resultado de inventario' no es válido.", 422);
+            return;
+        }
+        $campaign = $this->assetModel->latestInventoryCampaign();
+        $campaignId = $campaign ? (int)$campaign['id'] : null;
+
+        $result = $this->assetModel->getDatatable($status, $start, $length, $searchValue, $orderCol, $orderDir, $campaignId, $campaignId ? $invResult : '');
 
         $canEdit = $this->checkPermission('ASSET_EDIT');
         $canDischarge = $this->checkPermission('ASSET_DELETE');
         $canArchive = $this->checkPermission('ASSET_ARCHIVE');
-        $conditionClass = ['Bueno' => 'bg-success text-success', 'Regular' => 'bg-primary text-primary', 'Malo' => 'bg-warning text-warning', 'Chatarra' => 'bg-danger text-danger'];
+        $conditionClass = ['Nuevo' => 'bg-success text-success', 'Bueno' => 'bg-success text-success', 'Regular' => 'bg-primary text-primary', 'Malo' => 'bg-warning text-warning', 'Chatarra' => 'bg-danger text-danger',
+                           'Para Reparación' => 'bg-info text-info', 'Para Baja' => 'bg-dark text-dark'];
+        // Fase 9: oficina, ubicación o responsable sin dato en AVALON (pendiente de levantamiento)
+        $pending = '<span class="badge bg-warning text-dark bg-opacity-25 fw-normal">PENDIENTE</span>';
         $statusClass = [Asset::STATUS_ACTIVE => 'bg-success text-white', Asset::STATUS_ARCHIVED => 'bg-secondary text-white', Asset::STATUS_DISCHARGED => 'bg-dark text-white'];
         $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
@@ -129,11 +147,12 @@ class AssetController extends Controller
                 'custom_code' => $code,
                 'type_info' => '<div class="fw-semibold text-dark">' . $h($asset['type']) . '</div><span class="text-muted small fs-7">' . $brandModel . '</span>',
                 'category_name' => $asset['category_name'] !== null ? $h($asset['category_name']) : '<span class="text-muted fst-italic">SIN CATEGORÍA</span>',
-                'responsible_name' => $h(trim((string)$asset['responsible_name'])),
-                'office_name' => $h($asset['office_name']),
-                'location_name' => $h($asset['location_name']),
+                'responsible_name' => trim((string)$asset['responsible_name']) !== '' ? $h(trim((string)$asset['responsible_name'])) : $pending,
+                'office_name' => $asset['office_name'] !== null ? $h($asset['office_name']) : $pending,
+                'location_name' => $asset['location_name'] !== null ? $h($asset['location_name']) : $pending,
                 'status_badge' => '<span class="badge ' . ($conditionClass[$asset['asset_status']] ?? 'bg-secondary text-secondary') . ' bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8">' . $h($asset['asset_status']) . '</span>',
                 'operational_badge' => '<span class="badge ' . ($statusClass[$st] ?? 'bg-light text-dark') . ' py-1.5 px-2.5 rounded-pill fs-8">' . $h(Asset::STATUS_LABELS[$st] ?? $st) . '</span>',
+                'inventory_badge' => $this->inventoryBadge($campaignId, $asset, $h),
                 'actions' => $actions,
             ];
         }
@@ -144,6 +163,25 @@ class AssetController extends Controller
             'recordsFiltered' => $result['recordsFiltered'],
             'data' => $formattedData
         ]);
+    }
+
+    /** 2026-12-02 · Texto del resultado de inventario de un bien: Encontrado / No encontrado / Pendiente / '' (fuera del padrón) */
+    private function inventoryLabel(?int $campaignId, array $asset): string
+    {
+        if (!$campaignId) return '';
+        if ($asset['inv_verification_id'] !== null) {
+            return (int)$asset['inv_found'] === 1 ? 'Encontrado' : 'No encontrado';
+        }
+        return in_array($asset['operational_status'], Asset::OPERATIONAL, true) ? 'Pendiente' : '';
+    }
+
+    private function inventoryBadge(?int $campaignId, array $asset, callable $h): string
+    {
+        $label = $this->inventoryLabel($campaignId, $asset);
+        if ($label === '') return '<span class="text-muted">—</span>';
+        $cls = ['Encontrado' => 'bg-success text-success', 'No encontrado' => 'bg-danger text-danger', 'Pendiente' => 'bg-warning text-warning'][$label];
+        $title = trim((string)($asset['inv_observations'] ?? ''));
+        return '<span class="badge ' . $cls . ' bg-opacity-10 py-1.5 px-2.5 rounded-pill fs-8"' . ($title !== '' ? ' title="' . $h($title) . '"' : '') . '>' . $h($label) . '</span>';
     }
 
     // =====================================================================================================
@@ -219,8 +257,8 @@ class AssetController extends Controller
     }
 
     /**
-     * ARCHIVAR (POST /bienes/archivar/{id}, permiso ASSET_ARCHIVE): sólo un bien ACTIVO. Motivo del catálogo de motivos de
-     * archivamiento y observación opcional. El bien sigue en el padrón y es inventariable.
+     * ARCHIVAR (POST /bienes/archivar/{id}, permiso ASSET_ARCHIVE): sólo un bien ACTIVO. Motivo del catálogo de Motivos de
+     * Baja (discharge_reasons, migración 009) y observación opcional. El bien sigue en el padrón y es inventariable.
      */
     public function archive(array $params)
     {
@@ -230,7 +268,7 @@ class AssetController extends Controller
         $reasonId = (int)$this->request->input('archive_reason_id', 0);
         $observations = trim((string)$this->request->input('archive_observations', ''));
         $err = Validator::first(
-            $reasonId <= 0 ? 'Seleccione el motivo del archivamiento.' : Validator::reference('archive_reasons', $reasonId, 'motivo de archivamiento'),
+            $reasonId <= 0 ? 'Seleccione el motivo del archivamiento.' : Validator::reference('discharge_reasons', $reasonId, 'motivo de archivamiento'),
             mb_strlen($observations) > 2000 ? 'La observación del archivamiento admite hasta 2000 caracteres.' : null
         );
         if ($err !== null) {
@@ -250,7 +288,7 @@ class AssetController extends Controller
                 throw new \DomainException("Sólo se puede archivar un bien ACTIVO; el bien {$locked['custom_code']} está "
                     . Asset::STATUS_LABELS[$locked['operational_status']] . '.', 422);
             }
-            $reasonName = (string)$db->query('SELECT name FROM archive_reasons WHERE id = ' . $reasonId)->fetchColumn();
+            $reasonName = (string)$db->query('SELECT name FROM discharge_reasons WHERE id = ' . $reasonId)->fetchColumn();
 
             $movementModel = new Movement();
             $data = ['operational_status' => Asset::STATUS_ARCHIVED, 'archived_at' => date('Y-m-d H:i:s'), 'archived_by' => $userId,
@@ -386,7 +424,7 @@ class AssetController extends Controller
     }
 
     /**
-     * Exportar el listado de bienes a CSV. Fase 8: columnas operativas (CsvExport::ASSET_HEADER); filtro opcional
+     * Exportar el listado de bienes a Excel (.xlsx, antes CSV). Fase 8: columnas operativas (CsvExport::ASSET_HEADER); filtro opcional
      * operational_status (OPERATIVOS por defecto, como el listado; TODOS incluye los dados de baja).
      */
     public function export()
@@ -397,14 +435,49 @@ class AssetController extends Controller
         if (!in_array($status, ['OPERATIVOS', 'TODOS', ...Asset::STATUSES], true)) {
             $status = 'OPERATIVOS';
         }
-        $assets = $this->assetModel->allWithRelations($status === 'TODOS' ? null : $status);
-
-        $output = CsvExport::open('inventario_bienes_' . date('Ymd_His') . '.csv');
-        CsvExport::row($output, CsvExport::ASSET_HEADER);
-        foreach ($assets as $asset) {
-            CsvExport::row($output, CsvExport::assetRow($asset));
+        // 2026-12-02 · filtro y columna del resultado en la campaña de inventario de referencia
+        $invResult = (string)($this->request->query('inventory_result') ?? '');
+        if (!in_array($invResult, Asset::INVENTORY_RESULTS, true)) {
+            $invResult = '';
         }
-        fclose($output);
+        $campaign = $this->assetModel->latestInventoryCampaign();
+        $campaignId = $campaign ? (int)$campaign['id'] : null;
+        $assets = $this->assetModel->allWithRelations($status === 'TODOS' ? null : $status, $campaignId, $campaignId ? $invResult : '');
+
+        // 2026-11-11: Excel (.xlsx) con formato en lugar de CSV; mismas 22 columnas operativas (CsvExport::ASSET_HEADER)
+        $label = match ($status) {
+            'OPERATIVOS' => 'Activos y archivados',
+            'TODOS' => 'Todos (incluye dados de baja)',
+            default => Asset::STATUS_LABELS[$status] ?? $status,
+        };
+        $byStatus = array_count_values(array_map(fn($a) => Asset::STATUS_LABELS[$a['operational_status']] ?? (string)$a['operational_status'], $assets));
+        $heading = ['EPS RIOJA S.A. - OFICINA DE ADMINISTRACIÓN Y FINANZAS - CONTROL PATRIMONIAL', 'PADRÓN DE BIENES PATRIMONIALES',
+            'Generado: ' . date('d/m/Y H:i') . ' · Por: ' . (string)(Session::get('user_fullname') ?: Session::get('user_name')),
+            'Estado operativo: ' . $label];
+        $header = CsvExport::ASSET_HEADER;
+        $rows = array_map([CsvExport::class, 'assetRow'], $assets);
+        if ($campaignId) {
+            $invLabels = ['ENCONTRADO' => 'Encontrado', 'NO_ENCONTRADO' => 'No encontrado', 'PENDIENTE' => 'Pendiente'];
+            $heading[] = 'Inventario ' . $campaign['year'] . ': ' . ($invResult !== '' ? $invLabels[$invResult] : 'Todos');
+            $header[] = 'Inventario ' . $campaign['year'];
+            $header[] = 'Observación de inventario';
+            foreach ($assets as $i => $a) {
+                $rows[$i][] = $this->inventoryLabel($campaignId, $a);
+                $rows[$i][] = (string)($a['inv_observations'] ?? '');
+            }
+        }
+        try {
+            $x = new XlsxExport();
+            $x->addSheet('Bienes', $heading, $header, $rows);
+            $x->addSheet('Resumen', $heading, ['Estado operativo', 'Bienes'],
+                array_merge(array_map(fn($k, $v) => [$k, $v], array_keys($byStatus), array_values($byStatus)), [['TOTAL', count($assets)]]),
+                [0 => 'text', 1 => 'int'], false);
+            $x->send('padron_bienes_' . date('Ymd_His') . '.xlsx');
+        } catch (\Throwable $e) {
+            error_log('AssetController::export: ' . $e->getMessage());
+            http_response_code(500);
+            echo 'No se pudo generar el Excel. Intente nuevamente.';
+        }
         exit;
     }
 
@@ -480,6 +553,10 @@ class AssetController extends Controller
             'location_id'    => (int)$keep('location_id', 0),
         ];
         $data['category_id'] = $data['category_id'] !== '' ? (int)$data['category_id'] : null;
+        // Fase 9: oficina, responsable y ubicación pueden estar PENDIENTES (NULL); 0 / vacío = sin valor
+        foreach (Asset::PENDING_REFS as $f) {
+            $data[$f] = $data[$f] > 0 ? $data[$f] : null;
+        }
         // Fase 3: una fecha 0000-00-00 heredada (el navegador la muestra vacía) no se pierde por editar el bien
         if ($data['entry_date'] === '' && ($current['entry_date'] ?? null) === '0000-00-00') {
             $data['entry_date'] = '0000-00-00';
@@ -494,6 +571,12 @@ class AssetController extends Controller
             }
             $data[$f] = $v;
         }
+        // Fase 15 · Motivo de baja de la condición «Para Baja» (assets.condition_reason_id → discharge_reasons). Sólo se
+        // guarda mientras la condición sea «Para Baja»: con cualquier otra condición se descarta lo enviado y queda NULL.
+        // Es independiente de archive_reason_id (archivamiento real) y de discharge_reason (baja real), que no se tocan.
+        $reasonIn = $in('condition_reason_id');
+        $reason = $reasonIn === null ? ($current['condition_reason_id'] ?? null) : ((int)$reasonIn > 0 ? (int)$reasonIn : null);
+        $data['condition_reason_id'] = $data['asset_status'] === Asset::CONDITION_FOR_DISCHARGE ? $reason : null;
         return $data;
     }
 
@@ -603,7 +686,7 @@ class AssetController extends Controller
     private function deleteUploadedFiles(array $publicPaths): void
     {
         foreach ($publicPaths as $p) {
-            $file = PUBLIC_DIR . '/assets/uploads/' . basename((string)$p);
+            $file = \App\Services\UploadPaths::uploaded((string)$p);
             if ($p && is_file($file)) {
                 @unlink($file);
             }
@@ -687,14 +770,14 @@ class AssetController extends Controller
             $common = ['source' => Movement::SOURCE_ADMIN, 'asset_id' => $id, 'reason' => $reason, 'document_reference' => $document,
                        'created_by' => (int)Session::get('user_id'), 'snapshot_before' => $before, 'snapshot_after' => $after];
 
-            if ((int)$locked['responsible_id'] !== $assetData['responsible_id']) {
+            if ((int)$locked['responsible_id'] !== (int)$assetData['responsible_id']) {   // Fase 9: NULL (pendiente) = 0
                 $movementModel->record($common + [
                     'movement_type' => 'Cambio Responsable',
                     'origin_responsible_id' => $locked['responsible_id'], 'target_responsible_id' => $assetData['responsible_id'],
                     'observations' => 'Reasignación de custodia de bienes patrimoniales',
                 ]);
             }
-            if ((int)$locked['office_id'] !== $assetData['office_id'] || (int)$locked['location_id'] !== $assetData['location_id']) {
+            if ((int)$locked['office_id'] !== (int)$assetData['office_id'] || (int)$locked['location_id'] !== (int)$assetData['location_id']) {
                 $movementModel->record($common + [
                     'movement_type' => 'Cambio Ubicacion',
                     'origin_office_id' => $locked['office_id'], 'target_office_id' => $assetData['office_id'],
@@ -741,13 +824,30 @@ class AssetController extends Controller
         if ($data['category_id'] === null && ($current === null || $current['category_id'] !== null)) {
             return 'Seleccione la categoría del bien.';
         }
+        // Fase 15 · Estado de conservación: un valor NUEVO (alta o cambio) debe ser una de las opciones elegibles; un valor
+        // existente fuera de ellas (p. ej. «Para Reparación» o «Chatarra») se conserva mientras no se cambie.
         $err = Validator::first(
             Validator::maxLengths('assets', $data),
-            Validator::inList($data['asset_status'], Asset::CONDITIONS, 'condición'),
+            $changed('asset_status') ? Validator::inList($data['asset_status'], array_keys(Asset::CONDITION_OPTIONS), 'estado de conservación')
+                                     : Validator::inList($data['asset_status'], Asset::CONDITIONS, 'estado de conservación'),
             $changed('entry_date') ? Validator::date($data['entry_date'], 'ingreso', true, true) : null
         );
         if ($err !== null) {
             return $err;
+        }
+        // Fase 15 · «Para Baja» exige un motivo de baja válido (existente, activo y no eliminado en discharge_reasons; el que
+        // el bien ya tiene se acepta aunque hoy esté inactivo). Un bien que YA estaba «Para Baja» sin motivo (dato de AVALON)
+        // puede editarse sin inventarle uno; al pasar a «Para Baja» el motivo es obligatorio.
+        if ($data['asset_status'] === Asset::CONDITION_FOR_DISCHARGE) {
+            $becomesForDischarge = $current === null || $current['asset_status'] !== Asset::CONDITION_FOR_DISCHARGE;
+            if ($data['condition_reason_id'] === null) {
+                if ($becomesForDischarge) {
+                    return 'Seleccione el motivo de baja del estado de conservación PARA BAJA.';
+                }
+            } elseif (($e = Validator::reference('discharge_reasons', $data['condition_reason_id'], 'motivo de baja', true,
+                    $current['condition_reason_id'] ?? null)) !== null) {
+                return $e;
+            }
         }
 
         // Referencias: deben existir, no estar dadas de baja y estar activas (salvo que sean las que el bien ya tiene)
@@ -755,6 +855,11 @@ class AssetController extends Controller
                  'office_id' => ['offices', 'oficina'], 'location_id' => ['locations', 'ubicación']];
         foreach ($refs as $f => [$table, $label]) {
             if ($f === 'category_id' && $data[$f] === null) {
+                continue;
+            }
+            // Fase 9: obligatorias en el alta. En edición, un bien con la asignación PENDIENTE (sin dato en AVALON) puede
+            // seguir pendiente; una asignación existente no se puede quitar.
+            if ($data[$f] === null && $current !== null && $current[$f] === null) {
                 continue;
             }
             if (($e = Validator::reference($table, $data[$f], $label, true, $current[$f] ?? null)) !== null) {

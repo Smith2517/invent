@@ -7,6 +7,12 @@ class Router
     private array $routes = [];
     private array $globalMiddlewares = [];
 
+    /** Acciones /api/ que SÍ escriben en la sesión: conservan el bloqueo de sesión hasta terminar. */
+    private const SESSION_WRITERS = [
+        'InventoryController@ajaxSetCampaign',
+        'InventoryController@ajaxCreateCampaign',
+    ];
+
     /**
      * Registrar una ruta GET
      */
@@ -21,8 +27,10 @@ class Router
      */
     public function post(string $path, string $handler, array $permissions = [], array $middlewares = []): self
     {
-        // Por defecto, las peticiones POST agregan el Middleware CSRF para protección automática
-        if (!in_array(\App\Middlewares\CsrfMiddleware::class, $middlewares)) {
+        // Por defecto, las peticiones POST agregan el Middleware CSRF para protección automática.
+        // Excepción ACOTADA (INVENT Mobile): /api/mobile/* se autentica sólo con token Bearer, nunca con la cookie de
+        // sesión, por lo que el CSRF (que protege de peticiones forjadas que viajan con la cookie) no aplica allí.
+        if (!str_starts_with($path, '/api/mobile/') && !in_array(\App\Middlewares\CsrfMiddleware::class, $middlewares)) {
             $middlewares[] = \App\Middlewares\CsrfMiddleware::class;
         }
         
@@ -88,7 +96,15 @@ class Router
                 }
 
                 // Resolver la ejecución secuencial de middlewares
-                $this->runMiddlewarePipeline($middlewares, $route['permissions'], $request, $response, function() use ($route, $params, $request, $response) {
+                $this->runMiddlewarePipeline($middlewares, $route['permissions'], $request, $response, function() use ($route, $params, $request, $response, $uri) {
+                    // Rendimiento: PHP bloquea el archivo de sesión hasta que termina la petición, por lo que las consultas
+                    // AJAX simultáneas de una misma página se atendían una detrás de otra. Ya autenticada (los middlewares
+                    // ya escribieron lo suyo), una petición /api/ que no escribe en la sesión la libera: los datos de
+                    // $_SESSION siguen legibles, sólo dejan de guardarse.
+                    if (str_starts_with($uri, '/api/') && !in_array($route['handler'], self::SESSION_WRITERS, true)
+                        && session_status() === PHP_SESSION_ACTIVE) {
+                        session_write_close();
+                    }
                     $this->executeHandler($route['handler'], $params, $request, $response);
                 });
                 

@@ -1,0 +1,24 @@
+asset_module_test rc=0 ok=85 falla=0 t=8s | Todas las pruebas del módulo de bienes OK
+asset_save_test rc=0 ok=38 falla=0 t=4s | Todas las pruebas de alta y edición OK
+auth_test rc=0 ok=24 falla=0 t=2s | Todas las pruebas de autenticación OK
+authz_test rc=0 ok=19 falla=0 t=2s | Todas las pruebas de autorización OK
+catalog_validation_test rc=0 ok=25 falla=0 t=3s | Todas las pruebas de validación de catálogos OK
+dashboard_test rc=0 ok=63 falla=0 t=5s | Todas las pruebas del Dashboard OK
+db_integrity_test rc=0 ok=33 falla=0 t=9s | Todas las pruebas de integridad de la BD OK
+errors_test rc=1 ok=8 falla=6 t=0s | 6 FALLA(S)
+fase10_ajuste_test rc=0 ok=35 falla=0 t=6s | Todas las pruebas del ajuste de la Fase 10 OK
+fase11_modelo_fisico_test rc=0 ok=38 falla=0 t=4s | Todas las pruebas de la Fase 11 OK
+fase12_consolidacion_test rc=0 ok=24 falla=0 t=4s | Todas las pruebas de la Fase 12 OK
+fase15_estado_conservacion_test rc=0 ok=35 falla=0 t=5s | Todas las pruebas de la Fase 15 OK
+fase15_inventario_test rc=0 ok=25 falla=0 t=2s | Todas las pruebas de la corrección del inventario OK
+fase15_unificacion_test rc=0 ok=23 falla=0 t=4s | Todas las pruebas de la unificación de estados OK
+fase8_model_test rc=0 ok=88 falla=0 t=11s | Todas las pruebas de la Fase 8 OK
+fase9_conciliacion_test rc=0 ok=50 falla=0 t=6s | Todas las pruebas de la Fase 9 OK
+inventory_campaign_test rc=0 ok=76 falla=0 t=8s | Todas las pruebas de campañas de inventario OK
+inventory_test rc=0 ok=32 falla=0 t=3s | Todas las pruebas de toma de inventario OK
+movement_history_test rc=0 ok=54 falla=0 t=5s | Todas las pruebas de movimientos e historial OK
+report_test rc=0 ok=85 falla=0 t=9s | Todas las pruebas de reportes OK
+unique_edit_test rc=0 ok=19 falla=0 t=2s | Todas las pruebas de edición OK
+upload_test rc=0 ok=20 falla=0 t=0s | Todas las pruebas de subida OK
+users_test rc=0 ok=22 falla=0 t=2s | Todas las pruebas de usuarios OK
+smoke rc=0 ok=34 falla=0 t=4s | Total: 34  OK: 34  FALLA: 0

@@ -9,81 +9,6 @@
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
-DROP TABLE IF EXISTS `accounting_accounts`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `accounting_accounts` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(50) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `level` int(10) unsigned DEFAULT 1,
-  `parent_code` varchar(50) DEFAULT NULL,
-  `element` varchar(10) DEFAULT NULL,
-  `element_desc` varchar(255) DEFAULT NULL,
-  `balance_type` varchar(10) DEFAULT NULL,
-  `account_type` varchar(50) DEFAULT NULL,
-  `requires_cost_center` varchar(10) DEFAULT 'No',
-  `equivalent_account` varchar(50) DEFAULT NULL,
-  `budget_classifier` varchar(50) DEFAULT NULL,
-  `funding_code` varchar(50) DEFAULT NULL,
-  `is_active` tinyint(1) NOT NULL DEFAULT 1,
-  `asset_role` varchar(150) DEFAULT NULL,
-  `linked_assets_count` int(10) unsigned DEFAULT 0,
-  `in_patrimonio_config` tinyint(1) NOT NULL DEFAULT 0,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_account_code` (`code`),
-  KEY `idx_acc_parent` (`parent_code`),
-  KEY `idx_acc_element` (`element`),
-  KEY `idx_acc_type` (`account_type`),
-  KEY `idx_acc_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `archive_reasons`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `archive_reasons` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(20) NOT NULL,
-  `name` varchar(150) NOT NULL,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_archive_reasons_code` (`code`),
-  KEY `idx_archive_reasons_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Fase 8: motivos de archivamiento (los define el área usuaria desde el catálogo)';
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `asset_accounts`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `asset_accounts` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(50) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `accounting_class_code` varchar(50) DEFAULT NULL,
-  `accounting_class_name` varchar(255) DEFAULT NULL,
-  `depreciation_account_39` varchar(50) DEFAULT NULL,
-  `depreciation_desc_39` varchar(255) DEFAULT NULL,
-  `expense_account_68` varchar(50) DEFAULT NULL,
-  `expense_desc_68` varchar(255) DEFAULT NULL,
-  `revaluation_account_a` varchar(50) DEFAULT NULL,
-  `revaluation_account_b` varchar(50) DEFAULT NULL,
-  `type_code` varchar(50) DEFAULT NULL,
-  `is_in_use` tinyint(1) NOT NULL DEFAULT 0,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_asset_account_code` (`code`),
-  KEY `idx_asset_account_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `asset_categories`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -120,50 +45,19 @@ DROP TABLE IF EXISTS `assets`;
 CREATE TABLE `assets` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `custom_code` varchar(50) NOT NULL,
-  `previous_code` varchar(100) DEFAULT NULL,
-  `correlative` varchar(20) DEFAULT NULL,
-  `subgroup_id` int(10) unsigned DEFAULT NULL,
   `type` varchar(255) NOT NULL,
   `category_id` int(10) unsigned DEFAULT NULL,
   `entry_date` date NOT NULL,
-  `acquisition_date` date DEFAULT NULL,
-  `delivery_date` date DEFAULT NULL,
-  `useful_life` int(10) unsigned DEFAULT 0,
-  `asset_status` enum('Bueno','Regular','Malo','Chatarra') NOT NULL DEFAULT 'Bueno',
+  `asset_status` enum('Bueno','Regular','Malo','Chatarra','Para Reparación','Para Baja','Nuevo') NOT NULL DEFAULT 'Bueno',
+  `condition_reason_id` int(10) unsigned DEFAULT NULL COMMENT 'Fase 15: motivo de baja (discharge_reasons) de la condición Para Baja; no es la baja ni el archivamiento',
   `operational_status` varchar(20) NOT NULL DEFAULT 'ACTIVO',
   `serial_number` varchar(100) DEFAULT NULL,
   `brand` varchar(100) DEFAULT NULL,
   `model` varchar(100) DEFAULT NULL,
   `characteristics` text DEFAULT NULL,
-  `responsible_id` int(10) unsigned NOT NULL,
-  `office_id` int(10) unsigned NOT NULL,
-  `location_id` int(10) unsigned NOT NULL,
-  `cost_center_code` varchar(50) DEFAULT NULL,
-  `cost_center_desc` varchar(255) DEFAULT NULL,
-  `asset_account` varchar(50) DEFAULT NULL,
-  `asset_account_desc` varchar(255) DEFAULT NULL,
-  `accounting_class` varchar(255) DEFAULT NULL,
-  `historical_cost` decimal(15,2) DEFAULT 0.00,
-  `improvements` decimal(15,2) DEFAULT 0.00,
-  `book_value` decimal(15,2) DEFAULT 0.00,
-  `residual_value` decimal(15,2) DEFAULT 0.00,
-  `depreciation_account_39` varchar(50) DEFAULT NULL,
-  `depreciation_account_68` varchar(50) DEFAULT NULL,
-  `depreciation_percentage` decimal(5,2) DEFAULT 0.00,
-  `accumulated_depreciation_prior` decimal(15,2) DEFAULT 0.00,
-  `last_depreciation_date` date DEFAULT NULL,
-  `current_depreciation` decimal(15,2) DEFAULT 0.00,
-  `net_value` decimal(15,2) DEFAULT 0.00,
-  `depreciation_cost_center` varchar(100) DEFAULT NULL,
-  `sunass_class` varchar(50) DEFAULT NULL,
-  `sunass_class_desc` varchar(255) DEFAULT NULL,
-  `service_type` varchar(100) DEFAULT NULL,
-  `origin_modality` varchar(100) DEFAULT NULL,
-  `regulatory_type` varchar(100) DEFAULT NULL,
-  `snt_type_code` varchar(50) DEFAULT NULL,
-  `entry_type` varchar(100) DEFAULT NULL,
-  `entry_document` varchar(100) DEFAULT NULL,
-  `entry_document_number` varchar(100) DEFAULT NULL,
+  `responsible_id` int(10) unsigned DEFAULT NULL,
+  `office_id` int(10) unsigned DEFAULT NULL,
+  `location_id` int(10) unsigned DEFAULT NULL,
   `discharge_date` date DEFAULT NULL,
   `discharge_reason` varchar(255) DEFAULT NULL,
   `discharge_document` varchar(100) DEFAULT NULL,
@@ -174,11 +68,6 @@ CREATE TABLE `assets` (
   `archived_by` int(10) unsigned DEFAULT NULL,
   `archive_reason_id` int(10) unsigned DEFAULT NULL,
   `archive_observations` text DEFAULT NULL,
-  `is_insured` tinyint(1) DEFAULT 0,
-  `is_revalued` tinyint(1) DEFAULT 0,
-  `is_in_progress` tinyint(1) DEFAULT 0,
-  `is_excluded_abc` tinyint(1) DEFAULT 0,
-  `funding_source_id` int(10) unsigned DEFAULT NULL,
   `observations` text DEFAULT NULL,
   `qr_code` varchar(255) DEFAULT NULL,
   `main_photo` varchar(255) DEFAULT NULL,
@@ -189,11 +78,9 @@ CREATE TABLE `assets` (
   `deleted_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `custom_code` (`custom_code`),
-  KEY `subgroup_id` (`subgroup_id`),
   KEY `responsible_id` (`responsible_id`),
   KEY `office_id` (`office_id`),
   KEY `location_id` (`location_id`),
-  KEY `funding_source_id` (`funding_source_id`),
   KEY `idx_asset_custom_code` (`custom_code`),
   KEY `idx_asset_status` (`status`),
   KEY `idx_asset_deleted` (`deleted_at`),
@@ -203,14 +90,14 @@ CREATE TABLE `assets` (
   KEY `idx_assets_discharged_by` (`discharged_by`),
   KEY `idx_assets_archived_by` (`archived_by`),
   KEY `idx_assets_archive_reason` (`archive_reason_id`),
-  CONSTRAINT `assets_ibfk_1` FOREIGN KEY (`subgroup_id`) REFERENCES `subgroups` (`id`),
+  KEY `idx_assets_condition_reason` (`condition_reason_id`),
   CONSTRAINT `assets_ibfk_2` FOREIGN KEY (`responsible_id`) REFERENCES `responsibles` (`id`),
   CONSTRAINT `assets_ibfk_3` FOREIGN KEY (`office_id`) REFERENCES `offices` (`id`),
   CONSTRAINT `assets_ibfk_4` FOREIGN KEY (`location_id`) REFERENCES `locations` (`id`),
-  CONSTRAINT `assets_ibfk_5` FOREIGN KEY (`funding_source_id`) REFERENCES `funding_sources` (`id`),
-  CONSTRAINT `fk_assets_archive_reason` FOREIGN KEY (`archive_reason_id`) REFERENCES `archive_reasons` (`id`),
+  CONSTRAINT `fk_assets_archive_reason` FOREIGN KEY (`archive_reason_id`) REFERENCES `discharge_reasons` (`id`),
   CONSTRAINT `fk_assets_archived_by` FOREIGN KEY (`archived_by`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_assets_category` FOREIGN KEY (`category_id`) REFERENCES `asset_categories` (`id`),
+  CONSTRAINT `fk_assets_condition_reason` FOREIGN KEY (`condition_reason_id`) REFERENCES `discharge_reasons` (`id`),
   CONSTRAINT `fk_assets_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_assets_discharged_by` FOREIGN KEY (`discharged_by`) REFERENCES `users` (`id`),
   CONSTRAINT `chk_assets_operational_status` CHECK (`operational_status` in ('ACTIVO','ARCHIVADO','DADO_DE_BAJA'))
@@ -236,34 +123,6 @@ CREATE TABLE `audit_logs` (
   CONSTRAINT `audit_logs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `cost_centers`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `cost_centers` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(50) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `cost_type` varchar(50) DEFAULT NULL,
-  `level_cog` varchar(20) DEFAULT NULL,
-  `level_coe` varchar(20) DEFAULT NULL,
-  `level_ccp` varchar(20) DEFAULT NULL,
-  `level_cca` varchar(20) DEFAULT NULL,
-  `debit_account` varchar(50) DEFAULT NULL,
-  `debit_account_desc` varchar(255) DEFAULT NULL,
-  `credit_account` varchar(50) DEFAULT NULL,
-  `credit_account_desc` varchar(255) DEFAULT NULL,
-  `sunass_class` varchar(50) DEFAULT NULL,
-  `branch` varchar(50) DEFAULT NULL,
-  `is_in_use` tinyint(1) NOT NULL DEFAULT 0,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_cost_center_code` (`code`),
-  KEY `idx_cost_center_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `discharge_reasons`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -279,49 +138,6 @@ CREATE TABLE `discharge_reasons` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_discharge_code` (`code`),
   KEY `idx_discharge_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `funding_sources`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `funding_sources` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(50) NOT NULL,
-  `name` varchar(150) NOT NULL,
-  `source_type` varchar(20) DEFAULT NULL,
-  `status` tinyint(1) DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `code` (`code`),
-  KEY `idx_funding_status` (`status`),
-  KEY `idx_funding_deleted` (`deleted_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `groups`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `groups` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(50) NOT NULL,
-  `description` varchar(150) NOT NULL,
-  `useful_life` int(10) unsigned DEFAULT 0,
-  `depreciation_rate` decimal(5,2) DEFAULT 0.00,
-  `depreciation_account_39` varchar(50) DEFAULT NULL,
-  `depreciation_desc_39` varchar(255) DEFAULT NULL,
-  `expense_account_68` varchar(50) DEFAULT NULL,
-  `expense_desc_68` varchar(255) DEFAULT NULL,
-  `adjustment_account_debit` varchar(50) DEFAULT NULL,
-  `adjustment_account_credit` varchar(50) DEFAULT NULL,
-  `status` tinyint(1) DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `code` (`code`),
-  KEY `idx_group_status` (`status`),
-  KEY `idx_group_deleted` (`deleted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `inventory_campaigns`;
@@ -357,7 +173,7 @@ CREATE TABLE `inventory_verification_history` (
   `campaign_id` int(11) NOT NULL,
   `asset_id` int(10) unsigned NOT NULL,
   `found` tinyint(1) NOT NULL,
-  `asset_status` enum('Bueno','Regular','Malo','Chatarra') NOT NULL,
+  `asset_status` enum('Bueno','Regular','Malo','Chatarra','Para Reparación','Para Baja','Nuevo') NOT NULL,
   `office_id` int(10) unsigned DEFAULT NULL,
   `responsible_id` int(10) unsigned DEFAULT NULL,
   `observations` text DEFAULT NULL,
@@ -390,7 +206,7 @@ CREATE TABLE `inventory_verifications` (
   `campaign_id` int(11) NOT NULL,
   `asset_id` int(10) unsigned NOT NULL,
   `found` tinyint(1) NOT NULL DEFAULT 1,
-  `asset_status` enum('Bueno','Regular','Malo','Chatarra') NOT NULL DEFAULT 'Bueno',
+  `asset_status` enum('Bueno','Regular','Malo','Chatarra','Para Reparación','Para Baja','Nuevo') NOT NULL DEFAULT 'Bueno',
   `office_id` int(10) unsigned DEFAULT NULL,
   `responsible_id` int(10) unsigned DEFAULT NULL,
   `observations` text DEFAULT NULL,
@@ -601,44 +417,6 @@ CREATE TABLE `roles` (
   UNIQUE KEY `name` (`name`),
   KEY `idx_role_status` (`status`),
   KEY `idx_role_deleted` (`deleted_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `subgroups`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `subgroups` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `group_id` int(10) unsigned NOT NULL,
-  `code` varchar(50) NOT NULL,
-  `full_code` varchar(20) DEFAULT NULL,
-  `abc_inductor` varchar(50) DEFAULT NULL,
-  `description` varchar(150) NOT NULL,
-  `status` tinyint(1) DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_group_subgroup` (`group_id`,`code`),
-  KEY `idx_subgroup_status` (`status`),
-  KEY `idx_subgroup_deleted` (`deleted_at`),
-  CONSTRAINT `subgroups_ibfk_1` FOREIGN KEY (`group_id`) REFERENCES `groups` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `sunass_classes`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sunass_classes` (
-  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(50) NOT NULL,
-  `name` varchar(255) NOT NULL,
-  `is_in_use` tinyint(1) NOT NULL DEFAULT 0,
-  `status` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_sunass_class_code` (`code`),
-  KEY `idx_sunass_class_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `users`;

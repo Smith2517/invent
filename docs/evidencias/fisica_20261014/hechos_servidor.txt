@@ -1,0 +1,54 @@
+== SELECT DATABASE()
+db_patrimonio_mobile_test
+== mobile_sync_operations (sin hash de solicitud)
+id	op_uuid	op_type	user_id	device_id	custom_code	status	http_code	error_code	result	verification_id	received_at
+1	162b0b72-3ade-425d-b388-8f1ce80be935	VERIFY	98	1	060010051	SINCRONIZADA	200	NULL	ACCEPTED	1151	2026-10-14 14:55:45
+2	4fb5d4de-ea47-44f2-bf99-49a67f3b23a3	VERIFY	98	1	060070002	SINCRONIZADA	200	NULL	ACCEPTED	1152	2026-10-14 14:55:45
+3	f244acde-04fe-434f-9446-08f61b0fed74	VERIFY	98	1	060010069	SINCRONIZADA	200	NULL	ACCEPTED	1154	2026-10-14 15:01:45
+4	6cc3a456-5ec9-4604-a8be-25f1f394b76a	VERIFY	98	1	060070011	CONFLICTO	409	VERIFICATION_CHANGED	CONFLICT	NULL	2026-10-14 15:04:01
+5	de2c7b03-d845-4971-9a7e-218a34d49fe1	VERIFY	98	1	060070044	RECHAZADA	403	ASSET_OUT_OF_SCOPE	REJECTED	NULL	2026-10-14 15:05:13
+6	1f57fd37-00b6-478c-ae35-693933c28586	VERIFY	98	1	060010036	SINCRONIZADA	200	NULL	ACCEPTED	1156	2026-10-14 15:13:28
+7	9e61ae97-2704-438f-a052-1f5b89db6782	VERIFY	98	1	060010037	RECHAZADA	403	CAMPAIGN_NOT_ASSIGNED	REJECTED	NULL	2026-10-14 15:14:34
+== op_uuid duplicados
+0
+== inventory_verifications vigentes de los bienes probados
+id	custom_code	found	asset_status	verified_by	verified_at
+1152	060070002	0	Malo	movil_prueba	2026-10-14 14:55:45
+1153	060010051	1	Regular	admin	2026-10-14 14:59:06
+1155	060070011	1	Bueno	admin	2026-10-14 15:03:18
+1156	060010036	1	Malo	movil_prueba	2026-10-14 15:13:28
+== historial de verificaciones (anuladas)
+verification_id	custom_code	action
+1151	060010051	ANULADA
+1154	060010069	ANULADA
+== mobile_sync_photos
+id	photo_uuid	sync_operation_id	asset_photo_id	photo_path	received_at
+1	05a1d032-1ca2-4811-bc2a-e86aa4c1097c	3	117	/public/assets/uploads/asset_mobile_316_0d320805303a29ed.jpg	2026-10-14 15:01:45
+2	6efc2d6f-a9be-48fb-a353-d177a67eceb9	3	118	/public/assets/uploads/asset_mobile_316_98ff279e3fee067c.jpg	2026-10-14 15:01:45
+== asignaciones del usuario de prueba
+id	campaign_id	scope_type	status	revoke_reason
+1	1	LISTA	REVOCADA	Prueba fisica: retiro de un bien (contin£a en la asignaci¢n #3)
+2	689	LISTA	ACTIVA	NULL
+3	1	LISTA	REVOCADA	Prueba fisica: revocacion completa
+== tokens
+id	device_id	revocado
+1	1	1
+2	1	1
+3	2	1
+4	2	1
+5	1	0
+6	1	0
+== auditoria (acciones desde 14:45)
+action	n
+ASSIGNMENT_ASSIGN	2
+ASSIGNMENT_REVOKE	1
+ASSIGNMENT_WITHDRAW	1
+MOBILE_CAMPAIGN_DOWNLOAD	5
+MOBILE_EVIDENCE_PHOTO	2
+MOBILE_LOGIN	3
+MOBILE_LOGOUT	2
+MOBILE_SYNC_CONFLICT	1
+MOBILE_SYNC_REJECTED	2
+REVERT_VERIFY	2
+UPDATE	10
+VERIFY_ASSET	6

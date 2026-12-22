@@ -1,0 +1,121 @@
+{
+ "campaignId": 1,
+ "asignadosA": [
+  "060010036",
+  "050010257",
+  "050010291",
+  "050010292",
+  "060010051",
+  "060010069",
+  "060070002",
+  "060070011",
+  "060070044",
+  "060090186",
+  "080060112"
+ ],
+ "results": [
+  {
+   "area": "login",
+   "label": "Inicio de sesión real del administrador en http://localhost:8080/invent",
+   "ok": true,
+   "detail": "/invent/"
+  },
+  {
+   "area": "campana",
+   "label": "Lista de campañas sin aviso de migraciones faltantes",
+   "ok": true,
+   "detail": "http://localhost:8080/invent/inventario/campanas"
+  },
+  {
+   "area": "campana",
+   "label": "El administrador crea una campaña desde la interfaz",
+   "ok": false,
+   "detail": "Error Ya existe una campaña registrada para el año fiscal 2026. OK"
+  },
+  {
+   "area": "pantalla",
+   "label": "Menú «Asignar bienes» → /inventario/asignaciones con el formulario y SIN el aviso de tablas faltantes",
+   "ok": true,
+   "detail": "campaña 1: 2026 · Inventario Físico Anual 2026 — ABIERTA"
+  },
+  {
+   "area": "pantalla",
+   "label": "Responsables disponibles incluyen A y B de prueba",
+   "ok": true,
+   "detail": "Seleccione… | Administrador General (admin) | Ebner Medina (123456789) | Responsable A (PRUEBA local) (resp_a) | Responsable B (PRUEBA local) (resp_b)"
+  },
+  {
+   "area": "asignarA",
+   "label": "Selección INDIVIDUAL: búsqueda por código 060010036",
+   "ok": true,
+   "detail": "[{\"code\":\"060010036\",\"office\":\"Sucursal Rioja\",\"who\":\"Sin asignar\"}]"
+  },
+  {
+   "area": "asignarA",
+   "label": "Selección POR OFICINA: «Departamento de Cobranzas» → sus 10 bienes, «Seleccionar todo el resultado»",
+   "ok": true,
+   "detail": "Seleccionados: 11"
+  },
+  {
+   "area": "asignarA",
+   "label": "Lista previa: 11 bienes «Se asignará»",
+   "ok": true,
+   "detail": "Se asignará: 11Ya es suyo (sin cambios): 0De otro responsable: 0"
+  },
+  {
+   "area": "asignarA",
+   "label": "Confirmar → «Asignación guardada» con los 11 códigos",
+   "ok": true,
+   "detail": "Asignación guardada Responsable: Responsable A (PRUEBA local) (resp_a) Asignados: 11 050010257 050010291 050010292 060010036 060010051 060010069 060070002 060070011 060070044 060090186 080060112 Enten"
+  },
+  {
+   "area": "asignarB",
+   "label": "Un bien de A aparece con su responsable actual",
+   "ok": true,
+   "detail": "[{\"code\":\"060010051\",\"office\":\"Departamento de Cobranzas\",\"who\":\"Responsable A (PRUEBA local)\"}]"
+  },
+  {
+   "area": "asignarB",
+   "label": "B: los 6 de «Oficina de Contabilidad» + uno de A → «De otro responsable: 1» y no deja confirmar",
+   "ok": true,
+   "detail": "Se asignará: 6Ya es suyo (sin cambios): 0De otro responsable: 1"
+  },
+  {
+   "area": "asignarB",
+   "label": "Se asignan a B sólo sus 6 bienes; el de A figura como NO asignado",
+   "ok": true,
+   "detail": "Asignación guardada Responsable: Responsable B (PRUEBA local) (resp_b) Asignados: 6 050010271 060010053 060010087 060070003 060070047 080030060 No asignados (son de otro responsable): 1 060010051 Entendido"
+  },
+  {
+   "area": "consulta",
+   "label": "«Bienes del responsable» A: 11 bienes",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "area": "consulta",
+   "label": "«Bienes del responsable» B: 6 bienes",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "area": "js",
+   "label": "Sin errores JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "area": "http",
+   "label": "Sin respuestas HTTP ≥ 400",
+   "ok": false,
+   "detail": "[{\"status\":422,\"url\":\"/invent/api/inventario/campana/crear\"}]"
+  }
+ ],
+ "jsErrors": [],
+ "http": [
+  {
+   "status": 422,
+   "url": "/invent/api/inventario/campana/crear"
+  }
+ ]
+}

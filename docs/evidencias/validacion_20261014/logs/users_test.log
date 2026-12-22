@@ -1,0 +1,24 @@
+OK     admin no puede cambiar su propio rol → 403 — status 403
+OK     admin no puede desactivarse a sí mismo → 403 — status 403
+OK     admin sí puede editar sus otros datos (mismo rol y estado) — status 200
+OK     estado fuera de {0,1,2} → 422 — status 422
+OK     rol inexistente → 422 (sin error SQL) — status 422
+OK     crear usuario — status 200
+OK     el nombre se guarda tal cual (sin entidades HTML)
+OK     la contraseña se guarda con hash de la clave real
+OK     editar usuario y cambiar contraseña
+OK     desactivar usuario
+OK     la bitácora de alta y edición NO contiene el hash — 0 registros con hash
+OK     bloqueo manual: status 2 con blocked_until NULL
+OK     bloqueado manualmente NO entra con la clave correcta
+OK     …y el intento NO lo desbloquea (antes strtotime(NULL) lo desbloqueaba)
+OK     bloqueado manualmente: su sesión abierta se cierra
+OK     reactivar: status 1, intentos en 0, sin blocked_until
+OK     reactivado: vuelve a entrar
+OK     bloqueo automático por intentos: la sesión abierta sigue
+OK     bloqueo automático vigente: no entra
+OK     bloqueo automático vencido: entra y se desbloquea
+OK     usuarios 1 y 2 restaurados
+OK     usuarios de prueba eliminados
+
+Todas las pruebas de usuarios OK

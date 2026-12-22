@@ -1,0 +1,40 @@
+OK     HTTP GET /login → 301 a https:// (FORCE_HTTPS=1) — 301 https://127.0.0.1:8095/login
+OK     HTTP POST a la API móvil → 403, la petición no se procesa — Este sitio sólo acepta conexiones seguras (HTTPS). 403
+OK     HTTPS GET / → 302 a /login (aplicación en la raíz, sin /invent) — 302 https://127.0.0.1:8443/login
+OK     HTTPS GET /login → 200
+OK     Cookie de sesión con Secure, HttpOnly y SameSite=Lax — Set-Cookie: PHPSESSID=…; path=/; secure; HttpOnly; SameSite=Lax
+OK     Strict-Transport-Security sólo por HTTPS (HSTS_MAX_AGE=300)
+OK     Cabecera X-Frame-Options: SAMEORIGIN
+OK     Cabecera X-Content-Type-Options: nosniff
+OK     Cabecera Referrer-Policy: strict-origin-when-cross-origin
+OK     Cabecera Content-Security-Policy: frame-ancestors
+OK     Cabecera Permissions-Policy
+OK     Sin X-Powered-By
+       Cabecera Server (la fija el servidor web, no PHP): Server: Apache/2.4.58 (Win64) OpenSSL/3.1.3 PHP/8.2.12
+OK     Recursos con la ruta base correcta (/assets/css/style.css, sin /invent ni /public)
+OK     CSS servido
+OK     Login del administrador por HTTPS → 302 al panel — 302 https://127.0.0.1:8443/
+OK     El identificador de sesión cambia al autenticarse
+OK     POST sin token CSRF → rechazado — HTTP 403
+OK     «Asignar bienes» sin campañas: invita a crearlas (sin aviso de migraciones faltantes)
+OK     El administrador crea una campaña (copia de prueba) — {"success":true,"message":"Campaña de inventario 'Campaña PRUEBA paquete' aperturada correctamente.","data":{"campaign
+OK     Con la campaña, el formulario de asignación aparece (responsable, oficinas, revisar)
+OK     Búsqueda de bienes por oficina en la campaña creada (oficina 39 → 10 bienes) — campaña 2
+OK     HTTPS: login {} → 422 DEVICE_UUID_INVALID (esquema listo, llega a la validación) — {"success":false,"error_code":"DEVICE_UUID_INVALID","message":"Identificador de dispositivo no válido."} 422
+OK     La cabecera Authorization llega a PHP a través del .htaccess (/api/mobile/me → 200) — HTTP 200
+OK     Sin cabeceras CORS (ningún Access-Control-Allow-Origin)
+OK     QR original por su ruta guardada (/public/assets/uploads/qrs/qr_11_1790869455.png)
+OK     QR por /assets/uploads/qrs/
+OK     Un .php en uploads NO se ejecuta (403) — 403
+OK     Bloqueado: /.env — HTTP 403
+OK     Bloqueado: /.htaccess — HTTP 403
+OK     Bloqueado: /assets/uploads/.htaccess — HTTP 403
+OK     Bloqueado: /index.php.bak — HTTP 403
+OK     Bloqueado: /x.sql — HTTP 403
+OK     Bloqueado: /assets/ — HTTP 404
+OK     Fuera del alcance web: /app/Config/Config.php (sin contenido del archivo)
+OK     Fuera del alcance web: /.env.ejemplo (sin contenido del archivo)
+OK     Fuera del alcance web: /storage/logs/php-errores.log (sin contenido del archivo)
+OK     Fuera del alcance web: /../.env (sin contenido del archivo)
+
+Paquete verificado en Apache local de prueba

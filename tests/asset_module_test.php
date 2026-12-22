@@ -52,7 +52,8 @@ file_put_contents("{$fx}/falsa.jpg", "<?php echo 'x'; ?>");
 file_put_contents("{$fx}/grande.jpg", str_repeat("\xFF", 5 * 1024 * 1024 + 10));
 $files = fn(array $spec) => ['SMOKE_FILES' => json_encode($spec)];
 
-$uploads = "{$root}/public/assets/uploads";
+require_once __DIR__ . '/bootstrap_uploads.php';
+$uploads = test_uploads_dir();   // donde la app escribe durante las pruebas
 $listUploads = fn() => array_merge(glob("{$uploads}/*.*") ?: [], glob("{$uploads}/qrs/*.*") ?: []);
 $uploadsBefore = $listUploads();
 
@@ -60,13 +61,12 @@ $ref = $row(10);
 $maxMov = (int)$one('SELECT COALESCE(MAX(id), 0) FROM movements');
 $maxAudit = (int)$one('SELECT COALESCE(MAX(id), 0) FROM audit_logs');
 $tag = 'ZZF3' . strtoupper(bin2hex(random_bytes(2)));
-$cc = $one("SELECT code FROM cost_centers WHERE deleted_at IS NULL AND status = 1 ORDER BY id LIMIT 1");
-$acct = $one("SELECT code FROM accounting_accounts WHERE deleted_at IS NULL AND status = 1 ORDER BY id LIMIT 1");
-$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $tag, 'subgroup_id' => $ref['subgroup_id'], 'type' => str_repeat('DENOMINACION LARGA ', 13) . 'FIN',
+$base = ['category_id' => (int)$pdo->query("SELECT id FROM asset_categories WHERE code = 'OTR'")->fetchColumn(), 'custom_code' => $tag, 'type' => str_repeat('DENOMINACION LARGA ', 13) . 'FIN',
          'entry_date' => '2026-10-01', 'responsible_id' => $ref['responsible_id'], 'office_id' => $ref['office_id'],
-         'location_id' => $ref['location_id'], 'funding_source_id' => $ref['funding_source_id'], 'asset_status' => 'Bueno'];
+         'location_id' => $ref['location_id'], 'asset_status' => 'Bueno'];
+// Fase 14: los campos administrativos de AVALON ya no existen en assets; si se envían, se ignoran
 $full = $base + ['brand' => '=HYPERLINK("http://x")', 'model' => 'M1', 'historical_cost' => '1500.50', 'net_value' => '-10.25',
-                 'useful_life' => '10', 'cost_center_code' => $cc, 'asset_account' => $acct, 'is_insured' => '1',
+                 'useful_life' => '10', 'cost_center_code' => 'X', 'asset_account' => 'X', 'is_insured' => '1', 'subgroup_id' => '1', 'funding_source_id' => '1',
                  'characteristics' => str_repeat('Característica extensa del bien. ', 40), 'observations' => str_repeat('Observación larga. ', 60),
                  'discharge_observations' => str_repeat('Detalle de baja. ', 30)];
 // PDF, CSV y etiqueta no fijan el código HTTP: en CLI http_response_code() da false (= 200 por defecto bajo Apache)
@@ -105,8 +105,8 @@ try {
     check('ALTA válida con foto WebP y foto adicional → registrada', ($j['success'] ?? null) === true && $id > 0, "status {$st} " . ($j['message'] ?? ''));
     check('ALTA: foto principal re-codificada (.webp) y presente en disco', $a && str_ends_with((string)$a['main_photo'], '.webp') && is_file($uploads . '/' . basename($a['main_photo'])));
     check('ALTA: foto adicional registrada', $id && (int)$one('SELECT COUNT(*) FROM asset_photos WHERE asset_id = :a', ['a' => $id]) === 1);
-    check('Fase 8 · ALTA: los datos administrativos enviados se ignoran (sin importes, cuentas ni centro de costo)', $a && (float)$a['historical_cost'] === 0.0 && (float)$a['net_value'] === 0.0
-        && $a['cost_center_code'] === null && $a['asset_account'] === null && (int)$a['is_insured'] === 0 && $a['subgroup_id'] === null && $a['funding_source_id'] === null);
+    check('Fase 14 · ALTA: los datos administrativos enviados se ignoran (assets ya no tiene esas columnas)', $a
+        && array_intersect(array_keys($a), ['historical_cost', 'net_value', 'cost_center_code', 'asset_account', 'is_insured', 'subgroup_id', 'funding_source_id']) === []);
     check('Fase 8 · ALTA: marca guardada tal cual, estado ACTIVO, categoría asignada', $a && $a['brand'] === '=HYPERLINK("http://x")' && $a['operational_status'] === 'ACTIVO' && (int)$a['category_id'] === (int)$base['category_id']);
     check('ALTA: registrador = usuario de la sesión; status = 1', $a && (int)$a['created_by'] === 1 && (int)$a['status'] === 1);
     check('ALTA: movimiento de Alta', $id && (int)$one("SELECT COUNT(*) FROM movements WHERE asset_id = :a AND movement_type = 'Alta' AND created_by = 1", ['a' => $id]) === 1);
@@ -133,19 +133,17 @@ try {
     check('EDICIÓN válida que no envía los demás campos → sólo cambia lo enviado', ($j['success'] ?? null) === true && $diff === ['model'], 'cambiaron: ' . implode(',', $diff));
     check('EDICIÓN: no modifica otro bien (bien 10 intacto)', $row(10) == $ref10Before);
 
-    // Fase 8: datos administrativos existentes (p.ej. importados de AVALON) se conservan al editar en INVENT
-    $pdo->exec("UPDATE assets SET historical_cost = 1500.50, net_value = -10.25, is_insured = 1 WHERE id = {$id}");
+    // Fase 14: un campo administrativo enviado (ya inexistente en assets) se ignora sin error
     [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['brand' => '', 'is_insured' => '0', 'historical_cost' => '1']));
     $after = $row($id);
-    check('EDICIÓN: campo operativo enviado vacío → NULL', ($j['success'] ?? null) === true && $after['brand'] === null);
-    check('Fase 8 · EDICIÓN: los datos administrativos existentes se conservan (importes, casillas)', $after['historical_cost'] === '1500.50' && $after['net_value'] === '-10.25' && (int)$after['is_insured'] === 1);
+    check('EDICIÓN: campo operativo enviado vacío → NULL (los campos administrativos enviados se ignoran)', ($j['success'] ?? null) === true && $after['brand'] === null);
 
-    // Datos históricos de la Fase 2 (fecha 0000-00-00, clase SUNASS "0") no bloquean ni se alteran al editar
-    $pdo->exec("UPDATE assets SET discharge_date = '0000-00-00', sunass_class = '0' WHERE id = {$id}");
-    [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['discharge_date' => '', 'sunass_class' => '0', 'model' => 'M3']));
+    // Datos históricos de la Fase 2 (fecha 0000-00-00) no bloquean ni se alteran al editar
+    $pdo->exec("UPDATE assets SET discharge_date = '0000-00-00' WHERE id = {$id}");
+    [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", array_merge($base, ['discharge_date' => '', 'model' => 'M3']));
     $after = $row($id);
-    check('EDICIÓN de bien con fecha 0000-00-00 y clase SUNASS "0" heredadas → se acepta', ($j['success'] ?? null) === true, "status {$st} " . ($j['message'] ?? ''));
-    check('EDICIÓN: la fecha 0000-00-00 y la clase "0" se conservan (sin corrección automática)', $after['discharge_date'] === '0000-00-00' && $after['sunass_class'] === '0' && $after['model'] === 'M3');
+    check('EDICIÓN de bien con fecha 0000-00-00 heredada → se acepta', ($j['success'] ?? null) === true, "status {$st} " . ($j['message'] ?? ''));
+    check('EDICIÓN: la fecha 0000-00-00 se conserva (sin corrección automática)', $after['discharge_date'] === '0000-00-00' && $after['model'] === 'M3');
 
     $oldPhoto = $after['main_photo'];
     [$st, $j] = req('POST', "/api/bienes/actualizar/{$id}", $base, '1', $files(['main_photo' => ['path' => "{$fx}/ok.png", 'name' => 'nueva.png']]));
@@ -231,30 +229,58 @@ try {
         array_map(fn($d) => \App\Services\AssetPdfService::fmtDate($d), array_keys($fd)) === array_values($fd));
 
     $pdo->prepare('UPDATE assets SET brand = :b WHERE id = :id')->execute(['b' => '=HYPERLINK("http://x")', 'id' => $id]);
-    // ── CSV ──────────────────────────────────────────────────────────────────────────────────────
-    [$st, , $raw] = req('GET', '/bienes/exportar');
-    check('CSV: UTF-8 con BOM', $okStatus($st) && strncmp($raw, "\xEF\xBB\xBF", 3) === 0, "status {$st}");
-    $fh = fopen('php://memory', 'w+');
-    fwrite($fh, substr($raw, 3));
-    rewind($fh);
-    $head = fgetcsv($fh, 0, ';');
-    $rows = [];
-    while (($r = fgetcsv($fh, 0, ';')) !== false) {
-        $rows[] = $r;
-    }
-    fclose($fh);
-    check('Fase 8 · CSV: 22 columnas operativas, sin datos administrativos', $head === \App\Services\CsvExport::ASSET_HEADER && count($head) === 22
+    // ── EXCEL (2026-11-11: antes CSV) ───────────────────────────────────────────────────────────
+    // Lee la hoja 1 del .xlsx: [encabezado, filas] como textos; las fechas (estilos 6/10) se devuelven d/m/Y
+    $xlsx = function (string $raw): array {
+        $tmp = tempnam(sys_get_temp_dir(), 'am');
+        file_put_contents($tmp, $raw);
+        $z = new ZipArchive();
+        $xml = $z->open($tmp) === true ? (string)$z->getFromName('xl/worksheets/sheet1.xml') : '';
+        $z->open($tmp) === true && $z->close();
+        @unlink($tmp);
+        $sx = @simplexml_load_string($xml);
+        $out = [];
+        $head = null;
+        foreach ($sx ? $sx->sheetData->row : [] as $row) {
+            $vals = [];
+            foreach ($row->c as $c) {
+                $ref = (string)$c['r'];
+                $col = 0;
+                foreach (str_split(preg_replace('/\d/', '', $ref)) as $ch) { $col = $col * 26 + ord($ch) - 64; }
+                $v = isset($c->is) ? (string)$c->is->t : (string)$c->v;
+                if (in_array((string)$c['s'], ['6', '10'], true) && $v !== '') {
+                    $v = gmdate('d/m/Y', (int)round(((float)$v - 25569) * 86400));
+                }
+                $vals[$col - 1] = $v;
+            }
+            if ($head === null) {
+                if (($vals[0] ?? '') === 'Código Patrimonial') { $head = array_values($vals); }
+                continue;
+            }
+            if (str_starts_with($vals[0] ?? '', 'Total de registros')) { break; }
+            $out[] = array_replace(array_fill(0, count($head), ''), $vals);
+        }
+        return [$head ?? [], $out];
+    };
+    [$st, , $raw, $meta] = req('GET', '/bienes/exportar');
+    check('Excel: .xlsx (ZIP) en lugar de CSV', $okStatus($st) && strncmp($raw, 'PK', 2) === 0, "status {$st}");
+    [$head, $rows] = $xlsx($raw);
+    // 2026-12-02: si hay campaña de inventario se agregan 2 columnas (resultado y observación de inventario)
+    $invYear = $one("SELECT `year` FROM inventory_campaigns ORDER BY (`status` = 'OPEN') DESC, `year` DESC, id DESC LIMIT 1");
+    $expHead = $invYear ? array_merge(\App\Services\CsvExport::ASSET_HEADER, ["Inventario {$invYear}", 'Observación de inventario']) : \App\Services\CsvExport::ASSET_HEADER;
+    $nCols = count($expHead);
+    check("Fase 8 · Excel: 22 columnas operativas (+2 de inventario), sin datos administrativos", $head === $expHead && count(\App\Services\CsvExport::ASSET_HEADER) === 22
         && !array_intersect($head, ['Costo Histórico', 'Valor Neto', 'Grupo', 'Subgrupo', 'Cuenta Activo', 'Clase SUNASS', 'Fuente de Financiamiento']), count($head) . ' columnas');
-    check('Fase 8 · CSV: una fila por bien del padrón operativo (activos y archivados), todas con 22 columnas', count($rows) === (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO')")
-        && count(array_filter($rows, fn($r) => count($r) !== 22)) === 0, count($rows) . ' filas');
+    check("Fase 8 · Excel: una fila por bien del padrón operativo (activos y archivados), todas con {$nCols} columnas", count($rows) === (int)$one("SELECT COUNT(*) FROM assets WHERE operational_status IN ('ACTIVO', 'ARCHIVADO')")
+        && count(array_filter($rows, fn($r) => count($r) !== $nCols)) === 0, count($rows) . ' filas');
     $mine = array_values(array_filter($rows, fn($r) => $r[0] === $tag))[0] ?? [];
     $col = array_flip($head);
-    check('CSV: fórmula neutralizada en la marca (apóstrofo inicial)', $mine && $mine[$col['Marca']] === "'=HYPERLINK(\"http://x\")", $mine[$col['Marca']] ?? '');
-    check('Fase 8 · CSV: código como texto, estado operativo, categoría y QR', $mine && $mine[$col['Estado Operativo']] === 'ACTIVO' && $mine[$col['Categoría']] === 'OTROS' && $mine[$col['QR']] === 'Sí');
-    check('CSV: fecha d/m/Y; sin fechas -0001', $mine && $mine[$col['Fecha de Ingreso']] === '01/10/2026' && $mine[$col['Fecha de Baja']] === '' && strpos($raw, '-0001') === false);
-    check('CSV: relaciones como texto (responsable, código del responsable, oficina, ubicación)', $mine && $mine[$col['Responsable']] !== '' && $mine[$col['Código del Responsable']] !== '' && $mine[$col['Oficina']] !== '' && $mine[$col['Ubicación']] !== '');
+    check('Excel: una «fórmula» en la marca es TEXTO literal (nunca se ejecuta)', $mine && $mine[$col['Marca']] === '=HYPERLINK("http://x")' && strpos($raw, '<f>') === false, $mine[$col['Marca']] ?? '');
+    check('Fase 8 · Excel: código como texto, estado operativo, categoría y QR', $mine && $mine[$col['Estado Operativo']] === 'ACTIVO' && $mine[$col['Categoría']] === 'OTROS' && $mine[$col['QR']] === 'Sí');
+    check('Excel: fecha de ingreso como fecha (01/10/2026); sin fechas -0001', $mine && $mine[$col['Fecha de Ingreso']] === '01/10/2026' && $mine[$col['Fecha de Baja']] === '' && strpos($raw, '-0001') === false);
+    check('Excel: relaciones como texto (responsable, código del responsable, oficina, ubicación)', $mine && $mine[$col['Responsable']] !== '' && $mine[$col['Código del Responsable']] !== '' && $mine[$col['Oficina']] !== '' && $mine[$col['Ubicación']] !== '');
     [$st, , $rawAll] = req('GET', '/bienes/exportar?operational_status=TODOS');
-    check('Fase 8 · CSV con TODOS incluye los dados de baja', substr_count($rawAll, "\n") - 1 === (int)$one('SELECT COUNT(*) FROM assets'));
+    check('Fase 8 · Excel con TODOS incluye los dados de baja', count($xlsx($rawAll)[1]) === (int)$one('SELECT COUNT(*) FROM assets'));
 
     // ── BAJA ─────────────────────────────────────────────────────────────────────────────────────
     $bajaIn = ['discharge_date' => $one('SELECT CURDATE()'), 'discharge_reason' => 'OB', 'discharge_document' => 'INF-F3', 'discharge_observations' => 'Prueba'];

@@ -1,0 +1,2 @@
+HTTP 200 (extracto sin datos personales) {"id":298,"custom_code":"060010051","asset_status":"Malo"}
+verificación vigente según la web: {"verified_by":98,"verified_at":"2026-10-14 14:55:45","verified_by_name":"Inventariadora de PRUEBA (dispositivo)"}

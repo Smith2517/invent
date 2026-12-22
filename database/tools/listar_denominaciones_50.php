@@ -10,7 +10,7 @@
  *   php database/tools/listar_denominaciones_50.php --db=db_patrimonio_test
  *   php database/tools/listar_denominaciones_50.php > denominaciones_50.csv
  *
- * Salida (UTF-8 con BOM, separador ';' para Excel): id;codigo_patrimonial;codigo_anterior;estado_registro;longitud;denominacion
+ * Salida (UTF-8 con BOM, separador ';' para Excel): id;codigo_patrimonial;estado_registro;longitud;denominacion
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -42,7 +42,7 @@ $pdo->exec('SET SESSION TRANSACTION READ ONLY');
 $pdo->beginTransaction();
 
 $stmt = $pdo->query("
-    SELECT id, custom_code, previous_code,
+    SELECT id, custom_code,
            IF(deleted_at IS NULL, 'activo', 'dado de baja') AS estado_registro,
            CHAR_LENGTH(type) AS longitud, type
     FROM assets
@@ -52,7 +52,7 @@ $stmt = $pdo->query("
 
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, ['id', 'codigo_patrimonial', 'codigo_anterior', 'estado_registro', 'longitud', 'denominacion'], ';');
+fputcsv($out, ['id', 'codigo_patrimonial', 'estado_registro', 'longitud', 'denominacion'], ';');   // Fase 14: sin codigo_anterior (columna eliminada)
 $n = 0;
 foreach ($stmt as $row) {
     fputcsv($out, array_values($row), ';');

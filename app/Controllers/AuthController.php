@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Session;
 use App\Models\User;
+use App\Services\CredentialVerifier;
 
 class AuthController extends Controller
 {
@@ -53,66 +54,11 @@ class AuthController extends Controller
             return;
         }
 
-        $user = $this->userModel->findByUsername($username);
-        // §2.6 (transición): usuarios creados cuando la entrada se guardaba escapada (p.ej. "a&b" → "a&amp;b")
-        // RETIRAR EN 2C (con la compatibilidad de contraseña de más abajo) una vez desplegado 2B y aplicada
-        // decode_entidades.php: a partir de ahí ningún usuario queda guardado escapado.
-        $legacyUsername = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
-        if (!$user && $legacyUsername !== $username) {
-            $user = $this->userModel->findByUsername($legacyUsername);
-        }
+        // INVENT Mobile (Fase 2): la verificación (usuario inexistente, desactivado o bloqueado, contraseña, intentos,
+        // compatibilidad §2.6) se movió SIN CAMBIOS a CredentialVerifier, que comparte con la API móvil.
+        [$result, $user] = (new CredentialVerifier($this->userModel))->verify($username, $password);
 
-        if (!$user) {
-            Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
-            $this->response->redirect('/login');
-            return;
-        }
-
-        // Cuenta desactivada (status = 0): rechazar antes de verificar la contraseña,
-        // con el mismo mensaje genérico que credenciales incorrectas
-        if ((int)$user['status'] === 0) {
-            Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
-            $this->response->redirect('/login');
-            return;
-        }
-
-        // Validar si la cuenta está bloqueada temporalmente (status = 2)
-        if ($user['status'] == 2) {
-            // Bloqueo manual de un administrador (blocked_until NULL): indefinido, no se levanta solo.
-            // Antes strtotime(NULL) se tomaba como "vencido" y el usuario quedaba desbloqueado al intentar entrar.
-            if (empty($user['blocked_until'])) {
-                Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
-                $this->response->redirect('/login');
-                return;
-            }
-            $currentTime = time();
-            $blockedUntil = strtotime($user['blocked_until']);
-
-            if ($blockedUntil > $currentTime) {
-                Session::setFlash('error', self::GENERIC_LOGIN_ERROR);   // §2.7: sin revelar que la cuenta existe y está bloqueada
-                $this->response->redirect('/login');
-                return;
-            } else {
-                // El tiempo de bloqueo ya expiró, desbloquear
-                $this->userModel->resetAttempts($user['id']);
-                $user['status'] = 1;
-            }
-        }
-
-        // Verificar la contraseña
-        // §2.6 (transición, RETIRAR EN 2C): hasta ahora la contraseña se escapaba antes de calcular el hash. Si coincide la
-        // forma escapada, se acepta y se vuelve a calcular el hash con la contraseña real (migración silenciosa).
-        $passwordOk = password_verify($password, $user['password']);
-        $legacyPassword = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
-        if (!$passwordOk && $legacyPassword !== $password && password_verify($legacyPassword, $user['password'])) {
-            $passwordOk = true;
-            $this->userModel->update($user['id'], ['password' => password_hash($password, PASSWORD_BCRYPT)]);
-        }
-
-        if ($passwordOk) {
-            // Reiniciar intentos fallidos tras inicio exitoso
-            $this->userModel->resetAttempts($user['id']);
-            
+        if ($result === CredentialVerifier::OK) {
             // Obtener los permisos asociados al rol
             $permissions = $this->userModel->getPermissions($user['role_id']);
 
@@ -137,9 +83,8 @@ class AuthController extends Controller
 
             $this->response->redirect('/');
         } else {
-            // Incrementar los intentos fallidos
-            $this->userModel->incrementAttempts($user['id'], $user['login_attempts']);
-            // §2.7: el mismo mensaje que para un usuario inexistente (sin "le quedan N intentos")
+            // §2.7: el mismo mensaje para usuario inexistente, desactivado, bloqueado o clave errónea (sin "le quedan N
+            // intentos"); los intentos fallidos los cuenta CredentialVerifier
             Session::setFlash('error', self::GENERIC_LOGIN_ERROR);
             $this->response->redirect('/login');
         }

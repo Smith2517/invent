@@ -1,0 +1,38 @@
+Prueba de humo — 2026-10-14 19:21:15 — BD: db_patrimonio_test
+
+OK     Dashboard                            GET   /                                               
+OK     Bienes (listado)                     GET   /bienes                                         
+OK     Toma de inventario                   GET   /inventario                                     
+OK     Reportes                             GET   /reports                                        
+OK     Responsables                         GET   /responsibles                                   
+OK     Oficinas                             GET   /offices                                        
+OK     Locales                              GET   /locations                                      
+OK     Categorías de bienes                GET   /asset-categories                               
+OK     Causales de baja                     GET   /discharge-reasons                              
+OK     Roles                                GET   /roles                                          
+OK     Usuarios                             GET   /users                                          
+OK     Etiqueta térmica                    GET   /bienes/etiqueta/10                             
+OK     Ficha PDF                            GET   /bienes/ficha/10                                
+OK     Exportar CSV                         GET   /bienes/exportar                                 [§1.1]
+OK     API detalle bien                     GET   /api/bienes/detalle/10                          
+OK     API datatable bienes                 POST  /api/bienes/datatable                           
+OK     API buscar por código               GET   /api/bienes/buscar-por-codigo?code=010010012    
+OK     API lookup responsables              GET   /api/responsibles/lookup?term=a                 
+OK     API lookup causales                  GET   /api/discharge-reasons/lookup?term=a            
+OK     API detalle rol                      GET   /api/roles/detalle/1                            
+OK     API detalle usuario                  GET   /api/users/detalle/1                            
+OK     API inventario: escanear             GET   /api/inventario/buscar-bien?query=010010012     
+OK     API inventario: catálogo            GET   /api/inventario/buscar-catalogo?query=silla     
+OK     API inventario: datatable            POST  /api/inventario/datatable                       
+OK     API reportes sin filtro              POST  /api/reports/buscar                             
+OK     API reportes con texto               POST  /api/reports/buscar                              [§1.3]
+OK     Crear campaña 2099                  POST  /api/inventario/campana/crear                    [§1.2] — Campaña de inventario 'SMOKE TEST' aperturada correctamente.
+OK     Verificar con estado inválido       POST  /api/inventario/verificar                        [§1.7] — Estado de conservación no válido.
+OK     Alta con código dado de baja        POST  /api/bienes/guardar                              [§1.8] — El código patrimonial ingresado pertenece a un bien dado de baja; no puede reuti
+OK     Alta con código activo              POST  /api/bienes/guardar                              [§1.8] — El código patrimonial ingresado ya está registrado.
+OK     Sin sesión → redirige             GET   /bienes                                         
+OK     Inventariador: Oficinas sin CATALOG_VIEW → redirige GET   /offices                                         [§2.2]
+OK     Inventariador: búsqueda de responsables (ASSET_VIEW) GET   /api/responsibles/lookup?q=a                     [§2.2]
+OK     Inventariador: guardar oficina → rechazo POST  /api/offices/guardar                             [§2.2] — No cuenta con autorización para realizar esta operación (Permiso requerido: CATA
+
+Total: 34  OK: 34  FALLA: 0

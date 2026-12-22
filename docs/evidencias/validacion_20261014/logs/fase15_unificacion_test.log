@@ -1,0 +1,25 @@
+OK     1 · Registro/edición e inventario presentan las mismas cinco opciones — [["Bueno","BUEN ESTADO"],["Para Reparación","PARA REPARACION"],["Malo","MAL ESTADO"],["Para Baja","PARA BAJA"],["Regular","REGULAR"]]
+OK     2 · Orden y textos exactos: BUEN ESTADO, PARA REPARACION, MAL ESTADO, PARA BAJA, REGULAR (valores guardados de siempre)
+OK     3 · Sin NUEVO, BUENO, MALO ni otras opciones; sin paréntesis
+OK     Registro y edición usan el mismo selector (un solo formulario) y la edición no agrega aclaraciones al valor actual
+OK     4 · Todo valor guardado hoy en los bienes tiene su opción en el selector (la edición lo carga seleccionado) — guardados: Bueno, Malo, Regular
+OK     4 · Un valor histórico fuera de las cinco (Nuevo, Chatarra) se muestra con su texto y se conserva
+OK     5 · Registro con «BUEN ESTADO» → se guarda «Bueno» — status 200
+OK     5 · Registro con «PARA REPARACION» → se guarda «Para Reparación» — status 200
+OK     5 · Registro con «MAL ESTADO» → se guarda «Malo» — status 200
+OK     5 · Registro con «PARA BAJA» → se guarda «Para Baja» — status 200
+OK     5 · Registro con «REGULAR» → se guarda «Regular» — status 200
+OK     5 · Edición a «Para Reparación» → guardado con su valor interno — status 200
+OK     5 · Edición a «Malo» → guardado con su valor interno — status 200
+OK     5 · Edición a «Regular» → guardado con su valor interno — status 200
+OK     5 · Edición a «Bueno» → guardado con su valor interno — status 200
+OK     3 · El servidor rechaza NUEVO como estado nuevo (422) — status 422
+OK     PARA BAJA en el registro sigue exigiendo motivo (422 sin motivo) — status 422
+OK     6 · Inventario: PARA BAJA sin motivo → 422 — status 422
+OK     6 · Inventario: PARA BAJA con motivo → guardado en condition_reason_id; sigue ACTIVO; archive_reason_id intacto — status 200
+OK     6 · El selector «Motivo de baja» del inventario sigue presente, oculto y deshabilitado hasta elegir PARA BAJA
+OK     8 · Dashboard: cuenta cada estado guardado igual que la base — {"Nuevo":0,"Bueno":545,"Regular":98,"Malo":72,"Chatarra":0,"Para Reparación":1,"Para Baja":2}
+OK     8 · Reporte de bienes: el filtro por cada estado devuelve lo mismo que la base
+OK     7 · final: los bienes existentes quedan idénticos; sin bienes, movimientos, auditoría ni campaña de prueba
+
+Todas las pruebas de la unificación de estados OK

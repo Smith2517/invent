@@ -11,6 +11,9 @@ abstract class Model
     protected bool $useSoftDelete = true;
     /** §2.5 · Columnas que nunca se copian a audit_logs (p.ej. hashes de contraseña) */
     protected array $hiddenInLog = [];
+
+    /** Usuario al que se atribuye la bitácora cuando no hay sesión web (API móvil). Null = el de la sesión. */
+    public static ?int $actingUserId = null;
     protected PDO $db;
 
     public function __construct()
@@ -177,7 +180,9 @@ abstract class Model
             return;
         }
 
-        $userId = Session::get('user_id');
+        // INVENT Mobile Fase 3: la API móvil no usa sesión web; fija el usuario autenticado por token en $actingUserId.
+        // En la web queda en null y se usa la sesión, como siempre.
+        $userId = self::$actingUserId ?? Session::get('user_id');
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
         $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
         

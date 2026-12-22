@@ -1,0 +1,65 @@
+OK     1/9 · Sin filtros: bienes registrados = todos los registros (activos + archivados + dados de baja) — status 200
+OK     Fase 8 · 10 · Activos / archivados = estado operativo (SQL)
+OK     Fase 8 · 11 · Dados de baja = estado DADO_DE_BAJA (no por condición; incluye las bajas históricas con deleted_at)
+OK     Fase 8 · 12 · Con / sin fotografía y con / sin QR del padrón operativo = SQL
+OK     Fase 8 · 13 · Sin valores contables (costo, depreciación, valor neto)
+OK     Porcentajes de activos/archivados/bajas sin NaN ni > 100
+OK     14 · Condición: las 7 condiciones (Fase 9: + Para Reparación y Para Baja; Fase 15: + Nuevo) y la suma = padrón operativo (tarjeta = gráfico)
+OK     15 · Oficina: top 10 + "Otros" suma exactamente el padrón operativo
+OK     16 · Ubicación: top 10 + "Otros" suma exactamente el padrón operativo
+OK     17 · Categoría: top 10 + "Otros" suma exactamente el padrón operativo
+OK     18 · Responsable: top 10 + "Otros" suma exactamente el padrón operativo
+OK     Fase 8 · Distribución por estado operativo suma todos los registrados
+OK     Fase 8 · Sin distribuciones por grupo ni subgrupo
+OK     Fase 8 · Categoría: los bienes heredados figuran como SIN CATEGORÍA
+OK     15 · Oficina: la mayor coincide con SQL
+OK     33 · Rendimiento: el bloque del padrón responde en menos de 3 s — 0.1 s
+OK     25 · Sin NaN / Infinity en el padrón
+OK     32 · Mismo filtro → mismas cifras en Dashboard y Reportes (padrón operativo, foto, QR)
+OK     31 · Con filtro: condición y distribuciones suman el padrón operativo del filtro
+OK     2 · Año de ingreso 2006: sólo bienes ingresados ese año
+OK     8 · [bug anterior reproducido] la consulta vieja junta octubre 2025 + octubre 2026 en una sola barra
+OK     8 · Ingresos 2026: 12 meses, cada uno = SQL de 2026 únicamente — status 200
+OK     8 · Octubre 2026 no incluye el bien de octubre 2025 (y viceversa)
+OK     Ingresos por mes respetan la oficina del padrón
+OK     3/20 · Campaña X (2094): verificados 3, encontrados 2, no encontrados 1, pendientes = padrón − 3 — status 200
+OK     7 · Campaña Y (2095) no se contamina con X: verificados 1, encontrados 1, no encontrados 0
+OK     21 · Avance = verificados ÷ padrón de la campaña × 100 (X y Y por separado)
+OK     20 · Condición constatada por campaña (X: Bueno 1, Malo 1; Y: Regular 1)
+OK     Anulaciones de la campaña X (historial) y ninguna en Y; no cuentan como verificadas
+OK     5/7 · Campaña 2026 sin contaminación de X ni Y
+OK     4 · Cambio de campaña: cada endpoint devuelve SU campaña
+OK     Cambiar de campaña no altera el padrón actual (universos separados)
+OK     22 · Campaña sin verificaciones: verificados 0, avance 0 %, sin NaN
+OK     23 · Campaña cerrada: estado CLOSED, fecha y usuario de cierre
+OK     25 · Campaña sin padrón (cerrada antes de existir los bienes): has_padron=false y avance 0, sin división por cero
+OK     19 · Movimientos del período = SQL; por tipo con los 8 tipos existentes (Fase 8: + Archivamiento y Reactivacion); por origen suma el total — status 200
+OK     19 · Movimientos de inventario identificados por su origen
+OK     Movimientos: período por defecto = 1 de enero del año en curso → hoy
+OK     24 · Cero resultados: total 0 y todos los tipos en 0
+OK     26/27 · año no numérico → 422 con mensaje seguro — status 422
+OK     26/27 · oficina "1 OR 1=1" (inyección) → 422 con mensaje seguro — status 422
+OK     26/27 · oficina inexistente → 422 con mensaje seguro — status 422
+OK     26/27 · condición inventada → 422 con mensaje seguro — status 422
+OK     26/27 · año imposible → 422 con mensaje seguro — status 422
+OK     26/27 · año futuro → 422 con mensaje seguro — status 422
+OK     26/27 · campaña con SQL (inyección) → 422 con mensaje seguro — status 422
+OK     26/27 · campaña inexistente → 422 con mensaje seguro — status 422
+OK     26/27 · sin campaña → 422 con mensaje seguro — status 422
+OK     26/27 · fecha imposible → 422 con mensaje seguro — status 422
+OK     26/27 · "desde" > "hasta" → 422 con mensaje seguro — status 422
+OK     26/27 · rango de más de 30 años → 422 con mensaje seguro — status 422
+OK     26/27 · origen con SQL (inyección) → 422 con mensaje seguro — status 422
+OK     27 · Tablas intactas tras los intentos de inyección
+OK     28 · XSS: el título de campaña con <script> se escapa en la pantalla
+OK     28 · La pantalla escapa los datos dinámicos con esc()
+OK     1 · Pantalla con los 3 bloques y sin errores PHP
+OK     29 · Sin DASHBOARD_VIEW → API 403 y pantalla redirige — status 403/302
+OK     29 · Sólo DASHBOARD_VIEW → inventario y movimientos 403; la pantalla sólo muestra el padrón — 403/403
+OK     Fase 8 · 30 · Visibilidad institucional: el usuario 2 ve el padrón completo (tarjetas e ingresos = SQL de todos los bienes)
+OK     25 · Sin bienes en el filtro: tarjetas en 0, porcentajes 0 (sin división por cero) y distribuciones vacías
+OK     29 · Sin sesión → login — status 302
+OK     33 · Rendimiento: cada bloque responde en menos de 3 s — {"ingresos":0.11,"inventario":0.08,"movimientos":0.09}
+OK     final: sin campañas, bienes ni roles de prueba; bien 10 intacto
+
+Todas las pruebas del Dashboard OK

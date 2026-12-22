@@ -36,7 +36,7 @@ class QrService
         if ($qrCode === null || $qrCode === '' || basename($qrCode) !== self::fileName($assetId, $customCode)) {
             return false;
         }
-        $file = PUBLIC_DIR . str_replace(ASSET_URL_PREFIX, '', $qrCode);
+        $file = UploadPaths::file($qrCode);
         return is_file($file) && filesize($file) > 50;
     }
 
@@ -81,7 +81,7 @@ class QrService
         if ($assetId <= 0 || $customCode === '') {
             return '';
         }
-        $uploadDir = PUBLIC_DIR . self::DIR;
+        $uploadDir = UploadPaths::file(ASSET_URL_PREFIX . self::DIR);
         if (!is_dir($uploadDir)) {
             @mkdir($uploadDir, 0755, true);
         }

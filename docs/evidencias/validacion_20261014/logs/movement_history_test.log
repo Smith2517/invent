@@ -1,0 +1,56 @@
+OK     precondición: catálogos alternativos y una campaña abierta en la copia
+OK     ALTA con fallo al registrar el movimiento → rollback: no queda el bien sin historial — status 500
+OK     ALTA → un movimiento "Alta" de origen ADMINISTRATIVO con destino y usuario — status 200
+OK     ALTA → estado posterior guardado con nombres (custodio, oficina, local) y sin estado anterior
+OK     ALTA → auditoría CREATE del bien (acción del usuario) además del movimiento
+OK     CAMBIO DE RESPONSABLE → movimiento con origen y destino — status 200
+OK     CAMBIO DE RESPONSABLE → motivo, documento, usuario y estados antes/después
+OK     CAMBIO DE RESPONSABLE → auditoría UPDATE
+OK     CAMBIO DE OFICINA Y LOCAL → movimiento "Cambio Ubicacion" con origen y destino de ambos — status 200
+OK     CAMBIO DE UBICACIÓN → estados antes/después de oficina y local; sin motivo si no se indicó
+OK     CAMBIO SÓLO DE LOCAL → "Cambio Ubicacion" (la oficina no cambia)
+OK     CAMBIO DE CONDICIÓN → sin movimiento patrimonial (queda en la auditoría)
+OK     Fase 14 · Un dato administrativo enviado (costo) en la edición se ignora: assets no tiene esa columna
+OK     CONSULTA del detalle (y eventual regeneración del QR) → sin movimientos
+OK     Motivo de más de 255 caracteres → 422 sin cambios — status 422
+OK     Documento de más de 150 caracteres → 422 — status 422
+OK     CONCURRENCIA: el bien cambió desde que se abrió la edición → 409, sin cambios ni movimiento — status 409
+OK     CSRF ausente → 403 sin movimiento — status 403
+OK     Bien inexistente → 404 — status 404
+OK     Responsable inexistente → 422 sin movimiento — status 422
+OK     INVENTARIO no encontrado → sin movimiento — status 200
+OK     INVENTARIO encontrado con otro custodio → "Cambio Responsable" de origen INVENTARIO y su campaña — status 200
+OK     HISTORIAL → todos los movimientos del bien, del más reciente al más antiguo — status 200
+OK     HISTORIAL → nombres de usuario, origen/destino y estados decodificados
+OK     HISTORIAL filtrado por tipo
+OK     HISTORIAL filtrado por origen (inventario)
+OK     HISTORIAL filtrado por fecha (sólo el Alta del 01/10/2026)
+OK     HISTORIAL filtrado por usuario
+OK     HISTORIAL paginado
+OK     HISTORIAL con tipo inexistente → 422 — status 422
+OK     HISTORIAL con origen inexistente → 422 — status 422
+OK     HISTORIAL con fecha imposible → 422 — status 422
+OK     HISTORIAL de un bien inexistente → 404 — status 404
+OK     HISTORIAL sin sesión → redirige al login, sin datos — status 302
+OK     Fase 8 · HISTORIAL de un bien registrado por otro usuario (usuario 2, con ASSET_VIEW) → visible (padrón institucional) — status 200
+OK     HISTORIAL sin permiso ASSET_VIEW → 403 — status 403
+OK     HISTORIAL no admite escritura (POST → sin ruta) — status 404
+OK     BAJA con fallo al registrar el movimiento → rollback: el bien sigue ACTIVO — status 500
+OK     BAJA → movimiento "Baja" con origen, motivo, documento y usuario — status 200
+OK     BAJA → estado anterior vigente y posterior dado de baja
+OK     BAJA → auditoría BAJA (Fase 8; antes DELETE)
+OK     HISTORIAL de un bien dado de baja → sigue disponible
+OK     BAJA repetida → 422 sin un segundo movimiento (Fase 8; antes 404) — status 422
+OK     UPDATE directo de un movimiento (sin mantenimiento) → rechazado por trigger (1644)
+OK     DELETE directo de un movimiento (sin mantenimiento) → rechazado por trigger (1644)
+OK     Movimiento de un bien inexistente → FK (1452)
+OK     Movimiento con usuario inexistente → FK (1452)
+OK     Movimiento con oficina inexistente → FK (1452)
+OK     Movimiento con campaña inexistente → FK (1452)
+OK     Borrar físicamente un bien con historial → impedido (1451)
+OK     [copia] migración 006: 9 FKs RESTRICT, 2 triggers de sólo inserción y 5 columnas — {"fk_mov_campaign":"RESTRICT","movements_ibfk_1":"RESTRICT","movements_ibfk_2":"RESTRICT","movements_ibfk_3":"RESTRICT","movements_ibfk_4":"RESTRICT","movements_ibfk_5":"RESTRICT","movements_ibfk_6":"RESTRICT","movements_ibfk_7":"RESTRICT","movements_ibfk_8":"RESTRICT"}
+OK     [BD real] migración 006: 9 FKs RESTRICT, 2 triggers de sólo inserción y 5 columnas — {"fk_mov_campaign":"RESTRICT","movements_ibfk_1":"RESTRICT","movements_ibfk_2":"RESTRICT","movements_ibfk_3":"RESTRICT","movements_ibfk_4":"RESTRICT","movements_ibfk_5":"RESTRICT","movements_ibfk_6":"RESTRICT","movements_ibfk_7":"RESTRICT","movements_ibfk_8":"RESTRICT"}
+OK     final: sin bienes, movimientos, verificaciones ni roles de prueba
+OK     final: bien 10 intacto
+
+Todas las pruebas de movimientos e historial OK

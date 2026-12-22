@@ -95,9 +95,7 @@
     document.addEventListener("DOMContentLoaded", function() {
         // DataTable en español
         $('#rolesTable').DataTable({
-            language: {
-                url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
-            },
+            language: window.DT_ES,
             paging: false,
             searching: false,
             info: false,

@@ -197,6 +197,31 @@ try {
     check('Fase 8 · CSV sin columnas administrativas', !array_intersect($rows[0], ['Grupo', 'Subgrupo', 'Costo Histórico', 'Valor Neto', 'Cuenta Activo', 'Fuente de Financiamiento', 'Clase SUNASS']));
     $r10 = array_values(array_filter($rows, fn($r) => $r[0] === $ref10['custom_code']))[0] ?? [];
     check('16 · CSV neutraliza fórmulas (apóstrofo) y conserva el código con ceros iniciales', ($r10[$H['Marca']] ?? '') === "'=HYPERLINK(\"http://x\")" && $r10[0] === $ref10['custom_code'] && $r10[0][0] === '0');
+    // 2026-11-11 · Excel (.xlsx) con formato: mismas filas que el CSV, fórmulas nunca ejecutables, códigos como texto
+    [$st, , $raw, $meta] = req('GET', '/reports/excel/bienes');
+    $tmpX = tempnam(sys_get_temp_dir(), 'rt');
+    file_put_contents($tmpX, $raw);
+    $zx = new ZipArchive();
+    $okZip = $zx->open($tmpX) === true;
+    $sheet = $okZip ? (string)$zx->getFromName('xl/worksheets/sheet1.xml') : '';
+    $parts = $okZip ? [$zx->getFromName('xl/workbook.xml'), $zx->getFromName('xl/styles.xml'), $zx->getFromName('xl/worksheets/sheet2.xml'), $sheet] : [];
+    $wellFormed = $okZip && count(array_filter($parts, fn($p) => is_string($p) && @simplexml_load_string($p) !== false)) === 4;
+    if ($okZip) { $zx->close(); }
+    @unlink($tmpX);
+    preg_match_all('#<row r="(\d+)"#', $sheet, $mRows);
+    preg_match('#<row r="(\d+)"[^>]*>(?:(?!</row>).)*Código Patrimonial#s', $sheet, $mHead);
+    $headRow = (int)($mHead[1] ?? 0);
+    $dataRows = count(array_filter($mRows[1], fn($r) => (int)$r > $headRow)) - 1;   // menos «Total de registros»
+    check('Excel de bienes: .xlsx válido (2 hojas bien formadas), mismas 22 columnas y una fila por bien',
+        $okStatus($st) && strncmp($raw, 'PK', 2) === 0 && $wellFormed && $headRow > 0 && $dataRows === $active
+        && substr_count($sheet, 'Total de registros: ' . $active) === 1, "{$dataRows} filas de {$active}; encabezado en fila {$headRow}");
+    check('Excel: una «fórmula» guardada es TEXTO (sin <f>) y el código con ceros iniciales se conserva',
+        strpos($sheet, '<f>') === false && strpos($sheet, '=HYPERLINK(&quot;http://x&quot;)') !== false
+        && strpos($sheet, '<t xml:space="preserve">' . $ref10['custom_code'] . '</t>') !== false);
+    check('Excel: autofiltro, encabezado inmovilizado y fechas como fechas de Excel',
+        strpos($sheet, '<autoFilter ref="A' . $headRow . ':V') !== false && strpos($sheet, 'state="frozen"') !== false && preg_match('#<c r="N\d+" s="(6|10)"><v>\d+</v>#', $sheet) === 1);
+    [$st, , $raw] = req('GET', '/reports/excel/bienes?date_from=2026-02-30');
+    check('Excel con filtro inválido → 422 (no exporta "todo")', $st === 422 && strncmp($raw, 'PK', 2) !== 0, "status {$st}");
     $pdo->prepare('UPDATE assets SET brand = :b WHERE id = 10')->execute(['b' => $ref10['brand']]);
     [, , $raw] = req('GET', '/reports/csv/bienes?asset_status=Malo&office_id=' . $office);
     $rows = $csv($raw);
